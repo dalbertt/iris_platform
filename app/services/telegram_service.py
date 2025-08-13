@@ -6,27 +6,93 @@ import asyncio
 import os
 from dotenv import load_dotenv
 from app.services.rag_service import query_rag_pipeline
+from dataclasses import dataclass
+import logging
+
+_logger = logging.getLogger(__name__)
 
 # Carga las variables de entorno (especialmente el token del bot)
 load_dotenv()
-
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-
-if not TELEGRAM_BOT_TOKEN:
-    raise ValueError("TELEGRAM_BOT_TOKEN no está configurado.")
-
-TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}"
 
 # Una cola asíncrona para manejar los límites de tasa de envío de mensajes.
 # Todas las respuestas del bot se encolan aquí antes de ser enviadas.
 message_queue = asyncio.Queue()
 
-async def send_message(chat_id: int, text: str):
+@dataclass
+class BotConfig:
+    token: str
+    business_id: int
+    name: str
+
+# Configuracion de multiples Bots
+BOT_CONFIGS = [
+    BotConfig(
+        token=os.getenv("TELEGRAM_BOT_TOKEN_BUSINESS_1"),
+        business_id=1,
+        name="Nexus"
+    ),
+    BotConfig(
+        token=os.getenv("TELEGRAM_BOT_TOKEN_BUSINESS_2"),
+        business_id=2,
+        name="DanielPutupu"
+    )
+]
+
+async def start_bot_polling(bot_config: BotConfig):
+    """
+    Inicia el proceso de Long Polling para un bot específico.
+    """
+    print(f"Iniciando Long Polling para {bot_config.name}...")
+
+    telegram_api_url = f"https://api.telegram.org/bot{bot_config.token}"
+    update_offset = 0
+
+    async with httpx.AsyncClient(timeout=40) as client:
+        while True:
+            try:
+                url = f"{telegram_api_url}/getUpdates"
+                params = {"offset": update_offset, "timeout": 30}
+                response = await client.get(url, params=params)
+                response.raise_for_status()
+                updates = response.json().get("result", [])
+
+                if updates:
+                    for update in updates:
+                        await handle_update(update, bot_config.business_id, telegram_api_url)
+                    update_offset = updates[-1]["update_id"] + 1
+            except httpx.ReadTimeout:
+                continue
+            except httpx.HTTPError as e:
+                print(f"Error al obtener actualizaciones: {e}")
+                await asyncio.sleep(1)
+
+async def handle_update(update: dict, business_id: int, telegram_api_url: str):
+    """
+    Procesa una única actualización (un mensaje) de Telegram con el business_id específico.
+    """
+    if "message" in update and "text" in update["message"]:
+        chat_id = update["message"]["chat"]["id"]
+        user_message = update["message"]["text"]
+        # business_id = 1 # Placeholder: Deberías obtener esto de tu DB según el chat_id
+
+        _logger.info(f"Mensaje para negocio {business_id} recibido de {chat_id}: {user_message}")
+
+        # Aquí es donde la magia ocurre: llamas a tu pipeline RAG.
+        # El pipeline buscará en el catálogo de productos y generará una respuesta.
+        try:
+            # Simulamos una llamada al servicio RAG
+            bot_response = await query_rag_pipeline(user_message, business_id)
+            await send_message(chat_id, bot_response, telegram_api_url)
+        except Exception as e:
+            _logger.error(f"Error al procesar con RAG: {e}")
+            await send_message(chat_id, "Lo siento, he tenido un problema para procesar tu solicitud.", telegram_api_url)
+
+async def send_message(chat_id: int, text: str, telegram_api_url: str):
     """
     Añade un mensaje a la cola de envío.
     No llama directamente a la API para evitar problemas de rate limiting.
     """
-    await message_queue.put({"chat_id": chat_id, "text": text})
+    await message_queue.put({"chat_id": chat_id, "text": text, "telegram_api_url": telegram_api_url})
 
 async def process_message_queue():
     """
@@ -38,17 +104,18 @@ async def process_message_queue():
             message = await message_queue.get()
             chat_id = message["chat_id"]
             text = message["text"]
+            telegram_api_url = message["telegram_api_url"]
 
             async with httpx.AsyncClient() as client:
                 # Preparamos la URL y los datos para el método sendMessage
-                url = f"{TELEGRAM_API_URL}/sendMessage"
+                url = f"{telegram_api_url}/sendMessage"
                 payload = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}
                 
                 # Realizamos la petición POST
                 response = await client.post(url, json=payload)
                 response.raise_for_status() # Lanza una excepción si hay un error HTTP
 
-                print(f"Mensaje enviado a {chat_id}: {text}")
+                _logger.info(f"Mensaje enviado a {chat_id}: {text}")
 
             # Pausa para respetar el límite de tasa de Telegram (ej. 1 mensaje por segundo)
             await asyncio.sleep(1)
@@ -63,63 +130,20 @@ async def process_message_queue():
                 # Volvemos a poner el mensaje en la cola para reintentarlo
                 await message_queue.put(message)
             else:
-                print(f"Error al enviar mensaje: {e}")
+                _logger.error(f"Error al enviar mensaje: {e}")
         except Exception as e:
-            print(f"Error inesperado en el procesador de cola: {e}")
+            _logger.error(f"Error inesperado en el procesador de cola: {e}")
 
-
-async def handle_update(update: dict):
+async def start_all_bots():
     """
-    Procesa una única actualización (un mensaje) de Telegram.
+    Inicia todos los bots de Telegram.
     """
-    if "message" in update and "text" in update["message"]:
-        chat_id = update["message"]["chat"]["id"]
-        user_message = update["message"]["text"]
-        business_id = 1 # Placeholder: Deberías obtener esto de tu DB según el chat_id
-
-        print(f"Mensaje recibido de {chat_id}: {user_message}")
-
-        # Aquí es donde la magia ocurre: llamas a tu pipeline RAG.
-        # El pipeline buscará en el catálogo de productos y generará una respuesta.
-        try:
-            # Simulamos una llamada al servicio RAG
-            bot_response = await query_rag_pipeline(user_message, business_id)
-            await send_message(chat_id, bot_response)
-        except Exception as e:
-            print(f"Error al procesar con RAG: {e}")
-            await send_message(chat_id, "Lo siento, he tenido un problema para procesar tu solicitud.")
-
-
-async def start_long_polling():
-    """
-    Implementa el método de Long Polling para obtener actualizaciones de Telegram.
-    Este método es ideal para desarrollo y el MVP.
-    """
-    print("Iniciando Long Polling...")
-    # Iniciamos el worker de la cola de mensajes en segundo plano
     asyncio.create_task(process_message_queue())
-    
-    update_offset = 0
-    async with httpx.AsyncClient(timeout=40) as client:
-        while True:
-            try:
-                url = f"{TELEGRAM_API_URL}/getUpdates"
-                # Usamos un timeout largo y un offset para recibir solo mensajes nuevos.
-                params = {"offset": update_offset, "timeout": 30}
-                response = await client.get(url, params=params)
-                response.raise_for_status()
-                updates = response.json().get("result", [])
 
-                if updates:
-                    for update in updates:
-                        await handle_update(update)
-                    # Actualizamos el offset para no procesar los mismos mensajes de nuevo.
-                    update_offset = updates[-1]["update_id"] + 1
+    task = [
+        asyncio.create_task(start_bot_polling(bot_config))
+        for bot_config in BOT_CONFIGS
+    ]
 
-            except httpx.ReadTimeout:
-                # Esto es normal en long polling, simplemente continuamos.
-                continue
-            except Exception as e:
-                print(f"Error en el bucle de long polling: {e}")
-                # Esperamos un poco antes de reintentar en caso de error de red.
-                await asyncio.sleep(5)
+    # Esperamos a que todos los bots terminen (nunca en este caso)
+    await asyncio.gather(*task)

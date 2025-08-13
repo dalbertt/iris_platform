@@ -4,7 +4,7 @@
 import asyncio
 from fastapi import FastAPI
 from app.api.endpoints import chatbot
-from app.services.telegram_service import start_long_polling
+from app.services.telegram_service import start_all_bots
 
 # Inicializa la aplicación FastAPI
 app = FastAPI(
@@ -26,7 +26,7 @@ async def startup_event():
     print("Iniciando la aplicación y el long polling de Telegram...")
     # Creamos una tarea en segundo plano para el long polling
     # para que no bloquee el inicio del servidor web.
-    asyncio.create_task(start_long_polling())
+    asyncio.create_task(start_all_bots())
 
 @app.get("/", tags=["Root"])
 async def read_root():
