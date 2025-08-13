@@ -16,6 +16,12 @@ mock_product_catalog = {
         "Pantalón de mezclilla para mujer. Color: negro. Talla: 38. Corte ajustado. Precio: $45.00",
         "Zapatillas deportivas unisex. Color: blanco. Talla: 42. Suela de goma. Perfectas para correr. Precio: $80.00",
         "Gorra de béisbol con logo. Color: rojo. Ajustable. Material: Poliéster. Precio: $15.00"
+    ],
+    2: [ # business_id = 2
+        "Camisa de algodón para hombre. Color: azul. Talla: M. Manga corta. Ideal para el verano. Precio: $25.00",
+        "Pantalón de mezclilla para mujer. Color: negro. Talla: 38. Corte ajustado. Precio: $45.00",
+        "Zapatillas deportivas unisex. Color: blanco. Talla: 42. Suela de goma. Perfectas para correr. Precio: $80.00",
+        "Gorra de béisbol con logo. Color: rojo. Ajustable. Material: Poliéster. Precio: $15.00"
     ]
 }
 
