@@ -1,0 +1,51 @@
+from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, Enum
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+from .base import Base
+import enum
+
+class BusinessStatus(enum.Enum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    SUSPENDED = "suspended"
+
+class BusinessType(enum.Enum):
+    RESTAURANT = "restaurant"
+    RETAIL = "retail"
+    SERVICE = "service"
+    ECOMMERCE = "ecommerce"
+    OTHER = "other"
+
+class Business(Base):
+    __tablename__ = "businesses"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False, index=True)
+    description = Column(Text)
+    business_type = Column(Enum(BusinessType), nullable=False)
+    status = Column(Enum(BusinessStatus), default=BusinessStatus.ACTIVE)
+    
+    # Información de contacto
+    email = Column(String(255), unique=True, index=True)
+    phone = Column(String(20))
+    address = Column(Text)
+    
+    # Configuración de Telegram
+    telegram_bot_token = Column(String(255), unique=True)
+    telegram_bot_username = Column(String(255))
+    telegram_webhook_url = Column(String(255))
+    
+    # Configuración del chatbot
+    welcome_message = Column(Text, default="¡Bienvenido! ¿En qué puedo ayudarte?")
+    chatbot_enabled = Column(Boolean, default=True)
+    
+    # Metadatos
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    
+    # Relaciones
+    products = relationship("Product", back_populates="business", cascade="all, delete-orphan")
+    users = relationship("User", back_populates="business", cascade="all, delete-orphan")
+    
+    def __repr__(self):
+        return f"<Business(id={self.id}, name='{self.name}', type='{self.business_type}')>"
