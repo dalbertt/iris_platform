@@ -3,54 +3,119 @@
 
 import httpx
 import asyncio
-import os
-from dotenv import load_dotenv
-from app.services.rag_service import query_rag_pipeline
-from dataclasses import dataclass
 import logging
+from dataclasses import dataclass
+from typing import List, Optional, Dict
+from sqlalchemy.orm import Session
+from ..database import get_database
+from ..models.business import Business, BusinessStatus
+from .rag_service import query_rag_pipeline
 
 _logger = logging.getLogger(__name__)
 
-# Carga las variables de entorno (especialmente el token del bot)
-load_dotenv()
-
-# Una cola asíncrona para manejar los límites de tasa de envío de mensajes.
-# Todas las respuestas del bot se encolan aquí antes de ser enviadas.
+# Una cola asíncrona para manejar los límites de tasa de envío de mensajes
 message_queue = asyncio.Queue()
 
+# Cache de configuraciones de bots activos
+active_bots: Dict[int, 'BotInstance'] = {}
+
 @dataclass
-class BotConfig:
-    token: str
+class BotInstance:
     business_id: int
     name: str
+    token: str
+    webhook_url: Optional[str]
+    welcome_message: str
+    chatbot_enabled: bool
+    telegram_api_url: str
+    
+    def __post_init__(self):
+        self.telegram_api_url = f"https://api.telegram.org/bot{self.token}"
 
-# Configuracion de multiples Bots
-BOT_CONFIGS = [
-    BotConfig(
-        token=os.getenv("TELEGRAM_BOT_TOKEN_BUSINESS_1"),
-        business_id=1,
-        name="Nexus"
-    ),
-    BotConfig(
-        token=os.getenv("TELEGRAM_BOT_TOKEN_BUSINESS_2"),
-        business_id=2,
-        name="DanielPutupu"
-    )
-]
 
-async def start_bot_polling(bot_config: BotConfig):
-    """
-    Inicia el proceso de Long Polling para un bot específico.
-    """
-    print(f"Iniciando Long Polling para {bot_config.name}...")
+class TelegramService:
+    """Servicio principal para gestionar múltiples bots de Telegram"""
+    
+    @staticmethod
+    def load_active_businesses() -> List[BotInstance]:
+        """Carga todos los negocios activos con bots configurados desde la base de datos"""
+        db = next(get_database())
+        try:
+            businesses = db.query(Business).filter(
+                Business.status == BusinessStatus.ACTIVE,
+                Business.telegram_bot_token.isnot(None),
+                Business.chatbot_enabled == True
+            ).all()
+            
+            bot_instances = []
+            for business in businesses:
+                if business.telegram_bot_token:
+                    bot_instance = BotInstance(
+                        business_id=business.id,
+                        name=business.name,
+                        token=business.telegram_bot_token,
+                        webhook_url=business.telegram_webhook_url,
+                        welcome_message=business.welcome_message,
+                        chatbot_enabled=business.chatbot_enabled,
+                        telegram_api_url=""  # Se establece en __post_init__
+                    )
+                    bot_instances.append(bot_instance)
+                    
+            _logger.info(f"Cargados {len(bot_instances)} bots activos desde la base de datos")
+            return bot_instances
+            
+        except Exception as e:
+            _logger.error(f"Error al cargar negocios desde la base de datos: {e}")
+            return []
+        finally:
+            db.close()
+    
+    @staticmethod
+    def get_business_by_token(token: str) -> Optional[Business]:
+        """Obtiene un negocio por su token de bot"""
+        db = next(get_database())
+        try:
+            return db.query(Business).filter(
+                Business.telegram_bot_token == token,
+                Business.status == BusinessStatus.ACTIVE
+            ).first()
+        finally:
+            db.close()
+    
+    @staticmethod
+    def get_business_config(business_id: int) -> Optional[BotInstance]:
+        """Obtiene la configuración de un bot específico"""
+        return active_bots.get(business_id)
+    
+    @staticmethod
+    async def reload_bot_configs():
+        """Recarga las configuraciones de bots desde la base de datos"""
+        global active_bots
+        bot_instances = TelegramService.load_active_businesses()
+        
+        # Actualizar cache de bots activos
+        new_active_bots = {bot.business_id: bot for bot in bot_instances}
+        active_bots = new_active_bots
+        
+        _logger.info(f"Configuraciones de bots recargadas: {list(active_bots.keys())}")
 
-    telegram_api_url = f"https://api.telegram.org/bot{bot_config.token}"
+
+async def start_bot_polling(bot_instance: BotInstance):
+    """Inicia el proceso de Long Polling para un bot específico"""
+    _logger.info(f"Iniciando Long Polling para {bot_instance.name} (ID: {bot_instance.business_id})")
+    
     update_offset = 0
-
+    
     async with httpx.AsyncClient(timeout=40) as client:
         while True:
             try:
-                url = f"{telegram_api_url}/getUpdates"
+                # Verificar si el bot sigue activo en cada iteración
+                current_config = active_bots.get(bot_instance.business_id)
+                if not current_config:
+                    _logger.info(f"Bot {bot_instance.name} ya no está activo. Deteniendo polling.")
+                    break
+                
+                url = f"{bot_instance.telegram_api_url}/getUpdates"
                 params = {"offset": update_offset, "timeout": 30}
                 response = await client.get(url, params=params)
                 response.raise_for_status()
@@ -58,47 +123,61 @@ async def start_bot_polling(bot_config: BotConfig):
 
                 if updates:
                     for update in updates:
-                        await handle_update(update, bot_config.business_id, telegram_api_url)
+                        await handle_update(update, bot_instance)
                     update_offset = updates[-1]["update_id"] + 1
+                    
             except httpx.ReadTimeout:
                 continue
             except httpx.HTTPError as e:
-                print(f"Error al obtener actualizaciones: {e}")
-                await asyncio.sleep(1)
+                _logger.error(f"Error al obtener actualizaciones para {bot_instance.name}: {e}")
+                await asyncio.sleep(5)
+            except Exception as e:
+                _logger.error(f"Error inesperado en polling para {bot_instance.name}: {e}")
+                await asyncio.sleep(5)
 
-async def handle_update(update: dict, business_id: int, telegram_api_url: str):
-    """
-    Procesa una única actualización (un mensaje) de Telegram con el business_id específico.
-    """
+
+async def handle_update(update: dict, bot_instance: BotInstance):
+    """Procesa una única actualización de Telegram"""
     if "message" in update and "text" in update["message"]:
         chat_id = update["message"]["chat"]["id"]
         user_message = update["message"]["text"]
-        # business_id = 1 # Placeholder: Deberías obtener esto de tu DB según el chat_id
-
-        _logger.info(f"Mensaje para negocio {business_id} recibido de {chat_id}: {user_message}")
-
-        # Aquí es donde la magia ocurre: llamas a tu pipeline RAG.
-        # El pipeline buscará en el catálogo de productos y generará una respuesta.
+        
+        _logger.info(f"Mensaje para {bot_instance.name} de {chat_id}: {user_message}")
+        
+        # Verificar si el chatbot está habilitado
+        if not bot_instance.chatbot_enabled:
+            return
+        
         try:
-            # Simulamos una llamada al servicio RAG
-            bot_response = await query_rag_pipeline(user_message, business_id)
-            await send_message(chat_id, bot_response, telegram_api_url)
+            # Manejar comando /start
+            if user_message.lower() == "/start":
+                await send_message(chat_id, bot_instance.welcome_message, bot_instance.telegram_api_url)
+                return
+            
+            # Procesar con RAG pipeline
+            bot_response = await query_rag_pipeline(user_message, bot_instance.business_id)
+            await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+            
         except Exception as e:
-            _logger.error(f"Error al procesar con RAG: {e}")
-            await send_message(chat_id, "Lo siento, he tenido un problema para procesar tu solicitud.", telegram_api_url)
+            _logger.error(f"Error al procesar mensaje con RAG para {bot_instance.name}: {e}")
+            await send_message(
+                chat_id, 
+                "Lo siento, he tenido un problema para procesar tu solicitud.", 
+                bot_instance.telegram_api_url
+            )
+
 
 async def send_message(chat_id: int, text: str, telegram_api_url: str):
-    """
-    Añade un mensaje a la cola de envío.
-    No llama directamente a la API para evitar problemas de rate limiting.
-    """
-    await message_queue.put({"chat_id": chat_id, "text": text, "telegram_api_url": telegram_api_url})
+    """Añade un mensaje a la cola de envío"""
+    await message_queue.put({
+        "chat_id": chat_id, 
+        "text": text, 
+        "telegram_api_url": telegram_api_url
+    })
+
 
 async def process_message_queue():
-    """
-    Worker que consume mensajes de la cola y los envía a Telegram
-    a una velocidad controlada para respetar los límites de la API.
-    """
+    """Worker que consume mensajes de la cola y los envía a Telegram"""
     while True:
         try:
             message = await message_queue.get()
@@ -107,43 +186,93 @@ async def process_message_queue():
             telegram_api_url = message["telegram_api_url"]
 
             async with httpx.AsyncClient() as client:
-                # Preparamos la URL y los datos para el método sendMessage
                 url = f"{telegram_api_url}/sendMessage"
-                payload = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}
+                payload = {
+                    "chat_id": chat_id, 
+                    "text": text, 
+                    "parse_mode": "Markdown"
+                }
                 
-                # Realizamos la petición POST
                 response = await client.post(url, json=payload)
-                response.raise_for_status() # Lanza una excepción si hay un error HTTP
+                response.raise_for_status()
+                
+                _logger.info(f"Mensaje enviado a {chat_id}")
 
-                _logger.info(f"Mensaje enviado a {chat_id}: {text}")
-
-            # Pausa para respetar el límite de tasa de Telegram (ej. 1 mensaje por segundo)
+            # Pausa para respetar límites de API
             await asyncio.sleep(1)
             message_queue.task_done()
 
         except httpx.HTTPStatusError as e:
-            # Manejo de errores, especialmente el 429 Too Many Requests
             if e.response.status_code == 429:
                 retry_after = int(e.response.headers.get("Retry-After", 5))
-                print(f"Rate limit alcanzado. Reintentando en {retry_after} segundos.")
+                _logger.warning(f"Rate limit alcanzado. Reintentando en {retry_after} segundos.")
                 await asyncio.sleep(retry_after)
-                # Volvemos a poner el mensaje en la cola para reintentarlo
                 await message_queue.put(message)
             else:
-                _logger.error(f"Error al enviar mensaje: {e}")
+                _logger.error(f"Error HTTP al enviar mensaje: {e}")
         except Exception as e:
-            _logger.error(f"Error inesperado en el procesador de cola: {e}")
+            _logger.error(f"Error inesperado en procesador de cola: {e}")
+
 
 async def start_all_bots():
-    """
-    Inicia todos los bots de Telegram.
-    """
+    """Inicia todos los bots de Telegram activos"""
+    # Cargar configuraciones desde la base de datos
+    await TelegramService.reload_bot_configs()
+    
+    if not active_bots:
+        _logger.warning("No se encontraron bots activos en la base de datos")
+        return
+    
+    # Iniciar procesador de cola de mensajes
     asyncio.create_task(process_message_queue())
-
-    task = [
-        asyncio.create_task(start_bot_polling(bot_config))
-        for bot_config in BOT_CONFIGS
+    
+    # Iniciar tarea de recarga periódica de configuraciones
+    asyncio.create_task(periodic_config_reload())
+    
+    # Crear tareas para cada bot activo
+    tasks = [
+        asyncio.create_task(start_bot_polling(bot_instance))
+        for bot_instance in active_bots.values()
     ]
+    
+    _logger.info(f"Iniciados {len(tasks)} bots de Telegram")
+    
+    # Esperar a que terminen todas las tareas
+    await asyncio.gather(*tasks)
 
-    # Esperamos a que todos los bots terminen (nunca en este caso)
-    await asyncio.gather(*task)
+
+async def periodic_config_reload():
+    """Recarga periódicamente las configuraciones de bots desde la base de datos"""
+    while True:
+        try:
+            await asyncio.sleep(300)  # Recargar cada 5 minutos
+            await TelegramService.reload_bot_configs()
+        except Exception as e:
+            _logger.error(f"Error en recarga periódica de configuraciones: {e}")
+
+
+# Funciones de utilidad para endpoints
+async def send_test_message(business_id: int, chat_id: int, message: str) -> bool:
+    """Envía un mensaje de prueba desde un negocio específico"""
+    bot_instance = active_bots.get(business_id)
+    if not bot_instance:
+        return False
+    
+    try:
+        await send_message(chat_id, message, bot_instance.telegram_api_url)
+        return True
+    except Exception as e:
+        _logger.error(f"Error al enviar mensaje de prueba: {e}")
+        return False
+
+
+def get_active_bot_status() -> Dict[int, Dict]:
+    """Retorna el estado de todos los bots activos"""
+    return {
+        business_id: {
+            "name": bot.name,
+            "chatbot_enabled": bot.chatbot_enabled,
+            "has_token": bool(bot.token)
+        }
+        for business_id, bot in active_bots.items()
+    }

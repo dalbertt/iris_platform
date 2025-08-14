@@ -1,0 +1,83 @@
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException, status
+from ..models.business import Business
+from ..schemas.business import BusinessCreate, BusinessUpdate
+from typing import Optional, List
+
+
+class BusinessService:
+    @staticmethod
+    def create_business(db: Session, business_data: BusinessCreate) -> Business:
+        """Crear un nuevo negocio"""
+        try:
+            db_business = Business(**business_data.dict())
+            db.add(db_business)
+            db.commit()
+            db.refresh(db_business)
+            return db_business
+        except IntegrityError as e:
+            db.rollback()
+            if "email" in str(e.orig):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Ya existe un negocio con este email"
+                )
+            elif "telegram_bot_token" in str(e.orig):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Ya existe un negocio con este token de bot"
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Error al crear el negocio"
+                )
+    
+    @staticmethod
+    def get_business_by_id(db: Session, business_id: int) -> Optional[Business]:
+        """Obtener negocio por ID"""
+        return db.query(Business).filter(Business.id == business_id).first()
+    
+    @staticmethod
+    def get_business_by_email(db: Session, email: str) -> Optional[Business]:
+        """Obtener negocio por email"""
+        return db.query(Business).filter(Business.email == email).first()
+    
+    @staticmethod
+    def get_businesses(db: Session, skip: int = 0, limit: int = 100) -> List[Business]:
+        """Obtener lista de negocios"""
+        return db.query(Business).offset(skip).limit(limit).all()
+    
+    @staticmethod
+    def update_business(db: Session, business_id: int, business_data: BusinessUpdate) -> Optional[Business]:
+        """Actualizar negocio"""
+        db_business = BusinessService.get_business_by_id(db, business_id)
+        if not db_business:
+            return None
+        
+        update_data = business_data.dict(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(db_business, field, value)
+        
+        try:
+            db.commit()
+            db.refresh(db_business)
+            return db_business
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Error al actualizar el negocio"
+            )
+    
+    @staticmethod
+    def delete_business(db: Session, business_id: int) -> bool:
+        """Eliminar negocio"""
+        db_business = BusinessService.get_business_by_id(db, business_id)
+        if not db_business:
+            return False
+        
+        db.delete(db_business)
+        db.commit()
+        return True
