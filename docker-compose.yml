@@ -9,7 +9,9 @@ services:
       - db
     volumes:
       - ./app:/app/app
-    
+      - ./alembic.ini:/app/alembic.ini
+      - ./alembic:/app/alembic
+
   db:
     image: postgres:15
     environment:

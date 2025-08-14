@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from ..database import get_database
 from ..models.business import Business, BusinessStatus
 from .rag_service import query_rag_pipeline
+from .user_service import UserService
+from .product_management_service import handle_product_management
 
 _logger = logging.getLogger(__name__)
 
@@ -141,30 +143,49 @@ async def handle_update(update: dict, bot_instance: BotInstance):
     if "message" in update and "text" in update["message"]:
         chat_id = update["message"]["chat"]["id"]
         user_message = update["message"]["text"]
+        telegram_user = update["message"]["from"]
         
         _logger.info(f"Mensaje para {bot_instance.name} de {chat_id}: {user_message}")
         
-        # Verificar si el chatbot está habilitado
         if not bot_instance.chatbot_enabled:
             return
         
+        db = next(get_database())
         try:
+            # Obtener o crear usuario
+            user = UserService.get_or_create_user(db, telegram_user, bot_instance.business_id)
+            
             # Manejar comando /start
             if user_message.lower() == "/start":
-                await send_message(chat_id, bot_instance.welcome_message, bot_instance.telegram_api_url)
+                _logger.info(f"Comando /start recibido de {chat_id}")
+                welcome_msg = bot_instance.welcome_message
+                if user.can_manage_products():
+                    welcome_msg += "\n\n🔧 Usa /help_admin para comandos de administración"
+                await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
                 return
             
-            # Procesar con RAG pipeline
-            bot_response = await query_rag_pipeline(user_message, bot_instance.business_id)
-            await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+            # Manejar comandos de administración
+            elif user_message.startswith("/"):
+                _logger.info(f"Comando recibido: {user_message} de {chat_id}")
+                admin_response = await handle_product_management(update, bot_instance, db)
+                if admin_response:
+                    await send_message(chat_id, admin_response, bot_instance.telegram_api_url)
+                    return
+
+            # Procesar con RAG pipeline para usuarios normales
+            else:
+                bot_response = await query_rag_pipeline(user_message, bot_instance.business_id)
+                await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
             
         except Exception as e:
-            _logger.error(f"Error al procesar mensaje con RAG para {bot_instance.name}: {e}")
+            _logger.error(f"Error al procesar mensaje: {e}")
             await send_message(
                 chat_id, 
                 "Lo siento, he tenido un problema para procesar tu solicitud.", 
                 bot_instance.telegram_api_url
             )
+        finally:
+            db.close()
 
 
 async def send_message(chat_id: int, text: str, telegram_api_url: str):

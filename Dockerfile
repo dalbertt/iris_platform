@@ -24,6 +24,15 @@ RUN poetry install --no-root
 # Copiar código de la aplicación
 COPY app/ ./app/
 
+# Copiar archivo de configuración de Alembic
+COPY alembic.ini ./
+
+# Copiar directorio alembic (si existe)
+COPY alembic/ ./alembic/
+
+# Crear directorio alembic si no existe
+RUN mkdir -p alembic/versions
+
 # Exponer puerto
 EXPOSE 8000
 
