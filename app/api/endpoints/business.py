@@ -1,0 +1,84 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from typing import List
+from ...database import get_db
+from ...schemas.business import BusinessCreate, BusinessResponse, BusinessUpdate
+from ...services.business_service import BusinessService
+
+router = APIRouter(prefix="/businesses", tags=["Businesses"])
+
+
+@router.post("/", response_model=BusinessResponse, status_code=status.HTTP_201_CREATED)
+def create_business(
+    business: BusinessCreate,
+    db: Session = Depends(get_db)
+):
+    """
+    Crear un nuevo negocio.
+    
+    - **name**: Nombre del negocio (requerido)
+    - **business_type**: Tipo de negocio (restaurant, retail, service, ecommerce, other)
+    - **email**: Email único del negocio (requerido)
+    - **telegram_bot_token**: Token del bot de Telegram (requerido)
+    - **phone**: Teléfono de contacto (opcional)
+    - **address**: Dirección del negocio (opcional)
+    - **description**: Descripción del negocio (opcional)
+    """
+    return BusinessService.create_business(db=db, business_data=business)
+
+
+@router.get("/", response_model=List[BusinessResponse])
+def get_businesses(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db)
+):
+    """Obtener lista de negocios con paginación"""
+    return BusinessService.get_businesses(db=db, skip=skip, limit=limit)
+
+
+@router.get("/{business_id}", response_model=BusinessResponse)
+def get_business(
+    business_id: int,
+    db: Session = Depends(get_db)
+):
+    """Obtener un negocio por ID"""
+    business = BusinessService.get_business_by_id(db=db, business_id=business_id)
+    if not business:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Negocio no encontrado"
+        )
+    return business
+
+
+@router.put("/{business_id}", response_model=BusinessResponse)
+def update_business(
+    business_id: int,
+    business_update: BusinessUpdate,
+    db: Session = Depends(get_db)
+):
+    """Actualizar un negocio"""
+    business = BusinessService.update_business(
+        db=db, business_id=business_id, business_data=business_update
+    )
+    if not business:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Negocio no encontrado"
+        )
+    return business
+
+
+@router.delete("/{business_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_business(
+    business_id: int,
+    db: Session = Depends(get_db)
+):
+    """Eliminar un negocio"""
+    success = BusinessService.delete_business(db=db, business_id=business_id)
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Negocio no encontrado"
+        )
