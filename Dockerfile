@@ -2,14 +2,21 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# Instalar dependencias del sistema
+RUN apt-get update && apt-get install -y \
+    gcc \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 # Instalar Poetry
 RUN pip install poetry
 
-# Copiar archivos de configuración
-COPY pyproject.toml poetry.lock* ./
-
 # Configurar Poetry para no crear entorno virtual (ya estamos en Docker)
 RUN poetry config virtualenvs.create false
+
+# Copiar archivos de configuración
+COPY pyproject.toml poetry.lock ./
+
 
 # Instalar TODAS las dependencias (incluyendo desarrollo)
 RUN poetry install --no-root
