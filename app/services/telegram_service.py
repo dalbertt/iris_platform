@@ -211,7 +211,7 @@ async def process_message_queue():
                 payload = {
                     "chat_id": chat_id, 
                     "text": text, 
-                    "parse_mode": "Markdown"
+                    # "parse_mode": "Markdown"
                 }
                 
                 response = await client.post(url, json=payload)
@@ -230,7 +230,12 @@ async def process_message_queue():
                 await asyncio.sleep(retry_after)
                 await message_queue.put(message)
             else:
-                _logger.error(f"Error HTTP al enviar mensaje: {e}")
+                try:
+                    error_response = e.response.json()
+                    _logger.error(f"Error HTTP al enviar mensaje: {error_response}")
+                    _logger.error(f"Payload enviado: {payload}")
+                except Exception as json_error:
+                    _logger.error(f"Error al procesar respuesta JSON: {json_error}")
         except Exception as e:
             _logger.error(f"Error inesperado en procesador de cola: {e}")
 

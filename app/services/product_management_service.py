@@ -124,6 +124,16 @@ Keywords: palabra1,palabra2"""
         else:
             return "❌ Error al crear el producto. Verifica que el SKU no esté duplicado."
     
+    elif user_message == '/list_products':
+        products = db.query(Product).filter(Product.business_id == bot_instance.business_id).all()
+        if not products:
+            return "No hay productos disponibles."
+        
+        response = "📦 **Lista de Productos:**\n"
+        for prod in products:
+            response += f"- ID: {prod.id}, Nombre: {prod.name}, Precio: ${prod.price}, Descripción: {prod.description}\n\n"
+        return response
+    
     elif user_message == '/help_admin':
         return """🔧 **Comandos de Administración:**
 

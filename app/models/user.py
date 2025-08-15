@@ -4,6 +4,8 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .base import Base
 import enum
+import logging
+_logger = logging.getLogger(__name__)
 
 class UserRole(enum.Enum):
     CUSTOMER = "customer"
@@ -54,12 +56,14 @@ class User(Base):
     
     def has_permission(self, permission: str) -> bool:
         """Verifica si el usuario tiene un permiso específico"""
+        _logger.info(f"Verificando permiso '{permission}' para usuario {self.telegram_user_id} con rol {self.role}")
         if self.role == UserRole.ADMIN:
             return True
         return permission in (self.permissions or [])
     
     def can_manage_products(self) -> bool:
         """Verifica si puede gestionar productos"""
+        _logger.info(f"Verificando permisos de gestión de productos para usuario {self.telegram_user_id} con rol {self.role}")
         return self.role in [UserRole.ADMIN, UserRole.MANAGER] or self.has_permission("manage_products")
     
     def __repr__(self):
