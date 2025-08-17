@@ -134,8 +134,21 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
+# Database files
+*.db
+*.sqlite3
+
+# ChromaDB y bases de datos vectoriales
+chroma_db/
+*.chroma
+vector_store/
+embeddings_cache/
+
 # Environments
 .env
+.env.local
+.env.production
+.env.staging
 .envrc
 .venv
 env/

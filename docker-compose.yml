@@ -5,12 +5,14 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql://postgres:password@db:5432/telegram_saas
+      - CHROMA_TELEMETRY=false
     depends_on:
       - db
     volumes:
       - ./app:/app/app
       - ./alembic.ini:/app/alembic.ini
       - ./alembic:/app/alembic
+      - ./chroma_db:/app/chroma_db
 
   db:
     image: postgres:15
