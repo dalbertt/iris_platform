@@ -26,7 +26,7 @@ class RAGService:
             self.llm = ChatOpenAI(
                 temperature=0.7, openai_api_key=openai_key,
                 model="gpt-3.5-turbo",
-                max_tokens=150,
+                max_tokens=600,
                 timeout=30,
                 max_retries=2
                 )
@@ -207,6 +207,14 @@ class RAGService:
             return
         
         try:
+            existing_docs = vector_store.get(
+                where={"product_id": product.id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del producto {product.id}")
+
             # Crear documento para el producto
             doc_text = self._create_product_document(product)
             document = Document(
@@ -216,7 +224,7 @@ class RAGService:
                     "business_id": product.business_id,
                     "name": product.name,
                     "price": float(product.price),
-                    "sku": product.sku
+                    "sku": product.sku,
                 }
             )
             
@@ -226,6 +234,28 @@ class RAGService:
             
         except Exception as e:
             _logger.error(f"Error sincronizando producto {product.id}: {e}")
+
+    def remove_product_from_vector_db(self, product_id: int, business_id: int):
+        """Elimina un producto del vector DB"""
+        vector_store = self.get_vector_store(business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró vector store para negocio {business_id}. No se puede eliminar producto {product_id}.")
+            return
+        
+        try:
+            existing_docs = vector_store.get(
+                where={"product_id": product_id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Producto {product_id} eliminado del vector DB")
+            else:
+                _logger.info(f"No se encontraron documentos para eliminar del producto {product_id}")
+                
+        except Exception as e:
+            _logger.error(f"Error eliminando producto {product_id} del vector DB: {e}")
 
 # Instancia global del servicio RAG
 rag_service = RAGService()
@@ -252,4 +282,7 @@ def initialize_vector_db_for_business(business_id: int):
 def sync_product_to_rag(product: Product):
     """Sincroniza producto individual al RAG (llamar al crear/actualizar)"""
     rag_service.sync_product_to_vector_db(product)
-    
+
+def remove_product_from_rag(product_id: int, business_id: int):
+    """Elimina producto del RAG (llamar al eliminar)"""
+    rag_service.remove_product_from_vector_db(product_id, business_id)
