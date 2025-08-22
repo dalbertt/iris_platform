@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agregar Producto</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--tg-theme-hint-color, #999999);
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        .variant-group {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+        }
+        .btn {
+            background-color: var(--tg-theme-button-color, #007AFF);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn-secondary {
+            background-color: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            color: var(--tg-theme-text-color, #000000);
+        }
+    </style>
+</head>
+<body>
+    <h2>Agregar Producto</h2>
+    
+    <form id="productForm">
+        <div class="form-group">
+            <label for="name">Nombre del Producto*</label>
+            <input type="text" id="name" name="name" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="description">Descripción</label>
+            <textarea id="description" name="description" rows="3"></textarea>
+        </div>
+        
+        <div class="form-group">
+            <label for="price">Precio*</label>
+            <input type="number" id="price" name="price" step="0.01" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="category">Categoría</label>
+            <select id="category" name="category">
+                <option value="">Seleccionar categoría</option>
+                <option value="ropa">Ropa</option>
+                <option value="comida">Comida</option>
+                <option value="servicio">Servicio</option>
+                <option value="electronico">Electrónico</option>
+            </select>
+        </div>
+        
+        <h3>Atributos del Producto</h3>
+        <div id="attributesContainer">
+            <div class="form-group">
+                <button type="button" class="btn btn-secondary" onclick="addAttribute()">+ Agregar Atributo</button>
+            </div>
+        </div>
+        
+        <h3>Variantes del Producto</h3>
+        <div id="variantsContainer">
+            <div class="form-group">
+                <button type="button" class="btn btn-secondary" onclick="addVariant()">+ Agregar Variante</button>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="tags">Tags (separados por comas)</label>
+            <input type="text" id="tags" name="tags" placeholder="ej: ropa, casual, algodón">
+        </div>
+        
+        <div class="form-group">
+            <label for="keywords">Palabras clave (separadas por comas)</label>
+            <input type="text" id="keywords" name="keywords" placeholder="ej: camiseta, remera, playera">
+        </div>
+    </form>
+
+    <script>
+        // Inicializar Telegram Web App
+        let tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.MainButton.setText("Guardar Producto");
+        tg.MainButton.onClick(submitProduct);
+        tg.MainButton.show();
+
+        let attributeCount = 0;
+        let variantCount = 0;
+
+        function addAttribute() {
+            attributeCount++;
+            const container = document.getElementById('attributesContainer');
+            const div = document.createElement('div');
+            div.className = 'form-group';
+            div.innerHTML = `
+                <input type="text" placeholder="Nombre del atributo" name="attr_name_${attributeCount}" style="width: 48%; margin-right: 4%;">
+                <input type="text" placeholder="Valor del atributo" name="attr_value_${attributeCount}" style="width: 48%;">
+            `;
+            container.insertBefore(div, container.lastElementChild);
+        }
+
+        function addVariant() {
+            variantCount++;
+            const container = document.getElementById('variantsContainer');
+            const div = document.createElement('div');
+            div.className = 'variant-group';
+            div.innerHTML = `
+                <h4>Variante ${variantCount}</h4>
+                <input type="text" placeholder="SKU" name="variant_sku_${variantCount}" style="margin-bottom: 10px;">
+                <input type="number" placeholder="Stock" name="variant_stock_${variantCount}" style="margin-bottom: 10px;">
+                <input type="number" placeholder="Precio (opcional)" name="variant_price_${variantCount}" step="0.01" style="margin-bottom: 10px;">
+                <div id="variantAttrs_${variantCount}">
+                    <button type="button" class="btn btn-secondary" onclick="addVariantAttribute(${variantCount})">+ Atributo Variante</button>
+                </div>
+            `;
+            container.insertBefore(div, container.lastElementChild);
+        }
+
+        function addVariantAttribute(variantId) {
+            const container = document.getElementById(`variantAttrs_${variantId}`);
+            const div = document.createElement('div');
+            div.style.marginBottom = '10px';
+            div.innerHTML = `
+                <input type="text" placeholder="Atributo" style="width: 48%; margin-right: 4%;">
+                <input type="text" placeholder="Valor" style="width: 48%;">
+            `;
+            container.insertBefore(div, container.lastElementChild);
+        }
+
+        function submitProduct() {
+            const formData = new FormData(document.getElementById('productForm'));
+            const productData = {
+                name: formData.get('name'),
+                description: formData.get('description'),
+                price: parseFloat(formData.get('price')),
+                attributes: {},
+                variants: [],
+                tags: formData.get('tags') ? formData.get('tags').split(',').map(tag => tag.trim()) : [],
+                keywords: formData.get('keywords') ? formData.get('keywords').split(',').map(kw => kw.trim()) : []
+            };
+
+            // Procesar atributos
+            for (let i = 1; i <= attributeCount; i++) {
+                const name = formData.get(`attr_name_${i}`);
+                const value = formData.get(`attr_value_${i}`);
+                if (name && value) {
+                    productData.attributes[name] = value;
+                }
+            }
+
+            // Procesar variantes
+            for (let i = 1; i <= variantCount; i++) {
+                const sku = formData.get(`variant_sku_${i}`);
+                const stock = formData.get(`variant_stock_${i}`);
+                const price = formData.get(`variant_price_${i}`);
+                
+                if (sku) {
+                    const variant = {
+                        sku: sku,
+                        stock_quantity: parseInt(stock) || 0,
+                        attributes: {}
+                    };
+                    
+                    if (price) {
+                        variant.price = parseFloat(price);
+                    }
+                    
+                    productData.variants.push(variant);
+                }
+            }
+
+            // Enviar datos al bot
+            tg.sendData(JSON.stringify(productData));
+        }
+    </script>
+</body>
+</html>
