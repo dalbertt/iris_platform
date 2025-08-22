@@ -16,6 +16,9 @@ asyncpg = "^0.30.0"                           # Actualizado de 0.29.0
 psycopg2-binary = "^2.9.10"                   # Actualizado de 2.9.9
 alembic = "^1.14.0"                           # Actualizado de 1.13.0
 
+# Redis
+redis = "^5.2.0"
+
 # LangChain ecosystem (versiones más recientes)
 langchain = "^0.3.26"                         # Mantener esta versión
 langchain-openai = "^0.2.8"                   # Actualizado de 0.2.0

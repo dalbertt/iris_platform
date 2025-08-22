@@ -132,6 +132,20 @@ class RAGService:
         finally:
             db.close()
 
+    def get_vector_store(self, business_id: int):
+            """Obtiene o crea el vector store para un negocio"""
+            vector_store_key = f"business_{business_id}"
+            
+            if vector_store_key not in self.vector_stores:
+                return self.load_business_products_to_vector_db(business_id)
+            
+            return self.vector_stores[vector_store_key]
+    
+    async def _generate_fallback_response(self, context_docs: List[Document]) -> str:
+        """Respuesta de fallback cuando no hay LLM disponible"""
+        if not context_docs:
+            return "Lo siento, no encontré información sobre eso en nuestro catálogo."
+
     async def retrieve_from_vector_db(self, query: str, business_id: int, k: int = 5) -> list[Document]:
         """
         Recupera datos relevantes de ChromaDB
@@ -153,55 +167,89 @@ class RAGService:
         except Exception as e:
             _logger.error(f"Error en búsqueda vectorial: {e}")
             return []
-
-    def get_vector_store(self, business_id: int):
-            """Obtiene o crea el vector store para un negocio"""
-            vector_store_key = f"business_{business_id}"
-            
-            if vector_store_key not in self.vector_stores:
-                return self.load_business_products_to_vector_db(business_id)
-            
-            return self.vector_stores[vector_store_key]
-    
-# Instancia global del servicio RAG
-rag_service = RAGService()
-
-async def query_rag_pipeline(query: str, business_id: int) -> str:
-    """
-    Orquesta el pipeline RAG completo: Recuperar, Aumentar, Generar.
-    """
-    # 1. Recuperación (Retrieve)
-    relevant_documents = await rag_service.retrieve_from_vector_db(query, business_id)
-
-    # 2. Generacion de respuesta
-    if rag_service.llm and relevant_documents:
-        # Usar OpenAI real si está disponible
-        context = [doc.page_content for doc in relevant_documents]
+        
+    async def generate_response_with_llm(self, query: str, llm: any, context_docs: List[Document], conversation_context: str = "") -> str:
 
         prompt = f"""
         Eres un asistente de ventas amigable y servicial.
-        Basado EXCLUSIVAMENTE en la siguiente información, responde la pregunta del cliente.
-        No inventes información que no esté aquí.
-        Al momento de responder no compartas información interna del negocio.
 
-        Contexto:
-        {context}
+        {conversation_context}
 
-        Pregunta del Cliente: "{query}"
+        {context_docs if context_docs else "No se encontró información relevante de productos para esta consulta."}
+
+        Instrucciones:
+        - Responde basándote en el contexto de la conversacion y la información de productos
+        - Si el cliente hace referecnia a algo mencionado anteriormente, úsalo en tu respuesta
+        - Mantén un tono conversacional y personalizado
+        - No inventes información que no esté en el contexto
+        - Si no tienes información suficiente, pide aclaraciones de manera amigable
+        - Al momento de responder no compartas información interna del negocio
+
+        Consulta actual del cliente: "{query}"
 
         Respuesta:
         """
 
         try:
-            response = rag_service.llm.invoke(prompt)
+            response = llm.invoke(prompt)
             return response.content.strip()
         except Exception as e:
             _logger.error(f"Error en generación de respuesta: {e}")
-            return await _generate_fallback_response(query, relevant_documents)
-    else:
-        return await _generate_fallback_response(query, relevant_documents)
+            return await self._generate_fallback_response(context_docs)
+        
+    def sync_product_to_vector_db(self, product: Product):
+        """Sincroniza un producto individual al vector DB"""
+        vector_store = self.get_vector_store(product.business_id)
+        
+        if not vector_store:
+            # Si no existe vector store, crear uno nuevo
+            self.load_business_products_to_vector_db(product.business_id, force_reload=True)
+            return
+        
+        try:
+            # Crear documento para el producto
+            doc_text = self._create_product_document(product)
+            document = Document(
+                page_content=doc_text,
+                metadata={
+                    "product_id": product.id,
+                    "business_id": product.business_id,
+                    "name": product.name,
+                    "price": float(product.price),
+                    "sku": product.sku
+                }
+            )
+            
+            # Agregar al vector store
+            vector_store.add_documents([document])
+            _logger.info(f"Producto {product.id} sincronizado a vector DB")
+            
+        except Exception as e:
+            _logger.error(f"Error sincronizando producto {product.id}: {e}")
 
-async def _generate_fallback_response(query: str, context_docs: List[Document]) -> str:
-    """Respuesta de fallback cuando no hay LLM disponible"""
-    if not context_docs:
-        return "Lo siento, no encontré información sobre eso en nuestro catálogo."
+# Instancia global del servicio RAG
+rag_service = RAGService()
+
+async def query_rag_pipeline(query: str, business_id: int, conversation_context: str) -> str:
+    """
+    Orquesta el pipeline RAG completo: Recuperar, Aumentar, Generar.
+    """
+    # Recuperación (Retrieve)
+    relevant_documents = await rag_service.retrieve_from_vector_db(query, business_id)
+    
+    if rag_service.llm:
+        # Generacion con texto aumentado
+        final_response = await rag_service.generate_response_with_llm(query, rag_service.llm, relevant_documents, conversation_context)
+
+        return final_response
+    # else:
+    #     return await rag_service._generate_fallback_response(relevant_documents)
+    
+def initialize_vector_db_for_business(business_id: int):
+    """Inicializa vector DB para un negocio (llamar al startup)"""
+    rag_service.load_business_products_to_vector_db(business_id, force_reload=True)
+
+def sync_product_to_rag(product: Product):
+    """Sincroniza producto individual al RAG (llamar al crear/actualizar)"""
+    rag_service.sync_product_to_vector_db(product)
+    

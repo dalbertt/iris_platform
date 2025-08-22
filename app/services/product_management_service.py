@@ -4,6 +4,7 @@ from ..database import get_database
 from ..models.product import Product
 from ..models.user import User
 from .user_service import UserService
+from .rag_service import sync_product_to_rag
 from typing import Dict, Optional
 
 _logger = logging.getLogger(__name__)
@@ -57,6 +58,53 @@ class ProductManagementService:
         return product_data
     
     @staticmethod
+    def parse_edit_product_block(message: str) -> Optional[Dict]:
+        """
+        Parsea comandos de edición por bloque:
+        /editar_producto 123
+        Nombre: Nuevo nombre
+        Precio: 35.99
+        Descripción: Nueva descripción
+        """
+        lines = message.strip().split('\n')
+        if not lines[0].startswith('/editar_producto'):
+            return None
+        
+        try:
+            product_id = int(lines[0].split()[1])
+            updates = {}
+            
+            for line in lines[1:]:
+                if ':' in line:
+                    key, value = line.split(':', 1)
+                    key = key.strip().lower()
+                    value = value.strip()
+                    
+                    if key == 'nombre':
+                        updates['name'] = value
+                    elif key == 'precio':
+                        try:
+                            updates['price'] = float(value)
+                        except ValueError:
+                            continue
+                    elif key in ['descripción', 'descripcion']:
+                        updates['description'] = value
+                    elif key == 'sku':
+                        updates['sku'] = value
+                    elif key == 'tags':
+                        updates['tags'] = [tag.strip() for tag in value.split(',')]
+                    elif key == 'keywords':
+                        updates['keywords'] = [keyword.strip() for keyword in value.split(',')]
+            
+            return {
+                'product_id': product_id,
+                'updates': updates
+            } if updates else None
+            
+        except (ValueError, IndexError):
+            return None
+    
+    @staticmethod
     def create_product_from_telegram(product_data: Dict, business_id: int) -> Optional[Product]:
         """Crea un producto desde datos de Telegram"""
         db = next(get_database())
@@ -75,6 +123,8 @@ class ProductManagementService:
             db.add(product)
             db.commit()
             db.refresh(product)
+
+            sync_product_to_rag(product)
             
             _logger.info(f"Producto creado: {product.name} (ID: {product.id})")
             return product
@@ -102,18 +152,18 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
         return "❌ No tienes permisos para gestionar productos. Contacta al administrador."
     
     # Verificar si es comando de agregar producto
-    if user_message.startswith('/add_product'):
+    if user_message.startswith('/agregar_producto'):
         product_data = ProductManagementService.parse_product_command(user_message)
         
         if not product_data:
             return """❌ Formato incorrecto. Usa:
-/add_product
-Nombre: Nombre del producto
-Precio: 25.99
-Descripción: Descripción del producto
-SKU: PROD-001
-Tags: tag1,tag2,tag3
-Keywords: palabra1,palabra2"""
+                    /add_product
+                    Nombre: Nombre del producto
+                    Precio: 25.99
+                    Descripción: Descripción del producto
+                    SKU: PROD-001
+                    Tags: tag1,tag2,tag3
+                    Keywords: palabra1,palabra2"""
         
         product = ProductManagementService.create_product_from_telegram(
             product_data, bot_instance.business_id
@@ -124,7 +174,7 @@ Keywords: palabra1,palabra2"""
         else:
             return "❌ Error al crear el producto. Verifica que el SKU no esté duplicado."
     
-    elif user_message == '/list_products':
+    elif user_message == '/listar_productos':
         products = db.query(Product).filter(Product.business_id == bot_instance.business_id).all()
         if not products:
             return "No hay productos disponibles."
@@ -133,20 +183,52 @@ Keywords: palabra1,palabra2"""
         for prod in products:
             response += f"- ID: {prod.id}, Nombre: {prod.name}, Precio: ${prod.price}, Descripción: {prod.description}\n\n"
         return response
+    elif user_message.startswith('/editar_producto'):
+        edit_data = ProductManagementService.parse_edit_product_block(user_message)
+        if not edit_data:
+            return "❌ Formato incorrecto. Usa el siguiente formato:\n" \
+                   "/editar_producto [ID]\n" \
+                   "Nombre: Nuevo nombre\n" \
+                   "Precio: 35.99\n" \
+                   "Descripción: Nueva descripción\n" \
+                   "SKU: NUEVO-SKU\n" \
+                   "Tags: tag1,tag2,tag3\n" \
+                   "Keywords: palabra1,palabra2"
+        
+        product = db.query(Product).filter(Product.id == edit_data['product_id']).first()
+        if not product:
+            return "❌ Producto no encontrado."
+
+        for key, value in edit_data['updates'].items():
+            setattr(product, key, value)
+
+        db.commit()
+        return f"✅ Producto '{product.name}' actualizado exitosamente."
     
-    elif user_message == '/help_admin':
+    elif user_message.startswith('/eliminar_producto'):
+        product_id = user_message.split(" ")[1]
+        product = db.query(Product).filter(Product.id == product_id).first()
+        if not product:
+            return "❌ Producto no encontrado."
+
+        db.delete(product)
+        db.commit()
+        return f"✅ Producto '{product.name}' eliminado exitosamente."
+    
+    elif user_message in ['/help_admin', '/ayuda']:
         return """🔧 **Comandos de Administración:**
 
-📦 **Gestión de Productos:**
-/add_product - Agregar nuevo producto
-/list_products - Listar productos
-/edit_product [ID] - Editar producto
+                📦 **Gestión de Productos:**
+                /agregar_producto - Agregar nuevo producto
+                /listar_productos - Listar productos
+                /editar_producto [ID] - Editar producto
 
-👥 **Gestión de Usuarios:**
-/promote_user @username admin - Promocionar usuario
-/list_admins - Ver administradores
+                👥 **Gestión de Usuarios:**
+                /promover_usuario @username admin - Promocionar usuario
+                /listar_administradores - Ver administradores
 
-ℹ️ **Información:**
-/help_admin - Mostrar esta ayuda"""
-    
-    return None
+                ℹ️ **Información:**
+                /ayuda - Mostrar esta ayuda"""
+
+    else:
+        return "❓ Comando no reconocido. Usa /ayuda para ver los comandos disponibles."

@@ -1,19 +1,51 @@
 # /telegram_saas/app/services/telegram_service.py
 # Este servicio se encarga de toda la comunicación con la API de Bot de Telegram.
 
+import os
 import httpx
 import asyncio
 import logging
+import time
 from dataclasses import dataclass
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
+import redis
+import json
+from datetime import timedelta
 from ..database import get_database
 from ..models.business import Business, BusinessStatus
 from .rag_service import query_rag_pipeline
 from .user_service import UserService
 from .product_management_service import handle_product_management
+from ..config import settings
 
 _logger = logging.getLogger(__name__)
+
+# Configuracion de redis con manejo de errores
+def get_redis_client() -> redis.Redis:
+    try:
+        client = redis.Redis(
+            host=settings.REDIS_HOST,
+            port=settings.REDIS_PORT,
+            db=settings.REDIS_DB,
+            password=settings.REDIS_PASSWORD if settings.REDIS_PASSWORD else None,
+            decode_responses=True,
+            socket_connect_timeout=5,
+            socket_timeout=5,
+            retry_on_timeout=True,
+        )
+        # Verificar conexion
+        client.ping()
+        return client
+    except redis.ConnectionError:
+        _logger.error(f"No se pudo conectar a Redis en {settings.REDIS_HOST}:{settings.REDIS_PORT}")
+        return None
+    except Exception as e:
+        _logger.error(f"Error al conectar con Redis: {e}")
+        return None
+
+# Cliente Redis global
+redis_client = get_redis_client()
 
 # Una cola asíncrona para manejar los límites de tasa de envío de mensajes
 message_queue = asyncio.Queue()
@@ -174,7 +206,48 @@ async def handle_update(update: dict, bot_instance: BotInstance):
 
             # Procesar con RAG pipeline para usuarios normales
             else:
-                bot_response = await query_rag_pipeline(user_message, bot_instance.business_id)
+                conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
+
+                # Obtener contexto solo si Redis esta disponible
+                context = []
+                if redis_client:
+                    try:
+                        conversation_history = redis_client.get(conversation_key)
+                        context = json.loads(conversation_history) if conversation_history else []
+                    except Exception as e:
+                        _logger.error(f"Error al obtener contexto de Redis: {e}")
+                        context = []
+
+                # Agregar mensaje actual
+                context.append({"role": "user", "content": user_message, "timestamp": time.time()})
+
+                # Mantener solo últimos 10 mensajes
+                context = context[-10:]
+
+                # Formatear contexto para el LLM
+                if context:
+                    conversation_context = "Historial de conversación:\n"
+                    for msg in context:
+                        role = "Cliente" if msg["role"] == "user" else "Asistente"
+                        conversation_context += f"{role}: {msg['content']}\n"
+                    conversation_context += "\nContinúa la conversación considerando este contexto."
+                else:
+                    conversation_context = "Esta es una nueva conversación."
+
+                # Generar respuesta con contexto
+                # conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in context])
+                bot_response = await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context)
+
+                # Agregar respuesta del bot al contexto
+                context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
+
+                # Guardar contexto actualizado en Redis con TTL de 24 horas (solo si Redis esta disponible)
+                if redis_client:
+                    try:
+                        redis_client.setex(conversation_key, timedelta(hours=24), json.dumps(context))
+                    except Exception as e:
+                        _logger.error(f"Error al guardar contexto en Redis: {e}")
+
                 await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
             
         except Exception as e:
