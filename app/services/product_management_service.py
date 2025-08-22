@@ -4,7 +4,7 @@ from ..database import get_database
 from ..models.product import Product
 from ..models.user import User
 from .user_service import UserService
-from .rag_service import sync_product_to_rag
+from .rag_service import sync_product_to_rag, remove_product_from_rag
 from typing import Dict, Optional
 
 _logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class ProductManagementService:
         Tags: ropa,básica,algodón
         """
         lines = message.strip().split('\n')
-        if not lines[0].startswith('/add_product'):
+        if not lines[0].startswith('/agregar_producto'):
             return None
         
         product_data = {}
@@ -157,7 +157,7 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
         
         if not product_data:
             return """❌ Formato incorrecto. Usa:
-                    /add_product
+                    /agregar_producto
                     Nombre: Nombre del producto
                     Precio: 25.99
                     Descripción: Descripción del producto
@@ -203,6 +203,9 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
             setattr(product, key, value)
 
         db.commit()
+
+        sync_product_to_rag(product)
+
         return f"✅ Producto '{product.name}' actualizado exitosamente."
     
     elif user_message.startswith('/eliminar_producto'):
@@ -213,6 +216,9 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
 
         db.delete(product)
         db.commit()
+
+        remove_product_from_rag(product.id, bot_instance.business_id)
+
         return f"✅ Producto '{product.name}' eliminado exitosamente."
     
     elif user_message in ['/help_admin', '/ayuda']:
