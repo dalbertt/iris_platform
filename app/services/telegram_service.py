@@ -17,6 +17,8 @@ from ..models.business import Business, BusinessStatus
 from .rag_service import query_rag_pipeline
 from .user_service import UserService
 from .product_management_service import handle_product_management
+from .order_service import order_service, OrderDetectionService
+from ..models.order import Order, OrderStatus
 from ..config import settings
 
 _logger = logging.getLogger(__name__)
@@ -204,7 +206,7 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                     await send_message(chat_id, admin_response, bot_instance.telegram_api_url)
                     return
 
-            # Procesar con RAG pipeline para usuarios normales
+            # Procesar mensajes normales
             else:
                 conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
 
@@ -224,31 +226,129 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                 # Mantener solo últimos 10 mensajes
                 context = context[-10:]
 
-                # Formatear contexto para el LLM
-                if context:
-                    conversation_context = "Historial de conversación:\n"
-                    for msg in context:
-                        role = "Cliente" if msg["role"] == "user" else "Asistente"
-                        conversation_context += f"{role}: {msg['content']}\n"
-                    conversation_context += "\nContinúa la conversación considerando este contexto."
+                # **NUEVA LÓGICA: Detectar intención de compra**
+                purchase_intent = await OrderDetectionService.detect_purchase_intent(user_message, context)
+                
+                if purchase_intent:
+                    _logger.info(f"Intención de compra detectada de {chat_id}")
+                    
+                    # Extraer detalles de la orden
+                    order_details = await OrderDetectionService.extract_order_details(
+                        user_message, bot_instance.business_id, context
+                    )
+                    
+                    if order_details and order_details["items"]:
+                        # Crear orden pendiente
+                        order = await OrderDetectionService.create_pending_order(
+                            db, bot_instance.business_id, chat_id, telegram_user, order_details
+                        )
+                        
+                        if order:
+                            # Enviar resumen al cliente para confirmación
+                            summary = OrderDetectionService.format_order_summary(order)
+                            await send_message(chat_id, summary, bot_instance.telegram_api_url)
+                            
+                            # Marcar en Redis que hay una orden pendiente de confirmación
+                            if redis_client:
+                                try:
+                                    redis_client.setex(
+                                        f"pending_order:{chat_id}:{bot_instance.business_id}",
+                                        timedelta(minutes=30),
+                                        str(order.id)
+                                    )
+                                except Exception as e:
+                                    _logger.error(f"Error guardando orden pendiente en Redis: {e}")
+                            
+                            # Agregar respuesta del bot al contexto
+                            context.append({"role": "bot", "content": summary, "timestamp": time.time()})
+                        else:
+                            bot_response = "Lo siento, hubo un problema al procesar tu pedido. ¿Podrías intentarlo de nuevo?"
+                            await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                            context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
+                    else:
+                        # No se pudo extraer detalles, continuar con RAG normal
+                        bot_response = await process_with_rag(user_message, bot_instance, context)
+                        await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                        context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
+                
+                # **NUEVA LÓGICA: Verificar confirmación de orden pendiente**
+                elif redis_client:
+                    try:
+                        pending_order_key = f"pending_order:{chat_id}:{bot_instance.business_id}"
+                        pending_order_id = redis_client.get(pending_order_key)
+                        
+                        if pending_order_id:
+                            # Hay una orden pendiente, verificar si es confirmación
+                            is_confirmation = any(keyword in user_message.lower() 
+                                                for keyword in OrderDetectionService.CONFIRMATION_KEYWORDS)
+                            is_cancellation = any(keyword in user_message.lower() 
+                                                for keyword in ["no", "cancelar", "anular"])
+                            
+                            if is_confirmation:
+                                # Confirmar orden
+                                order = db.query(Order).filter(Order.id == int(pending_order_id)).first()
+                                if order:
+                                    order.status = OrderStatus.CONFIRMED.value
+                                    db.commit()
+                                    
+                                    # Eliminar de Redis
+                                    redis_client.delete(pending_order_key)
+                                    
+                                    # Notificar al cliente
+                                    confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido confirmado. Nos pondremos en contacto contigo pronto."
+                                    await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url)
+                                    
+                                    # **NOTIFICAR AL MANAGER**
+                                    await notify_manager_new_order(order, bot_instance, db)
+                                    
+                                    context.append({"role": "bot", "content": confirmation_msg, "timestamp": time.time()})
+                            
+                            elif is_cancellation:
+                                # Cancelar orden
+                                order = db.query(Order).filter(Order.id == int(pending_order_id)).first()
+                                if order:
+                                    order.status = OrderStatus.CANCELLED.value
+                                    db.commit()
+                                    
+                                    # Eliminar de Redis
+                                    redis_client.delete(pending_order_key)
+                                    
+                                    # Notificar al cliente
+                                    cancellation_msg = "❌ Pedido cancelado. ¿En qué más puedo ayudarte?"
+                                    await send_message(chat_id, cancellation_msg, bot_instance.telegram_api_url)
+                                    context.append({"role": "bot", "content": cancellation_msg, "timestamp": time.time()})
+                            
+                            else:
+                                # Mensaje ambiguo, pedir aclaración
+                                clarification_msg = "Por favor, responde 'sí' para confirmar tu pedido o 'no' para cancelarlo."
+                                await send_message(chat_id, clarification_msg, bot_instance.telegram_api_url)
+                                context.append({"role": "bot", "content": clarification_msg, "timestamp": time.time()})
+                        
+                        else:
+                            # No hay orden pendiente, procesar normalmente con RAG
+                            bot_response = await process_with_rag(user_message, bot_instance, context)
+                            await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                            context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
+                    
+                    except Exception as e:
+                        _logger.error(f"Error verificando orden pendiente: {e}")
+                        # Continuar con RAG normal
+                        bot_response = await process_with_rag(user_message, bot_instance, context)
+                        await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                        context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
+                
                 else:
-                    conversation_context = "Esta es una nueva conversación."
+                    # Redis no disponible, procesar normalmente
+                    bot_response = await process_with_rag(user_message, bot_instance, context)
+                    await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                    context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
 
-                # Generar respuesta con contexto
-                # conversation_context = "\n".join([f"{msg['role']}: {msg['content']}" for msg in context])
-                bot_response = await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context)
-
-                # Agregar respuesta del bot al contexto
-                context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
-
-                # Guardar contexto actualizado en Redis con TTL de 24 horas (solo si Redis esta disponible)
+                # Guardar contexto actualizado en Redis con TTL de 24 horas
                 if redis_client:
                     try:
                         redis_client.setex(conversation_key, timedelta(hours=24), json.dumps(context))
                     except Exception as e:
                         _logger.error(f"Error al guardar contexto en Redis: {e}")
-
-                await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
             
         except Exception as e:
             _logger.error(f"Error al procesar mensaje: {e}")
@@ -259,6 +359,53 @@ async def handle_update(update: dict, bot_instance: BotInstance):
             )
         finally:
             db.close()
+
+
+async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict]) -> str:
+    """Procesa mensaje con RAG pipeline"""
+    # Formatear contexto para el LLM
+    if context:
+        conversation_context = "Historial de conversación:\n"
+        for msg in context:
+            role = "Cliente" if msg["role"] == "user" else "Asistente"
+            conversation_context += f"{role}: {msg['content']}\n"
+        conversation_context += "\nContinúa la conversación considerando este contexto."
+    else:
+        conversation_context = "Esta es una nueva conversación."
+
+    return await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context)
+
+
+async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: Session):
+    """Notifica al manager sobre una nueva orden confirmada"""
+    try:
+        business = db.query(Business).filter(Business.id == order.business_id).first()
+        
+        if not business or not business.sales_notification_enabled:
+            return
+        
+        # Formatear mensaje para el manager
+        manager_message = OrderDetectionService.format_order_for_manager(order, business)
+        
+        # Enviar notificación al chat del manager
+        if business.sales_notification_chat_id:
+            await send_message(
+                int(business.sales_notification_chat_id), 
+                manager_message, 
+                bot_instance.telegram_api_url
+            )
+            _logger.info(f"Notificación de orden {order.id} enviada al manager")
+        
+        # Opcional: Enviar a canal si está configurado
+        if business.sales_notification_channel:
+            await send_message(
+                business.sales_notification_channel,
+                manager_message,
+                bot_instance.telegram_api_url
+            )
+    
+    except Exception as e:
+        _logger.error(f"Error notificando orden al manager: {e}")
 
 
 async def send_message(chat_id: int, text: str, telegram_api_url: str):
