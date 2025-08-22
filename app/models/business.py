@@ -39,6 +39,12 @@ class Business(Base):
     welcome_message = Column(Text, default="¡Bienvenido! ¿En qué puedo ayudarte?")
     chatbot_enabled = Column(Boolean, default=True)
     
+    # Nuevos campos para notificaciones de ventas
+    sales_notification_enabled = Column(Boolean, default=True)
+    sales_notification_chat_id = Column(String, nullable=True)  # Chat ID del manager o grupo
+    sales_notification_channel = Column(String, nullable=True)  # Canal de Telegram opcional
+    auto_order_detection = Column(Boolean, default=True)  # Detectar órdenes automáticamente
+    
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -46,6 +52,7 @@ class Business(Base):
     # Relaciones
     products = relationship("Product", back_populates="business", cascade="all, delete-orphan")
     users = relationship("User", back_populates="business", cascade="all, delete-orphan")
-    
+    orders = relationship("Order", back_populates="business", cascade="all, delete-orphan")
+
     def __repr__(self):
         return f"<Business(id={self.id}, name='{self.name}', type='{self.business_type}')>"
