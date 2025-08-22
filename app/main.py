@@ -3,9 +3,12 @@
 
 import asyncio
 from fastapi import FastAPI
+
 from app.api.endpoints import business, telegram_bot, user_management
-from app.services.telegram_service import start_all_bots
+from app.services.telegram_service import start_all_bots, TelegramService
+from app.services.rag_service import initialize_vector_db_for_business
 from .database import create_tables
+
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -31,6 +34,12 @@ async def startup_event():
     """
     _logger.info("Iniciando la base de datos y creando tablas...")
     create_tables()
+
+    _logger.info("Inicializando BD Vectorial...")
+    bot_instances = TelegramService.load_active_businesses()
+    for bot in bot_instances:
+        initialize_vector_db_for_business(bot.business_id)
+
     _logger.info("Iniciando la aplicación y el long polling de Telegram...")
     # Creamos una tarea en segundo plano para el long polling
     # para que no bloquee el inicio del servidor web.
