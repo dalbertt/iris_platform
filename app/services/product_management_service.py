@@ -23,7 +23,7 @@ class ProductManagementService:
         Tags: ropa,básica,algodón
         """
         lines = message.strip().split('\n')
-        if not lines[0].startswith('/agregar_producto'):
+        if not lines[0].startswith('/producto_agregar'):
             return None
         
         product_data = {}
@@ -60,13 +60,13 @@ class ProductManagementService:
     def parse_edit_product_block(message: str) -> Optional[Dict]:
         """
         Parsea comandos de edición por bloque:
-        /editar_producto 123
+        /producto_editar 123
         Nombre: Nuevo nombre
         Precio: 35.99
         Descripción: Nueva descripción
         """
         lines = message.strip().split('\n')
-        if not lines[0].startswith('/editar_producto'):
+        if not lines[0].startswith('/producto_editar'):
             return None
         
         try:
@@ -151,12 +151,12 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
         return "❌ No tienes permisos para gestionar productos. Contacta al administrador."
     
     # Verificar si es comando de agregar producto
-    if user_message.startswith('/agregar_producto'):
+    if user_message.startswith('/producto_agregar'):
         product_data = ProductManagementService.parse_product_command(user_message)
         
         if not product_data:
             return """❌ Formato incorrecto. Usa:
-                    /agregar_producto
+                    /producto_agregar
                     Nombre: Nombre del producto
                     Precio: 25.99
                     Descripción: Descripción del producto
@@ -172,8 +172,8 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
             return f"✅ Producto '{product.name}' agregado exitosamente (ID: {product.id})"
         else:
             return "❌ Error al crear el producto. Verifica que el SKU no esté duplicado."
-    
-    elif user_message == '/listar_productos':
+
+    elif user_message.startswith('/producto_listar'):
         products = db.query(Product).filter(Product.business_id == bot_instance.business_id).all()
         if not products:
             return "No hay productos disponibles."
@@ -182,11 +182,11 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
         for prod in products:
             response += f"- ID: {prod.id}, Nombre: {prod.name}, Precio: ${prod.price}, Descripción: {prod.description}\n\n"
         return response
-    elif user_message.startswith('/editar_producto'):
+    elif user_message.startswith('/producto_editar'):
         edit_data = ProductManagementService.parse_edit_product_block(user_message)
         if not edit_data:
             return "❌ Formato incorrecto. Usa el siguiente formato:\n" \
-                   "/editar_producto [ID]\n" \
+                   "/producto_editar [ID]\n" \
                    "Nombre: Nuevo nombre\n" \
                    "Precio: 35.99\n" \
                    "Descripción: Nueva descripción\n" \
@@ -207,7 +207,7 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
 
         return f"✅ Producto '{product.name}' actualizado exitosamente."
     
-    elif user_message.startswith('/eliminar_producto'):
+    elif user_message.startswith('/producto_eliminar'):
         product_id = user_message.split(" ")[1]
         product = db.query(Product).filter(Product.id == product_id).first()
         if not product:
@@ -224,9 +224,9 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
         return """🔧 **Comandos de Administración:**
 
                 📦 **Gestión de Productos:**
-                /agregar_producto - Agregar nuevo producto
-                /listar_productos - Listar productos
-                /editar_producto [ID] - Editar producto
+                /producto_agregar - Agregar nuevo producto
+                /producto_listar - Listar productos
+                /producto_editar [ID] - Editar producto
 
                 👥 **Gestión de Usuarios:**
                 /promover_usuario @username admin - Promocionar usuario

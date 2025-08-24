@@ -199,13 +199,45 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                 await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
                 return
             
+            elif user_message.lower() == '/ayuda':
+                message_response = "🆘 **Comandos disponibles:**\n" \
+                                   "/producto_agregar - Agregar nuevo producto\n" \
+                                   "/producto_listar - Listar productos\n" \
+                                   "/producto_editar [ID] - Editar producto\n" \
+                                   "/producto_eliminar [ID] - Eliminar producto"
+                await send_message(chat_id, message_response, bot_instance.telegram_api_url)
+                return
+
             # Manejar comandos de administración
-            elif user_message.startswith("/"):
+            elif user_message.startswith("/producto"):
                 _logger.info(f"Comando recibido: {user_message} de {chat_id}")
                 admin_response = await handle_product_management(update, bot_instance, db)
                 if admin_response:
                     await send_message(chat_id, admin_response, bot_instance.telegram_api_url)
                     return
+                
+            elif user_message.startswith("/realizar_pedido"):
+                _logger.info(f"Comando recibido: {user_message} de {chat_id}")
+                
+                # Activar modo pedido en Redis por 15 minutos
+                if redis_client:
+                    try:
+                        redis_client.setex(f"order_mode:{chat_id}:{bot_instance.business_id}", 900, "active")
+                    except Exception as e:
+                        _logger.info(f"Error al activar modo pedido en Redis: {e}")
+
+                # Mensaje de inicio de pedido
+                order_start_msg = """🛒 **¡Perfecto! Estoy listo para tomar tu pedido.**
+
+                                Por favor, compárteme toda la información de lo que deseas adquirir:
+                                • Qué productos te interesan
+                                • Cantidades que necesitas
+                                • Cualquier especificación especial
+
+                                Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
+
+                await send_message(chat_id, order_start_msg, bot_instance.telegram_api_url)
+                return
 
             # Procesar mensajes normales
             else:
@@ -227,11 +259,17 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                 # Mantener solo últimos 10 mensajes
                 context = context[-10:]
 
-                # **NUEVA LÓGICA: Detectar intención de compra**
-                purchase_intent = await OrderDetectionService.detect_purchase_intent(user_message, context)
+                # Verificar si esta en modo pedido
+                is_order_mode = False
+
+                if redis_client:
+                    try:
+                        is_order_mode = redis_client.get(f"order_mode:{chat_id}:{bot_instance.business_id}") == "active"
+                    except Exception as e:
+                        _logger.info(f"Error al verificar modo pedido en Redis: {e}")
                 
-                if purchase_intent:
-                    _logger.info(f"Intención de compra detectada de {chat_id}")
+                if is_order_mode:
+                    _logger.info(f"Procesando mensaje en modo pedido de {chat_id}")
                     
                     # Extraer detalles de la orden
                     order_details = await OrderDetectionService.extract_order_details(
@@ -245,6 +283,13 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                         )
                         
                         if order:
+                            # Desactivar modo pedido si estaba activo
+                            if is_order_mode and redis_client:
+                                try:
+                                    redis_client.delete(f"order_mode:{chat_id}:{bot_instance.business_id}")
+                                except Exception as e:
+                                    _logger.info(f"Error al desactivar modo pedido en Redis: {e}")
+
                             # Enviar resumen al cliente para confirmación
                             summary = OrderDetectionService.format_order_summary(order)
                             await send_message(chat_id, summary, bot_instance.telegram_api_url)
@@ -271,8 +316,8 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                         bot_response = await process_with_rag(user_message, bot_instance, context)
                         await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
                         context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
-                
-                # **NUEVA LÓGICA: Verificar confirmación de orden pendiente**
+
+                # Verificar confirmación de orden pendiente
                 elif redis_client:
                     try:
                         pending_order_key = f"pending_order:{chat_id}:{bot_instance.business_id}"
