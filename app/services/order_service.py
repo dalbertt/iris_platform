@@ -24,7 +24,7 @@ class OrderDetectionService:
     
     # Palabras que confirman una orden
     CONFIRMATION_KEYWORDS = [
-        "confirmo", "está bien", "perfecto", "de acuerdo", "sí",
+        "sí", "si", "confirmo", "está bien", "perfecto", "de acuerdo", 
         "correcto", "exacto", "procedemos", "finalizar"
     ]
     
