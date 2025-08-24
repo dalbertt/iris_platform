@@ -40,14 +40,15 @@ def get_redis_client() -> redis.Redis:
         client.ping()
         return client
     except redis.ConnectionError:
-        _logger.error(f"No se pudo conectar a Redis en {settings.REDIS_HOST}:{settings.REDIS_PORT}")
+        _logger.info(f"No se pudo conectar a Redis en {settings.REDIS_HOST}:{settings.REDIS_PORT}")
         return None
     except Exception as e:
-        _logger.error(f"Error al conectar con Redis: {e}")
+        _logger.info(f"Error al conectar con Redis: {e}")
         return None
 
 # Cliente Redis global
 redis_client = get_redis_client()
+# redis_client = None
 
 # Una cola asíncrona para manejar los límites de tasa de envío de mensajes
 message_queue = asyncio.Queue()
@@ -101,7 +102,7 @@ class TelegramService:
             return bot_instances
             
         except Exception as e:
-            _logger.error(f"Error al cargar negocios desde la base de datos: {e}")
+            _logger.info(f"Error al cargar negocios desde la base de datos: {e}")
             return []
         finally:
             db.close()
@@ -165,10 +166,10 @@ async def start_bot_polling(bot_instance: BotInstance):
             except httpx.ReadTimeout:
                 continue
             except httpx.HTTPError as e:
-                _logger.error(f"Error al obtener actualizaciones para {bot_instance.name}: {e}")
+                _logger.info(f"Error al obtener actualizaciones para {bot_instance.name}: {e}")
                 await asyncio.sleep(5)
             except Exception as e:
-                _logger.error(f"Error inesperado en polling para {bot_instance.name}: {e}")
+                _logger.info(f"Error inesperado en polling para {bot_instance.name}: {e}")
                 await asyncio.sleep(5)
 
 
@@ -217,7 +218,7 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                         conversation_history = redis_client.get(conversation_key)
                         context = json.loads(conversation_history) if conversation_history else []
                     except Exception as e:
-                        _logger.error(f"Error al obtener contexto de Redis: {e}")
+                        _logger.info(f"Error al obtener contexto de Redis: {e}")
                         context = []
 
                 # Agregar mensaje actual
@@ -257,7 +258,7 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                                         str(order.id)
                                     )
                                 except Exception as e:
-                                    _logger.error(f"Error guardando orden pendiente en Redis: {e}")
+                                    _logger.info(f"Error guardando orden pendiente en Redis: {e}")
                             
                             # Agregar respuesta del bot al contexto
                             context.append({"role": "bot", "content": summary, "timestamp": time.time()})
@@ -331,7 +332,7 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                             context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
                     
                     except Exception as e:
-                        _logger.error(f"Error verificando orden pendiente: {e}")
+                        _logger.info(f"Error verificando orden pendiente: {e}")
                         # Continuar con RAG normal
                         bot_response = await process_with_rag(user_message, bot_instance, context)
                         await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
@@ -348,10 +349,10 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                     try:
                         redis_client.setex(conversation_key, timedelta(hours=24), json.dumps(context))
                     except Exception as e:
-                        _logger.error(f"Error al guardar contexto en Redis: {e}")
+                        _logger.info(f"Error al guardar contexto en Redis: {e}")
             
         except Exception as e:
-            _logger.error(f"Error al procesar mensaje: {e}")
+            _logger.info(f"Error al procesar mensaje: {e}")
             await send_message(
                 chat_id, 
                 "Lo siento, he tenido un problema para procesar tu solicitud.", 
@@ -405,7 +406,7 @@ async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: 
             )
     
     except Exception as e:
-        _logger.error(f"Error notificando orden al manager: {e}")
+        _logger.info(f"Error notificando orden al manager: {e}")
 
 
 async def send_message(chat_id: int, text: str, telegram_api_url: str):
@@ -452,12 +453,12 @@ async def process_message_queue():
             else:
                 try:
                     error_response = e.response.json()
-                    _logger.error(f"Error HTTP al enviar mensaje: {error_response}")
-                    _logger.error(f"Payload enviado: {payload}")
+                    _logger.info(f"Error HTTP al enviar mensaje: {error_response}")
+                    _logger.info(f"Payload enviado: {payload}")
                 except Exception as json_error:
-                    _logger.error(f"Error al procesar respuesta JSON: {json_error}")
+                    _logger.info(f"Error al procesar respuesta JSON: {json_error}")
         except Exception as e:
-            _logger.error(f"Error inesperado en procesador de cola: {e}")
+            _logger.info(f"Error inesperado en procesador de cola: {e}")
 
 
 async def start_all_bots():
@@ -494,7 +495,7 @@ async def periodic_config_reload():
             await asyncio.sleep(300)  # Recargar cada 5 minutos
             await TelegramService.reload_bot_configs()
         except Exception as e:
-            _logger.error(f"Error en recarga periódica de configuraciones: {e}")
+            _logger.info(f"Error en recarga periódica de configuraciones: {e}")
 
 
 # Funciones de utilidad para endpoints
@@ -508,7 +509,7 @@ async def send_test_message(business_id: int, chat_id: int, message: str) -> boo
         await send_message(chat_id, message, bot_instance.telegram_api_url)
         return True
     except Exception as e:
-        _logger.error(f"Error al enviar mensaje de prueba: {e}")
+        _logger.info(f"Error al enviar mensaje de prueba: {e}")
         return False
 
 

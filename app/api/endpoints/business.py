@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from ...database import get_db
+from app.database import get_database
 from ...schemas.business import BusinessCreate, BusinessResponse, BusinessUpdate
 from ...services.business_service import BusinessService
 
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/businesses", tags=["Businesses"])
 @router.post("/", response_model=BusinessResponse, status_code=status.HTTP_201_CREATED)
 def create_business(
     business: BusinessCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_database)
 ):
     """
     Crear un nuevo negocio.
@@ -31,7 +31,7 @@ def create_business(
 def get_businesses(
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_database)
 ):
     """Obtener lista de negocios con paginación"""
     return BusinessService.get_businesses(db=db, skip=skip, limit=limit)
@@ -40,7 +40,7 @@ def get_businesses(
 @router.get("/{business_id}", response_model=BusinessResponse)
 def get_business(
     business_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_database)
 ):
     """Obtener un negocio por ID"""
     business = BusinessService.get_business_by_id(db=db, business_id=business_id)
@@ -56,7 +56,7 @@ def get_business(
 def update_business(
     business_id: int,
     business_update: BusinessUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_database)
 ):
     """Actualizar un negocio"""
     business = BusinessService.update_business(
@@ -73,7 +73,7 @@ def update_business(
 @router.delete("/{business_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_business(
     business_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_database)
 ):
     """Eliminar un negocio"""
     success = BusinessService.delete_business(db=db, business_id=business_id)

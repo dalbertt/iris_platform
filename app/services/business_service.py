@@ -1,9 +1,13 @@
+from app.services.rag_service import remove_business_from_rag, sync_business_to_rag
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
 from ..models.business import Business
 from ..schemas.business import BusinessCreate, BusinessUpdate
 from typing import Optional, List
+import logging
+
+_logger = logging.getLogger(__name__)
 
 
 class BusinessService:
@@ -15,6 +19,12 @@ class BusinessService:
             db.add(db_business)
             db.commit()
             db.refresh(db_business)
+
+            try:
+                sync_business_to_rag(db_business)
+            except Exception as e:
+                _logger.info(f"Error al sincronizar negocio {db_business.id} al RAG: {e}")
+
             return db_business
         except IntegrityError as e:
             db.rollback()
@@ -63,6 +73,12 @@ class BusinessService:
         try:
             db.commit()
             db.refresh(db_business)
+
+            try:
+                sync_business_to_rag(db_business)
+            except Exception as e:
+                _logger.info(f"Error al sincronizar negocio {db_business.id} al RAG: {e}")
+
             return db_business
         except IntegrityError:
             db.rollback()
@@ -80,4 +96,10 @@ class BusinessService:
         
         db.delete(db_business)
         db.commit()
+
+        try:
+            remove_business_from_rag(business_id)
+        except Exception as e:
+            _logger.info(f"Error al eliminar negocio {business_id} del RAG: {e}")
+
         return True

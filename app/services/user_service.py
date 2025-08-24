@@ -43,10 +43,10 @@ class UserService:
         return user
     
     @staticmethod
-    def promote_user(db: Session, telegram_user_id: int, business_id: int, new_role: UserRole, permissions: list = None) -> Optional[User]:
+    def promote_user(db: Session, telegram_username: str, business_id: int, new_role: UserRole, permissions: list = None) -> Optional[User]:
         """Promociona un usuario a un rol específico"""
         user = db.query(User).filter(
-            User.telegram_user_id == telegram_user_id,
+            User.telegram_username == telegram_username,
             User.business_id == business_id
         ).first()
         

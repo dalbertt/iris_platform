@@ -1,6 +1,6 @@
-from .base import Base
 from .business import Business
 from .product import Product, ProductCategory
 from .user import User
+from .order import Order
 
-__all__ = ["Base", "Business", "Product", "ProductCategory", "User"]
+__all__ = ["Business", "Product", "ProductCategory", "User", "Order"]
