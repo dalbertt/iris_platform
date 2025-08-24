@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from ...database import get_db
+from app.database import get_database
 from ...models.user import UserRole
 from ...services.user_service import UserService
 from pydantic import BaseModel
@@ -9,7 +9,7 @@ from pydantic import BaseModel
 router = APIRouter(prefix="/users", tags=["User Management"])
 
 class PromoteUserRequest(BaseModel):
-    telegram_user_id: int
+    telegram_username: str
     business_id: int
     role: UserRole
     permissions: List[str] = []
@@ -17,12 +17,12 @@ class PromoteUserRequest(BaseModel):
 @router.post("/promote")
 def promote_user(
     request: PromoteUserRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_database)
 ):
     """Promociona un usuario a un rol específico"""
     user = UserService.promote_user(
         db=db,
-        telegram_user_id=request.telegram_user_id,
+        telegram_username=request.telegram_username,
         business_id=request.business_id,
         new_role=request.role,
         permissions=request.permissions

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from ...database import get_db
+from app.database import get_database
 from ...models.order import Order
 from ...models.business import Business
 
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 async def get_business_orders(
     business_id: int,
     status_filter: str = None,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_database),
 ):
     """Obtiene órdenes de un negocio"""
     query = db.query(Order).filter(Order.business_id == business_id)
@@ -38,7 +38,7 @@ async def get_business_orders(
 async def update_order_status(
     order_id: int,
     new_status: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_database),
 ):
     """Actualiza el estado de una orden"""
     order = db.query(Order).filter(Order.id == order_id).first()

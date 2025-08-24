@@ -2,7 +2,6 @@ import logging
 from sqlalchemy.orm import Session
 from ..database import get_database
 from ..models.product import Product
-from ..models.user import User
 from .user_service import UserService
 from .rag_service import sync_product_to_rag, remove_product_from_rag
 from typing import Dict, Optional
@@ -131,7 +130,7 @@ class ProductManagementService:
             
         except Exception as e:
             db.rollback()
-            _logger.error(f"Error al crear producto: {e}")
+            _logger.info(f"Error al crear producto: {e}")
             return None
         finally:
             db.close()

@@ -1,11 +1,13 @@
+from app.models.business import Business
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_core.documents import Document
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import Chroma
+from langchain_chroma import Chroma
 
 from ..database import get_database
 from ..models.product import Product, ProductStatus
 
+from dotenv import load_dotenv
 from typing import List
 import logging
 import os
@@ -13,9 +15,15 @@ import os
 logging.basicConfig(level=logging.INFO)
 _logger = logging.getLogger(__name__)
 
+load_dotenv()
+
 class RAGService:
     def __init__(self):
         openai_key = os.getenv("OPENAI_API_KEY")
+
+        _logger.info(f"Variables de entorno disponibles: {list(os.environ.keys())}")
+        _logger.info(f"OPENAI_API_KEY existe: {'OPENAI_API_KEY' in os.environ}")
+
         if openai_key:
             self.embeddings = OpenAIEmbeddings(
                 openai_api_key=openai_key,
@@ -26,7 +34,7 @@ class RAGService:
             self.llm = ChatOpenAI(
                 temperature=0.7, openai_api_key=openai_key,
                 model="gpt-3.5-turbo",
-                max_tokens=600,
+                max_tokens=1200,
                 timeout=30,
                 max_retries=2
                 )
@@ -60,9 +68,21 @@ class RAGService:
             doc_text += f"Palabras clave: {', '.join(product.keywords)}\n"
             
         return doc_text.strip()
+
+    def _create_business_document(self, business: Business) -> str:
+        """Convierte un negocio de SQL a texto para embeddings"""
+        doc_text = f"""
+        Negocio: {business.name}
+        Tipo de negocio: {business.business_type.value}
+        Descripción: {business.description or 'Sin descripción'}
+        Email de contacto: {business.email}
+        Teléfono: {business.phone or 'No disponible'}
+        Dirección: {business.address or 'No especificada'}
+        """
+
+        return doc_text.strip()
     
-    def load_business_products_to_vector_db(self, business_id: int, force_reload: bool = False):
-        """Carga productos de un negocio desde SQL a ChromaDB"""
+    def create_vector_store(self, business_id: int):
         vector_store_key = f"business_{business_id}"
         persist_directory = f"./chroma_db/business_{business_id}"
 
@@ -70,82 +90,162 @@ class RAGService:
         if not self.embeddings:
             _logger.warning("No se ha configurado OpenAI API Key. No se puede cargar el vector store.")
             return None
-
+        
         # Crear directorio persistente si no existe
         if not os.path.exists(persist_directory):
             _logger.info(f"ChromaDB no existe para negocio {business_id}. Creando automáticamente...")
             os.makedirs(persist_directory)
 
-        # Si ya está cargado y no es recarga forzada, retornar
-        if vector_store_key in self.vector_stores and not force_reload:
-            return self.vector_stores[vector_store_key]
-        
-        _logger.info(f"Cargando productos del negocio {business_id} a ChromaDB...")
-        
-        db = next(get_database())
         try:
-            products = db.query(Product).filter(Product.business_id == business_id, Product.status == ProductStatus.ACTIVE).all()
+            vector_store = Chroma(
+                embedding_function=self.embeddings,
+                persist_directory=persist_directory
+            )
+            self.vector_stores[vector_store_key] = vector_store
+            _logger.info(f"ChromaDB creado para negocio {business_id}")
+            return vector_store
+        except Exception as e:
+            _logger.info(f"Error creando ChromaDB para negocio {business_id}: {e}")
+            return None
 
-            if not products:
-                _logger.warning(f"No se encontraron productos para el negocio {business_id}.")
-                return None
-            
-            # Convertir productos a documentos
-            documents = []
-            for product in products:
-                doc_text = self._create_product_document(product)
-                document = Document(
-                    page_content=doc_text,
-                    metadata={
-                        "product_id": product.id,
-                        "business_id": business_id,
-                        "name": product.name,
-                        "price": float(product.price),
-                        "sku": product.sku
-                    }
-                )
-                documents.append(document)
+    def get_vector_store(self, business_id: int):
+        """Obtiene o crea el vector store para un negocio"""
+        vector_store_key = f"business_{business_id}"
+        
+        if vector_store_key not in self.vector_stores:
+            return self.create_vector_store(business_id)
+
+        return self.vector_stores[vector_store_key]
+    
+    def sync_business_to_vector_db(self, business: Business):
+        """Sincroniza un negocio al vector DB"""
+        vector_store = self.get_vector_store(business.id)
+
+        if not vector_store:
+            return None
+
+        try:
+            existing_docs = vector_store.get(
+                where={"business_id": business.id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del negocio {business.id}")
+
+            # Crear documento para el negocio
+            doc_text = self._create_business_document(business)
+            document = Document(
+                page_content=doc_text,
+                metadata={
+                    "type": "business",
+                    "business_id": business.id,
+                    "name": business.name,
+                    "business_type": business.business_type.value
+                }
+            )
 
             # Crear chunks si es necesario
             text_splitter = RecursiveCharacterTextSplitter(
-                chunk_size=1000, 
-                chunk_overlap=100,
+                chunk_size=1000,
+                chunk_overlap=100
             )
-            split_documents = text_splitter.split_documents(documents) 
+            split_documents = text_splitter.split_documents([document])
 
-            # Crear vector store en ChromaDB (local)
-            persist_directory = f"./chroma_db/business_{business_id}"
-            vector_store = Chroma.from_documents(
-                documents=split_documents,
-                embedding=self.embeddings,
-                persist_directory=persist_directory
-            )
+            # Agregar al vector store
+            vector_store.add_documents(split_documents)
+            _logger.info(f"Negocio {business.id} sincronizado a vector DB")
 
-            # Cache del vector store
-            self.vector_stores[vector_store_key] = vector_store
-
-            _logger.info(f"Cargados {len(documents)} productos a ChromaDB para negocio {business_id}")
-            return vector_store
         except Exception as e:
-            _logger.error(f"Error al cargar productos del negocio {business_id}: {e}")
-            return None
-        finally:
-            db.close()
-
-    def get_vector_store(self, business_id: int):
-            """Obtiene o crea el vector store para un negocio"""
-            vector_store_key = f"business_{business_id}"
-            
-            if vector_store_key not in self.vector_stores:
-                return self.load_business_products_to_vector_db(business_id)
-            
-            return self.vector_stores[vector_store_key]
+            _logger.info(f"Error sincronizando negocio {business.id}: {e}")
     
-    async def _generate_fallback_response(self, context_docs: List[Document]) -> str:
-        """Respuesta de fallback cuando no hay LLM disponible"""
-        if not context_docs:
-            return "Lo siento, no encontré información sobre eso en nuestro catálogo."
+    def sync_product_to_vector_db(self, product: Product):
+        """Sincroniza un producto individual al vector DB"""
+        _logger.info(f"Sincronizando producto {product.name} al vector DB...")
+        vector_store = self.get_vector_store(product.business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró un vector store para el negocio {product.business_id}. No se puede sincronizar el producto.")
+            return None
 
+        try:
+            existing_docs = vector_store.get(
+                where={"product_id": product.id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del producto {product.id}")
+
+            # Crear documento para el producto
+            doc_text = self._create_product_document(product)
+            document = Document(
+                page_content=doc_text,
+                metadata={
+                    "type": "product",
+                    "product_id": product.id,
+                    "business_id": product.business_id,
+                    "name": product.name,
+                    "price": float(product.price),
+                }
+            )
+            
+            # Crear chunks si es necesario
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=1000,
+                chunk_overlap=100
+            )
+            split_documents = text_splitter.split_documents([document])
+
+            # Agregar al vector store
+            vector_store.add_documents(split_documents)
+            _logger.info(f"Producto {product.id} sincronizado a vector DB")
+            
+        except Exception as e:
+            _logger.info(f"Error sincronizando producto {product.id}: {e}")
+
+    def remove_product_from_vector_db(self, product_id: int, business_id: int):
+        """Elimina un producto del vector DB"""
+        vector_store = self.get_vector_store(business_id)
+        
+        if not vector_store:
+            return None
+
+        try:
+            existing_docs = vector_store.get(
+                where={"product_id": product_id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Producto {product_id} eliminado del vector DB")
+            else:
+                _logger.info(f"No se encontraron documentos para eliminar del producto {product_id}")
+                
+        except Exception as e:
+            _logger.info(f"Error eliminando producto {product_id} del vector DB: {e}")
+
+    def remove_business_from_vector_db(self, business_id: int):
+        """Elimina un negocio del vector DB"""
+        vector_store = self.get_vector_store(business_id)
+
+        if not vector_store:
+            return None
+
+        try:
+            existing_docs = vector_store.get(
+                where={"business_id": business_id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Negocio {business_id} eliminado del vector DB")
+            else:
+                _logger.info(f"No se encontraron documentos para eliminar del negocio {business_id}")
+
+        except Exception as e:
+            _logger.info(f"Error eliminando negocio {business_id} del vector DB: {e}")
+    
     async def retrieve_from_vector_db(self, query: str, business_id: int, k: int = 5) -> list[Document]:
         """
         Recupera datos relevantes de ChromaDB
@@ -165,97 +265,81 @@ class RAGService:
             return relevant_docs
         
         except Exception as e:
-            _logger.error(f"Error en búsqueda vectorial: {e}")
+            _logger.info(f"Error en búsqueda vectorial: {e}")
             return []
+    
+    async def _generate_fallback_response(self, context_docs: List[Document]) -> str:
+        """Respuesta de fallback cuando no hay LLM disponible"""
+        if not context_docs:
+            return "Lo siento, no encontré información sobre eso en nuestro catálogo."
         
     async def generate_response_with_llm(self, query: str, llm: any, context_docs: List[Document], conversation_context: str = "") -> str:
 
-        prompt = f"""
-        Eres un asistente de ventas amigable y servicial.
+        # Formatear documentos de contexto de manera clara
+        formatted_context = ""
+        if context_docs:
+            formatted_context = "\n\n".join([
+                f"📋 {doc.page_content}" for doc in context_docs[:5]
+            ])
 
-        {conversation_context}
+        prompt = f"""Eres Dani, asistente de ventas, amigable y profesional.
 
-        {context_docs if context_docs else "No se encontró información relevante de productos para esta consulta."}
+                🗨️ CONTEXTO DE LA CONVERSACIÓN:
+                {conversation_context if conversation_context else "Nueva conversación - Saluda al cliente"}
 
-        Instrucciones:
-        - Responde basándote en el contexto de la conversacion y la información de productos
-        - Si el cliente hace referecnia a algo mencionado anteriormente, úsalo en tu respuesta
-        - Mantén un tono conversacional y personalizado
-        - No inventes información que no esté en el contexto
-        - Si no tienes información suficiente, pide aclaraciones de manera amigable
-        - Al momento de responder no compartas información interna del negocio
+                📦 INFORMACIÓN DEL NEGOCIO DISPONIBLES:
+                {formatted_context if formatted_context else "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE"}
 
-        Consulta actual del cliente: "{query}"
+                ❓ CONSULTA DEL CLIENTE: "{query}"
 
-        Respuesta:
-        """
+                🚨 REGLAS ESTRICTAS - DEBES CUMPLIRLAS SIEMPRE:
+                1. SOLO usa información que esté explícitamente en las secciones "INFORMACIÓN DEL NEGOCIO DISPONIBLE" y "CONTEXTO DE LA CONVERSACIÓN"
+                2. NUNCA inventes productos, precios, marcas o especificaciones
+                3. NO brindes información que no esté en el contexto proporcionado
+
+                📋 INSTRUCCIONES DE RESPUESTA:
+                • Responde en máximo 200 palabras
+                • Usa formato claro con saltos de línea y emojis apropiados
+                • Estructura tu respuesta así:
+                  - Saludo amigable
+                  - Respuesta directa basada SOLO en el contexto
+                • Menciona precios específicos SOLO si están en el contexto
+                • Si hay múltiples productos, usa listas con viñetas
+                • Mantén tono conversacional pero profesional
+                • Si no tienes información específica, ofrece mostrar lo que SÍ tienes disponible
+
+                💬 EJEMPLOS DE FORMATO CORRECTO:
+
+                Ejemplo 1 - CON productos en contexto:
+                Cliente: "¿Qué zapatos tienen?"
+                Contexto: "Producto: Zapatillas deportivas rojas - Precio: $45.00"
+                Dani: "¡Hola! 👋 
+
+                Tenemos disponibles:
+                • Zapatillas deportivas rojas - $45.00
+
+                ¿Te interesa conocer más detalles sobre este modelo? 👟"
+
+                Ejemplo 2 - SIN productos en contexto:
+                Cliente: "¿Tienen audífonos?"
+                Contexto: "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE"
+                Dani: "¡Hola! 😊 
+
+                No tenemos audífonos en nuestro catálogo actual. 
+
+                ¿Te gustaría que te muestre qué otros productos sí tenemos disponibles? Estaré encantado de ayudarte a encontrar algo que te pueda interesar. 🛍️"
+
+                IMPORTANTE: Si el contexto dice "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE" o está vacío, NO inventes ningún producto.
+
+                RESPUESTA DE DANI:"""
 
         try:
+            _logger.info(f"Prompt enviado: {prompt}")
             response = llm.invoke(prompt)
             return response.content.strip()
         except Exception as e:
-            _logger.error(f"Error en generación de respuesta: {e}")
+            _logger.info(f"Error en generación de respuesta: {e}")
             return await self._generate_fallback_response(context_docs)
-        
-    def sync_product_to_vector_db(self, product: Product):
-        """Sincroniza un producto individual al vector DB"""
-        vector_store = self.get_vector_store(product.business_id)
-        
-        if not vector_store:
-            # Si no existe vector store, crear uno nuevo
-            self.load_business_products_to_vector_db(product.business_id, force_reload=True)
-            return
-        
-        try:
-            existing_docs = vector_store.get(
-                where={"product_id": product.id}
-            )
-
-            if existing_docs and existing_docs['ids']:
-                vector_store.delete(ids=existing_docs['ids'])
-                _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del producto {product.id}")
-
-            # Crear documento para el producto
-            doc_text = self._create_product_document(product)
-            document = Document(
-                page_content=doc_text,
-                metadata={
-                    "product_id": product.id,
-                    "business_id": product.business_id,
-                    "name": product.name,
-                    "price": float(product.price),
-                    "sku": product.sku,
-                }
-            )
-            
-            # Agregar al vector store
-            vector_store.add_documents([document])
-            _logger.info(f"Producto {product.id} sincronizado a vector DB")
-            
-        except Exception as e:
-            _logger.error(f"Error sincronizando producto {product.id}: {e}")
-
-    def remove_product_from_vector_db(self, product_id: int, business_id: int):
-        """Elimina un producto del vector DB"""
-        vector_store = self.get_vector_store(business_id)
-        
-        if not vector_store:
-            _logger.warning(f"No se encontró vector store para negocio {business_id}. No se puede eliminar producto {product_id}.")
-            return
-        
-        try:
-            existing_docs = vector_store.get(
-                where={"product_id": product_id}
-            )
-
-            if existing_docs and existing_docs['ids']:
-                vector_store.delete(ids=existing_docs['ids'])
-                _logger.info(f"Producto {product_id} eliminado del vector DB")
-            else:
-                _logger.info(f"No se encontraron documentos para eliminar del producto {product_id}")
-                
-        except Exception as e:
-            _logger.error(f"Error eliminando producto {product_id} del vector DB: {e}")
 
 # Instancia global del servicio RAG
 rag_service = RAGService()
@@ -272,17 +356,45 @@ async def query_rag_pipeline(query: str, business_id: int, conversation_context:
         final_response = await rag_service.generate_response_with_llm(query, rag_service.llm, relevant_documents, conversation_context)
 
         return final_response
-    # else:
-    #     return await rag_service._generate_fallback_response(relevant_documents)
     
 def initialize_vector_db_for_business(business_id: int):
     """Inicializa vector DB para un negocio (llamar al startup)"""
-    rag_service.load_business_products_to_vector_db(business_id, force_reload=True)
+    db = next(get_database())
+    try:
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if business:
+            # Sincronizar información del negocio
+            rag_service.sync_business_to_vector_db(business)
+            
+            # Sincronizar productos activos
+            products = db.query(Product).filter(
+                Product.business_id == business_id,
+                Product.status == ProductStatus.ACTIVE
+            ).all()
+            
+            for product in products:
+                rag_service.sync_product_to_vector_db(product)
+                
+            _logger.info(f"Vector DB inicializado para negocio {business_id} con {len(products)} productos")
+        else:
+            _logger.warning(f"No se encontró el negocio con ID {business_id}")
+    except Exception as e:
+        _logger.error(f"Error inicializando vector DB para negocio {business_id}: {e}")
+    finally:
+        db.close()
 
 def sync_product_to_rag(product: Product):
     """Sincroniza producto individual al RAG (llamar al crear/actualizar)"""
     rag_service.sync_product_to_vector_db(product)
 
+def sync_business_to_rag(business: Business):
+    """Sincroniza negocio al RAG (llamar al crear/actualizar)"""
+    rag_service.sync_business_to_vector_db(business)
+
 def remove_product_from_rag(product_id: int, business_id: int):
     """Elimina producto del RAG (llamar al eliminar)"""
     rag_service.remove_product_from_vector_db(product_id, business_id)
+
+def remove_business_from_rag(business_id: int):
+    """Elimina negocio del RAG (llamar al eliminar)"""
+    rag_service.remove_business_from_vector_db(business_id)

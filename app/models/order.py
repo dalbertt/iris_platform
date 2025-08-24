@@ -4,7 +4,7 @@ from sqlalchemy.sql import func
 from enum import Enum
 import enum
 
-from ..database import Base
+from app.database import Base
 
 class OrderStatus(enum.Enum):
     PENDING = "pending"

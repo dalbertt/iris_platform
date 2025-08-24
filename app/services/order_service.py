@@ -101,7 +101,7 @@ class OrderDetectionService:
             return order_details
             
         except Exception as e:
-            _logger.error(f"Error extrayendo detalles de orden: {e}")
+            _logger.info(f"Error extrayendo detalles de orden: {e}")
             return None
     
     @staticmethod
@@ -130,7 +130,7 @@ class OrderDetectionService:
             return order
             
         except Exception as e:
-            _logger.error(f"Error creando orden: {e}")
+            _logger.info(f"Error creando orden: {e}")
             db.rollback()
             return None
     
