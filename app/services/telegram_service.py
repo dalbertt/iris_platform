@@ -229,12 +229,12 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                 # Mensaje de inicio de pedido
                 order_start_msg = """🛒 **¡Perfecto! Estoy listo para tomar tu pedido.**
 
-                                Por favor, compárteme toda la información de lo que deseas adquirir:
-                                • Qué productos te interesan
-                                • Cantidades que necesitas
-                                • Cualquier especificación especial
+Por favor, compárteme toda la información de lo que deseas adquirir:
+• Qué productos te interesan
+• Cantidades que necesitas
+• Cualquier especificación especial
 
-                                Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
+Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
 
                 await send_message(chat_id, order_start_msg, bot_instance.telegram_api_url)
                 return
