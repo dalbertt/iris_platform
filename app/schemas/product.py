@@ -34,16 +34,16 @@ class ProductBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
     price: Decimal = Field(..., gt=0)
-    category_id: Optional[int] = None
+    # category_id: Optional[int] = None
     sku: Optional[str] = None
-    image_url: Optional[str] = None
-    attributes: Dict[str, Any] = {}
-    variants: List[ProductVariant] = []
+    # image_url: Optional[str] = None
+    # attributes: Dict[str, Any] = {}
+    # variants: List[ProductVariant] = []
     tags: List[str] = []
     keywords: List[str] = []
-    track_inventory: bool = False
-    stock_quantity: int = 0
-    is_featured: bool = False
+    # track_inventory: bool = False
+    # stock_quantity: int = 0
+    # is_featured: bool = False
     status: ProductStatus = ProductStatus.ACTIVE
 
 class ProductCreate(ProductBase):
@@ -53,16 +53,16 @@ class ProductUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
     price: Optional[Decimal] = Field(None, gt=0)
-    category_id: Optional[int] = None
+    # category_id: Optional[int] = None
     sku: Optional[str] = None
-    image_url: Optional[str] = None
-    attributes: Optional[Dict[str, Any]] = None
-    variants: Optional[List[ProductVariant]] = None
+    # image_url: Optional[str] = None
+    # attributes: Optional[Dict[str, Any]] = None
+    # variants: Optional[List[ProductVariant]] = None
     tags: Optional[List[str]] = None
     keywords: Optional[List[str]] = None
-    track_inventory: Optional[bool] = None
-    stock_quantity: Optional[int] = None
-    is_featured: Optional[bool] = None
+    # track_inventory: Optional[bool] = None
+    # stock_quantity: Optional[int] = None
+    # is_featured: Optional[bool] = None
     status: Optional[ProductStatus] = None
 
 class ProductResponse(ProductBase):

@@ -4,7 +4,7 @@
 import asyncio
 from fastapi import FastAPI
 
-from app.api.endpoints import business, telegram_bot, user_management, orders
+from app.api.endpoints import business, product_management, telegram_bot, user_management, orders
 from app.services.telegram_service import start_all_bots, TelegramService
 from app.services.rag_service import initialize_vector_db_for_business
 from .database import create_tables
@@ -23,9 +23,10 @@ app = FastAPI(
 
 # Incluye los endpoints de la API definidos en otros módulos.
 app.include_router(business.router, prefix="/api/v1")
-app.include_router(telegram_bot.router, prefix="/api/v1")
+app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(user_management.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
+app.include_router(telegram_bot.router, prefix="/api/v1")
 
 @app.on_event("startup")
 async def startup_event():
