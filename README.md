@@ -1,53 +1,109 @@
 # Telegram SaaS Platform
 
-Plataforma SaaS para crear chatbots de Telegram con RAG (Retrieval-Augmented Generation) para comercio conversacional. Permite a múltiples negocios gestionar sus catálogos de productos y automatizar ventas a través de Telegram.
+Plataforma SaaS para crear chatbots de Telegram con IA que automatiza ventas y gestión de productos para múltiples negocios.
 
-## Características
+## 🚀 Características
 
-- **Multi-tenant**: Soporte para múltiples negocios con sus propios bots
-- **RAG Pipeline**: Búsqueda inteligente en catálogos usando LangChain y OpenAI
-- **Base de datos PostgreSQL**: Modelos para negocios, productos, usuarios y categorías
-- **API REST**: Endpoints para testing y gestión
-- **Atributos dinámicos**: Productos con atributos JSONB flexibles y variantes
-- **Docker**: Despliegue containerizado con docker-compose
+- **Multi-negocio**: Cada negocio tiene su propio bot y catálogo
+- **Chatbot con IA**: Respuestas inteligentes usando RAG (LangChain + OpenAI)
+- **Gestión de productos**: Agregar/editar productos por Telegram o Web App
+- **Detección automática de pedidos**: El bot identifica y procesa órdenes
+- **Base de datos vectorial**: ChromaDB para búsquedas semánticas
+- **Redis**: Contexto conversacional persistente
+- **Web Apps de Telegram**: Interfaces web integradas en Telegram
 
-## Estructura del Proyecto
+## 📁 Estructura
 
 ```
 app/
-├── models/          # SQLAlchemy models (Business, Product, User)
-├── schemas/         # Pydantic schemas para validación
-├── services/        # Servicios de negocio (Telegram, RAG)
-├── api/endpoints/   # Endpoints FastAPI
-└── examples/        # Ejemplos de productos
+├── models/          # Modelos SQLAlchemy (Business, Product, User, Order)
+├── services/        # Lógica de negocio (Telegram, RAG, Productos)
+├── api/endpoints/   # API REST endpoints
+├── static/          # Archivos estáticos para Web Apps
+└── examples/        # Ejemplos y prototipos
 ```
 
-## Setup
+## 🛠️ Setup Rápido
 
-1. Copiar `.env.example` a `.env` y completar valores:
+1. **Clonar y configurar**:
    ```bash
-   cp app/.env.example app/.env
+   git clone <repo>
+   cp .env.example .env
+   # Editar .env con tus tokens y claves API
    ```
 
-2. Ejecutar con Docker:
+2. **Levantar con Docker**:
    ```bash
    docker-compose up --build
    ```
 
-3. La API estará disponible en `http://localhost:8000`
+3. **Acceder**:
+   - API: `http://localhost:8000`
+   - Docs: `http://localhost:8000/docs`
 
-## Environment Variables
+## ⚙️ Variables de Entorno
 
-- `DATABASE_URL`: Conexión PostgreSQL
-- `OPENAI_API_KEY`: Clave API de OpenAI
-- `TELEGRAM_BOT_TOKEN_BUSINESS_1`: Token del bot para negocio 1
-- `TELEGRAM_BOT_TOKEN_BUSINESS_2`: Token del bot para negocio 2
+```bash
+# Base de datos
+DATABASE_URL=postgresql://postgres:password@db:5432/telegram_saas
 
-## Tecnologías
+# OpenAI para el chatbot
+OPENAI_API_KEY=sk-...
 
-- **FastAPI**: Framework web
-- **SQLAlchemy**: ORM para PostgreSQL
-- **LangChain**: Pipeline RAG
-- **python-telegram-bot**: Integración Telegram
-- **ChromaDB**: Base de datos vectorial
-- **Poetry**: Gestión
+# Tokens de bots (uno por negocio)
+TELEGRAM_BOT_TOKEN_BUSINESS_1=123456789:ABC...
+TELEGRAM_BOT_TOKEN_BUSINESS_2=987654321:XYZ...
+
+# Redis (opcional, para contexto conversacional)
+REDIS_URL=redis://redis:6379
+```
+
+## 💬 Uso del Bot
+
+### Comandos de usuario:
+- `/start` - Iniciar conversación
+- `/realizar_pedido` - Activar modo pedido
+- Preguntas naturales sobre productos
+
+### Comandos de administrador:
+- `/producto_agregar` - Agregar productos
+- `/producto_listar` - Ver catálogo
+- `/productos_web` - Abrir Web App de gestión
+- `/help_admin` - Ver todos los comandos
+
+### Ejemplo de agregar producto:
+```
+/producto_agregar
+Nombre: Camiseta Premium
+Precio: 35.99
+Descripción: Camiseta de algodón orgánico
+SKU: CAM-PREM-001
+Tags: ropa,premium,algodón
+Keywords: camiseta,remera,playera
+```
+
+## 🔧 Stack Tecnológico
+
+- **Backend**: FastAPI + SQLAlchemy + PostgreSQL
+- **IA**: LangChain + OpenAI + ChromaDB
+- **Telegram**: python-telegram-bot
+- **Cache**: Redis
+- **Deployment**: Docker + Docker Compose
+- **Migraciones**: Alembic
+
+## 📖 Documentación
+
+- [`docs/creacion_productos.md`](docs/creacion_productos.md) - Guía para gestionar productos
+- [`docs/docker-commands.md`](docs/docker-commands.md) - Comandos Docker útiles
+
+## 🚀 Despliegue
+
+El proyecto está listo para producción con Docker. Solo necesitas:
+1. Configurar variables de entorno
+2. Obtener tokens de Telegram Bot
+3. Configurar webhook (opcional)
+4. `docker-compose up -d`
+
+---
+
+**¿Necesitas ayuda?** Revisa la documentación en [`docs/`](docs/) o los ejemplos en [`app/examples/`](app/examples/).

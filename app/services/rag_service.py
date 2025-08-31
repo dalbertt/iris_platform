@@ -32,8 +32,8 @@ class RAGService:
                 max_retries=2
                 )
             self.llm = ChatOpenAI(
-                temperature=0.7, openai_api_key=openai_key,
-                model="gpt-3.5-turbo",
+                temperature=0.3, openai_api_key=openai_key,
+                model="gpt-4o-mini",
                 max_tokens=1200,
                 timeout=30,
                 max_retries=2
@@ -45,29 +45,53 @@ class RAGService:
         self.vector_stores = {} # Cache de vector stores por business_id
 
     def _create_product_document(self, product: Product) -> str:
-        """Convierte un producto de SQL a texto para embeddings"""
-        doc_text = f"""
-        Producto: {product.name}
-        Precio: ${product.price}
-        Descripción: {product.description or 'Sin descripción'}
-        SKU: {product.sku or 'N/A'}
-        Estado: {product.status.value}
-        """
-
-        # Agregar atributos dinámicos
-        if product.attributes:
-            doc_text += "\nAtributos:\n"
-            for key, value in product.attributes.items():
-                doc_text += f"- {key}: {value}\n"
-
-        # Agregar tags y keywords
-        if product.tags:
-            doc_text += f"Etiquetas: {', '.join(product.tags)}\n"
+        doc_sections = [
+            f"Producto: {product.name}",
+            f"Precio: ${product.price}",
+            f"Estado: {product.status.value}"
+        ]
         
-        if product.keywords:
-            doc_text += f"Palabras clave: {', '.join(product.keywords)}\n"
+        if product.description:
+            doc_sections.append(f"Descripción: {product.description}")
+        
+        # Información estructurada para mejor matching
+        if product.attributes:
+            attributes_text = "Características: " + ", ".join([
+                f"{key}: {value}" for key, value in product.attributes.items()
+            ])
+            doc_sections.append(attributes_text)
+        if product.tags:
+            doc_sections.append(f"Categorías: {', '.join(product.tags)}")
             
-        return doc_text.strip()
+        if product.keywords:
+            doc_sections.append(f"Palabras clave: {', '.join(product.keywords)}")
+
+        return "\n".join(doc_sections)
+
+    # def _create_product_document(self, product: Product) -> str:
+    #     """Convierte un producto de SQL a texto para embeddings"""
+    #     doc_text = f"""
+    #     Producto: {product.name}
+    #     Precio: ${product.price}
+    #     Descripción: {product.description or 'Sin descripción'}
+    #     SKU: {product.sku or 'N/A'}
+    #     Estado: {product.status.value}
+    #     """
+
+    #     # Agregar atributos dinámicos
+    #     if product.attributes:
+    #         doc_text += "\nAtributos:\n"
+    #         for key, value in product.attributes.items():
+    #             doc_text += f"- {key}: {value}\n"
+
+    #     # Agregar tags y keywords
+    #     if product.tags:
+    #         doc_text += f"Etiquetas: {', '.join(product.tags)}\n"
+        
+    #     if product.keywords:
+    #         doc_text += f"Palabras clave: {', '.join(product.keywords)}\n"
+            
+    #     return doc_text.strip()
 
     def _create_business_document(self, business: Business) -> str:
         """Convierte un negocio de SQL a texto para embeddings"""
@@ -99,7 +123,12 @@ class RAGService:
         try:
             vector_store = Chroma(
                 embedding_function=self.embeddings,
-                persist_directory=persist_directory
+                persist_directory=persist_directory,
+                collection_metadata={
+                    "hnsw:space": "cosine", # Mejor para similitud semantica
+                    "hnsw:construction_ef": 200, # Mejor calidad de construccion
+                    "hnsw:M": 16, # balance entre precision y velocidad
+                }
             )
             self.vector_stores[vector_store_key] = vector_store
             _logger.info(f"ChromaDB creado para negocio {business_id}")
@@ -260,9 +289,9 @@ class RAGService:
         
         try:
             # Busqueda por similitud semantica real
-            relevant_docs = vector_store.similarity_search(query, k=k)
+            relevant_docs = vector_store.similarity_search(query, k=k, filter={"business_id": business_id})
             _logger.info(f"Recuperados {len(relevant_docs)} documentos para query: '{query}'")
-            return relevant_docs
+            return relevant_docs[:k]
         
         except Exception as e:
             _logger.info(f"Error en búsqueda vectorial: {e}")

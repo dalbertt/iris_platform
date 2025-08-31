@@ -172,10 +172,40 @@ async def start_bot_polling(bot_instance: BotInstance):
                 _logger.info(f"Error inesperado en polling para {bot_instance.name}: {e}")
                 await asyncio.sleep(5)
 
+async def answer_callback_query(callback_query_id: str, telegram_api_url: str):
+    """Responde a un callback query para eliminar el indicador de carga"""
+    try:
+        async with httpx.AsyncClient() as client:
+            url = f"{telegram_api_url}/answerCallbackQuery"
+            payload = {"callback_query_id": callback_query_id}
+            await client.post(url, json=payload)
+    except Exception as e:
+        _logger.info(f"Error al responder callback query: {e}")
+
 
 async def handle_update(update: dict, bot_instance: BotInstance):
     """Procesa una única actualización de Telegram"""
-    if "message" in update and "text" in update["message"]:
+
+    if "callback_query" in update:
+        callback_query = update["callback_query"]
+        chat_id = callback_query["message"]["chat"]["id"]
+        callback_data = callback_query["data"]
+        callback_query_id = callback_query["id"]
+
+        await answer_callback_query(callback_query_id, bot_instance.telegram_api_url)
+
+        if callback_data == "/realizar_pedido":
+            fake_message = {
+                "message": {
+                    "chat": {"id": chat_id},
+                    "text": "/realizar_pedido",
+                    "from": callback_query["from"]
+                }
+            }
+            await handle_update(fake_message, bot_instance)
+        return
+
+    elif "message" in update and "text" in update["message"]:
         chat_id = update["message"]["chat"]["id"]
         user_message = update["message"]["text"]
         telegram_user = update["message"]["from"]
@@ -190,7 +220,6 @@ async def handle_update(update: dict, bot_instance: BotInstance):
             # Obtener o crear usuario
             user = UserService.get_or_create_user(db, telegram_user, bot_instance.business_id)
             
-            # Manejar comando /start
             if user_message.lower() == "/start":
                 _logger.info(f"Comando /start recibido de {chat_id}")
                 welcome_msg = bot_instance.welcome_message
@@ -199,6 +228,10 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                 await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
                 return
             
+            elif user_message.lower() == '/obtener_chat_id':
+                await send_message(chat_id, f"Tu chat ID es: {chat_id}", bot_instance.telegram_api_url)
+                return
+
             elif user_message.lower() == '/ayuda':
                 message_response = "🆘 **Comandos disponibles:**\n" \
                                    "/producto_agregar - Agregar nuevo producto\n" \
@@ -208,7 +241,6 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                 await send_message(chat_id, message_response, bot_instance.telegram_api_url)
                 return
 
-            # Manejar comandos de administración
             elif user_message.startswith("/producto"):
                 _logger.info(f"Comando recibido: {user_message} de {chat_id}")
                 admin_response = await handle_product_management(update, bot_instance, db)
@@ -227,12 +259,13 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                         _logger.info(f"Error al activar modo pedido en Redis: {e}")
 
                 # Mensaje de inicio de pedido
-                order_start_msg = """🛒 **¡Perfecto! Estoy listo para tomar tu pedido.**
+                order_start_msg = """🛒 ¡Perfecto! Estoy listo para tomar tu pedido.
 
-Por favor, compárteme toda la información de lo que deseas adquirir:
-• Qué productos te interesan
+Por favor, compárteme toda la información de lo que deseas adquirir de la forma más clara posible:
+
+• Los nombres de los productos
 • Cantidades que necesitas
-• Cualquier especificación especial
+• Cualquier información adicional
 
 Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
 
@@ -313,8 +346,14 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                             context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
                     else:
                         # No se pudo extraer detalles, continuar con RAG normal
+                        # Desactivar modo pedido si estaba activo
+                        if is_order_mode and redis_client:
+                            try:
+                                redis_client.delete(f"order_mode:{chat_id}:{bot_instance.business_id}")
+                            except Exception as e:
+                                _logger.info(f"Error al desactivar modo pedido en Redis: {e}")
                         bot_response = await process_with_rag(user_message, bot_instance, context)
-                        await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                        await send_message(chat_id, bot_response, bot_instance.telegram_api_url, create_order_button())
                         context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
 
                 # Verificar confirmación de orden pendiente
@@ -342,7 +381,7 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                                     
                                     # Notificar al cliente
                                     confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido confirmado. Nos pondremos en contacto contigo pronto."
-                                    await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url)
+                                    await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url, create_order_button())
                                     
                                     # **NOTIFICAR AL MANAGER**
                                     await notify_manager_new_order(order, bot_instance, db)
@@ -361,7 +400,7 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                                     
                                     # Notificar al cliente
                                     cancellation_msg = "❌ Pedido cancelado. ¿En qué más puedo ayudarte?"
-                                    await send_message(chat_id, cancellation_msg, bot_instance.telegram_api_url)
+                                    await send_message(chat_id, cancellation_msg, bot_instance.telegram_api_url, create_order_button())
                                     context.append({"role": "bot", "content": cancellation_msg, "timestamp": time.time()})
                             
                             else:
@@ -373,7 +412,7 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                         else:
                             # No hay orden pendiente, procesar normalmente con RAG
                             bot_response = await process_with_rag(user_message, bot_instance, context)
-                            await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
+                            await send_message(chat_id, bot_response, bot_instance.telegram_api_url, create_order_button())
                             context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
                     
                     except Exception as e:
@@ -454,12 +493,13 @@ async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: 
         _logger.info(f"Error notificando orden al manager: {e}")
 
 
-async def send_message(chat_id: int, text: str, telegram_api_url: str):
+async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_markup: Optional[Dict] = None):
     """Añade un mensaje a la cola de envío"""
     await message_queue.put({
-        "chat_id": chat_id, 
-        "text": text, 
-        "telegram_api_url": telegram_api_url
+        "chat_id": chat_id,
+        "text": text,
+        "telegram_api_url": telegram_api_url,
+        "reply_markup": reply_markup
     })
 
 
@@ -471,15 +511,18 @@ async def process_message_queue():
             chat_id = message["chat_id"]
             text = message["text"]
             telegram_api_url = message["telegram_api_url"]
+            reply_markup = message["reply_markup"]
 
             async with httpx.AsyncClient() as client:
                 url = f"{telegram_api_url}/sendMessage"
                 payload = {
                     "chat_id": chat_id, 
                     "text": text, 
-                    # "parse_mode": "Markdown"
                 }
-                
+
+                if reply_markup:
+                    payload["reply_markup"] = reply_markup
+
                 response = await client.post(url, json=payload)
                 response.raise_for_status()
                 
@@ -504,6 +547,19 @@ async def process_message_queue():
                     _logger.info(f"Error al procesar respuesta JSON: {json_error}")
         except Exception as e:
             _logger.info(f"Error inesperado en procesador de cola: {e}")
+
+def create_order_button():
+    """Crea un botón inline para realizar pedido"""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "🛒 Realizar Pedido",
+                    "callback_data": "/realizar_pedido"
+                }
+            ]
+        ]
+    }
 
 
 async def start_all_bots():
