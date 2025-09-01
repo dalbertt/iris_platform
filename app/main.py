@@ -4,10 +4,11 @@
 import asyncio
 from fastapi import FastAPI
 
-from app.api.endpoints import business, product_management, telegram_bot, user_management, orders
+from app.api.endpoints import business, product_management, telegram_bot, telegram_webhook, user_management, orders
 from app.services.telegram_service import start_all_bots, TelegramService
 from app.services.rag_service import initialize_vector_db_for_business
 from .database import create_tables
+from .config import settings
 
 import logging
 
@@ -27,6 +28,7 @@ app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(user_management.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
 app.include_router(telegram_bot.router, prefix="/api/v1")
+app.include_router(telegram_webhook.router, prefix="/api/v1")
 
 @app.on_event("startup")
 async def startup_event():
@@ -42,7 +44,9 @@ async def startup_event():
     for bot in bot_instances:
         initialize_vector_db_for_business(bot.business_id)
 
-    _logger.info("Iniciando la aplicación y el long polling de Telegram...")
+    mode = "webhooks" if settings.USE_WEBHOOKS else "long polling"
+
+    _logger.info(f"Iniciando la aplicación en modo {mode}...")
     # Creamos una tarea en segundo plano para el long polling
     # para que no bloquee el inicio del servidor web.
     asyncio.create_task(start_all_bots())
@@ -54,7 +58,11 @@ async def read_root():
     """
     return {"message": "Bienvenido a la API de Telegram SaaS. Visita /docs para ver la documentación."}
 
-# Para ejecutar esta aplicación localmente:
-# 1. Instala las dependencias: pip install fastapi uvicorn python-dotenv httpx
-# 2. Crea un archivo .env en la raíz del proyecto con tu TELEGRAM_BOT_TOKEN.
-# 3. Ejecuta el servidor: uvicorn app.main:app --reload
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "mode": "webhooks" if settings.USE_WEBHOOKS else "polling",
+        "webhook_url": settings.WEBHOOK_BASE_URL if settings.USE_WEBHOOKS else None
+    }
