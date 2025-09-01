@@ -44,18 +44,28 @@ app/
 ## ⚙️ Variables de Entorno
 
 ```bash
-# Base de datos
-DATABASE_URL=postgresql://postgres:password@db:5432/telegram_saas
+# OpenAI
+OPENAI_API_KEY=
 
-# OpenAI para el chatbot
-OPENAI_API_KEY=sk-...
+# Database
+DATABASE_URL=
+POSTGRES_DB=
+POSTGRES_USER=
+POSTGRES_PASSWORD=
 
-# Tokens de bots (uno por negocio)
-TELEGRAM_BOT_TOKEN_BUSINESS_1=123456789:ABC...
-TELEGRAM_BOT_TOKEN_BUSINESS_2=987654321:XYZ...
+# Redis
+REDIS_HOST=
+REDIS_PORT=
+REDIS_DB=
 
-# Redis (opcional, para contexto conversacional)
-REDIS_URL=redis://redis:6379
+# Configuracion de Webhooks
+USE_WEBHOOKS=
+WEBHOOK_BASE_URL=
+WEBHOOK_SECRET_TOKEN=
+
+# Other
+CHROMA_TELEMETRY=
+ANONYMIZED_TELEMETRY=
 ```
 
 ## 💬 Uso del Bot
