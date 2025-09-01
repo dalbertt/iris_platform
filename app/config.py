@@ -4,7 +4,12 @@ from typing import Optional
 class Settings:
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://postgres:password@localhost:5432/telegram_saas")
-    
+
+    # Configuracion de webhooks
+    USE_WEBHOOKS: bool = os.getenv("USE_WEBHOOKS", "false").lower() == "true"
+    WEBHOOK_BASE_URL: str = os.getenv("WEBHOOK_BASE_URL", "")
+    WEBHOOK_SECRET_TOKEN: str = os.getenv("WEBHOOK_SECRET_TOKEN", "")
+
     # Redis
     REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
     REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))

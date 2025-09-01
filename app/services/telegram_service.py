@@ -72,6 +72,76 @@ class BotInstance:
 
 class TelegramService:
     """Servicio principal para gestionar múltiples bots de Telegram"""
+
+    @staticmethod
+    async def setup_webhook(bot_instance: BotInstance, webhook_base_url: str) -> bool:
+        """Configura webhook para un bot específico"""
+        webhook_url = f"{webhook_base_url}/api/v1/telegram/webhook/{bot_instance.business_id}"
+        
+        try:
+            async with httpx.AsyncClient() as client:
+                url = f"{bot_instance.telegram_api_url}/setWebhook"
+                payload = {
+                    "url": webhook_url,
+                    "allowed_updates": ["message", "callback_query"],
+                    "drop_pending_updates": True
+                }
+                
+                response = await client.post(url, json=payload)
+                response.raise_for_status()
+                result = response.json()
+                
+                if result.get("ok"):
+                    _logger.info(f"Webhook configurado para {bot_instance.name}: {webhook_url}")
+                    return True
+                else:
+                    _logger.error(f"Error configurando webhook para {bot_instance.name}: {result}")
+                    return False
+                    
+        except Exception as e:
+            _logger.error(f"Error al configurar webhook para {bot_instance.name}: {e}")
+            return False
+        
+    @staticmethod
+    async def remove_webhook(bot_instance: BotInstance) -> bool:
+        """Elimina webhook para un bot específico"""
+        try:
+            async with httpx.AsyncClient() as client:
+                url = f"{bot_instance.telegram_api_url}/deleteWebhook"
+                payload = {"drop_pending_updates": True}
+                
+                response = await client.post(url, json=payload)
+                response.raise_for_status()
+                result = response.json()
+                
+                if result.get("ok"):
+                    _logger.info(f"Webhook eliminado para {bot_instance.name}")
+                    return True
+                else:
+                    _logger.error(f"Error eliminando webhook para {bot_instance.name}: {result}")
+                    return False
+                    
+        except Exception as e:
+            _logger.error(f"Error al eliminar webhook para {bot_instance.name}: {e}")
+            return False
+        
+    @staticmethod
+    async def get_webhook_info(bot_instance: BotInstance) -> Optional[Dict]:
+        """Obtiene información del webhook configurado"""
+        try:
+            async with httpx.AsyncClient() as client:
+                url = f"{bot_instance.telegram_api_url}/getWebhookInfo"
+                response = await client.get(url)
+                response.raise_for_status()
+                result = response.json()
+                
+                if result.get("ok"):
+                    return result.get("result")
+                    
+        except Exception as e:
+            _logger.error(f"Error obteniendo info de webhook para {bot_instance.name}: {e}")
+            
+        return None
     
     @staticmethod
     def load_active_businesses() -> List[BotInstance]:
@@ -136,41 +206,64 @@ class TelegramService:
         
         _logger.info(f"Configuraciones de bots recargadas: {list(active_bots.keys())}")
 
+async def setup_all_webhooks(webhook_base_url: str):
+    """Configura webhooks para todos los bots activos"""
+    await TelegramService.reload_bot_configs()
+    
+    if not active_bots:
+        _logger.warning("No se encontraron bots activos para configurar webhooks")
+        return
+    
+    success_count = 0
+    for bot_instance in active_bots.values():
+        if await TelegramService.setup_webhook(bot_instance, webhook_base_url):
+            success_count += 1
+    
+    _logger.info(f"Webhooks configurados exitosamente para {success_count}/{len(active_bots)} bots")
+
+async def remove_all_webhooks():
+    """Elimina webhooks para todos los bots activos"""
+    await TelegramService.reload_bot_configs()
+    
+    for bot_instance in active_bots.values():
+        await TelegramService.remove_webhook(bot_instance)
+
 
 async def start_bot_polling(bot_instance: BotInstance):
     """Inicia el proceso de Long Polling para un bot específico"""
-    _logger.info(f"Iniciando Long Polling para {bot_instance.name} (ID: {bot_instance.business_id})")
-    
-    update_offset = 0
-    
-    async with httpx.AsyncClient(timeout=40) as client:
-        while True:
-            try:
-                # Verificar si el bot sigue activo en cada iteración
-                current_config = active_bots.get(bot_instance.business_id)
-                if not current_config:
-                    _logger.info(f"Bot {bot_instance.name} ya no está activo. Deteniendo polling.")
-                    break
-                
-                url = f"{bot_instance.telegram_api_url}/getUpdates"
-                params = {"offset": update_offset, "timeout": 30}
-                response = await client.get(url, params=params)
-                response.raise_for_status()
-                updates = response.json().get("result", [])
-
-                if updates:
-                    for update in updates:
-                        await handle_update(update, bot_instance)
-                    update_offset = updates[-1]["update_id"] + 1
+    if not settings.USE_WEBHOOKS:
+        _logger.info(f"Iniciando Long Polling para {bot_instance.name} (ID: {bot_instance.business_id})")
+        
+        update_offset = 0
+        
+        async with httpx.AsyncClient(timeout=40) as client:
+            while True:
+                try:
+                    # Verificar si el bot sigue activo en cada iteración
+                    current_config = active_bots.get(bot_instance.business_id)
+                    if not current_config:
+                        _logger.info(f"Bot {bot_instance.name} ya no está activo. Deteniendo polling.")
+                        break
                     
-            except httpx.ReadTimeout:
-                continue
-            except httpx.HTTPError as e:
-                _logger.info(f"Error al obtener actualizaciones para {bot_instance.name}: {e}")
-                await asyncio.sleep(5)
-            except Exception as e:
-                _logger.info(f"Error inesperado en polling para {bot_instance.name}: {e}")
-                await asyncio.sleep(5)
+                    url = f"{bot_instance.telegram_api_url}/getUpdates"
+                    params = {"offset": update_offset, "timeout": 30}
+                    response = await client.get(url, params=params)
+                    response.raise_for_status()
+                    updates = response.json().get("result", [])
+
+                    if updates:
+                        for update in updates:
+                            await handle_update(update, bot_instance)
+                        update_offset = updates[-1]["update_id"] + 1
+                        
+                except httpx.ReadTimeout:
+                    continue
+                except httpx.HTTPError as e:
+                    _logger.info(f"Error al obtener actualizaciones para {bot_instance.name}: {e}")
+                    await asyncio.sleep(5)
+                except Exception as e:
+                    _logger.info(f"Error inesperado en polling para {bot_instance.name}: {e}")
+                    await asyncio.sleep(5)
 
 async def answer_callback_query(callback_query_id: str, telegram_api_url: str):
     """Responde a un callback query para eliminar el indicador de carga"""
@@ -576,17 +669,20 @@ async def start_all_bots():
     
     # Iniciar tarea de recarga periódica de configuraciones
     asyncio.create_task(periodic_config_reload())
+
+    if settings.USE_WEBHOOKS:
+        await setup_all_webhooks(settings.WEBHOOK_BASE_URL)
+    else:
+        # Crear tareas para cada bot activo
+        tasks = [
+            asyncio.create_task(start_bot_polling(bot_instance))
+            for bot_instance in active_bots.values()
+        ]
     
-    # Crear tareas para cada bot activo
-    tasks = [
-        asyncio.create_task(start_bot_polling(bot_instance))
-        for bot_instance in active_bots.values()
-    ]
-    
-    _logger.info(f"Iniciados {len(tasks)} bots de Telegram")
-    
-    # Esperar a que terminen todas las tareas
-    await asyncio.gather(*tasks)
+        _logger.info(f"Iniciados {len(tasks)} bots de Telegram")
+        
+        # Esperar a que terminen todas las tareas
+        await asyncio.gather(*tasks)
 
 
 async def periodic_config_reload():
