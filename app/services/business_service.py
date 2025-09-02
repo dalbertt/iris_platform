@@ -1,4 +1,6 @@
+import asyncio
 from app.services.rag_service import remove_business_from_rag, sync_business_to_rag
+from app.services.telegram_service import TelegramService
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
@@ -19,6 +21,9 @@ class BusinessService:
             db.add(db_business)
             db.commit()
             db.refresh(db_business)
+
+            loop = asyncio.get_event_loop()
+            loop.run_in_executor(None, lambda: asyncio.run(TelegramService.reload_bot_configs()))
 
             try:
                 sync_business_to_rag(db_business)
