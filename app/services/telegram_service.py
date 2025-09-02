@@ -2,6 +2,7 @@
 # Este servicio se encarga de toda la comunicación con la API de Bot de Telegram.
 
 import os
+import re
 import httpx
 import asyncio
 import logging
@@ -586,13 +587,22 @@ async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: 
         _logger.info(f"Error notificando orden al manager: {e}")
 
 
+def markdown_to_html(text: str) -> str:
+    # Basic conversion (expand as needed)
+    text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)  # Bold
+    text = re.sub(r'\*(.*?)\*', r'<i>\1</i>', text)      # Italic
+    text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)  # Code
+    # Add more conversions for lists, etc.
+    return text
+
 async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_markup: Optional[Dict] = None):
     """Añade un mensaje a la cola de envío"""
+    text = markdown_to_html(text)
     await message_queue.put({
         "chat_id": chat_id,
         "text": text,
         "telegram_api_url": telegram_api_url,
-        "reply_markup": reply_markup
+        "reply_markup": reply_markup,
     })
 
 
@@ -611,6 +621,7 @@ async def process_message_queue():
                 payload = {
                     "chat_id": chat_id, 
                     "text": text, 
+                    "parse_mode": "HTML"
                 }
 
                 if reply_markup:
