@@ -13,43 +13,11 @@ _logger = logging.getLogger(__name__)
 class OrderDetectionService:
     """Servicio para detectar intenciones de compra y gestionar órdenes"""
     
-    # Palabras clave que indican intención de compra
-    # PURCHASE_KEYWORDS = [
-    #     "quiero comprar", "me llevo", "lo compro", "hacer pedido", 
-    #     "encargar", "solicitar", "pedir", "ordenar", "llevar",
-    #     "confirmar pedido", "finalizar compra", "proceder con la compra",
-    #     "está bien", "perfecto", "de acuerdo", "sí, lo quiero",
-    #     "cuánto cuesta todo", "total", "precio final"
-    # ]
-    
     # Palabras que confirman una orden
     CONFIRMATION_KEYWORDS = [
         "sí", "si", "confirmo", "está bien", "perfecto", "de acuerdo", 
         "correcto", "exacto", "procedemos", "finalizar"
     ]
-    
-    # @staticmethod
-    # async def detect_purchase_intent(message: str, conversation_context: List[Dict]) -> bool:
-    #     """Detecta si el mensaje contiene intención de compra"""
-    #     message_lower = message.lower()
-        
-    #     # Verificar palabras clave directas
-    #     for keyword in OrderDetectionService.PURCHASE_KEYWORDS:
-    #         if keyword in message_lower:
-    #             return True
-        
-    #     # Verificar patrones con cantidades
-    #     quantity_patterns = [
-    #         r'\d+\s+(unidades?|piezas?|kilos?|gramos?)',
-    #         r'(uno|dos|tres|cuatro|cinco|\d+)\s+de',
-    #         r'me\s+(das?|vendes?)\s+\d+'
-    #     ]
-        
-    #     for pattern in quantity_patterns:
-    #         if re.search(pattern, message_lower):
-    #             return True
-        
-    #     return False
     
     @staticmethod
     async def extract_order_details(message: str, business_id: int, conversation_context: List[Dict]) -> Optional[Dict]:
@@ -109,6 +77,7 @@ INSTRUCCIONES:
 3. Si hay ambigüedad en las cantidades, distribúyelas de manera lógica
 4. SOLO usa productos que existan en el catálogo proporcionado
 5. Si mencionan un producto que no existe, NO lo incluyas en la lista
+6. Extrae el resto de la información relevante del cliente como su nombre, dirección de entrega y número de teléfono.
 
 FORMATO DE RESPUESTA REQUERIDO (JSON válido):
 {{
@@ -123,13 +92,13 @@ FORMATO DE RESPUESTA REQUERIDO (JSON válido):
             "subtotal": precio_total_calculado
         }}
     ],
-    "reasoning": "Explicación breve de los productos identificados",
+    "reasoning": "Explicación breve de los productos identificados. Información adicional sobre el cliente: Nombre - , Dirección - , Teléfono - ",
     "total_amount": suma_total_de_todos_los_subtotales
 }}
 
 EJEMPLOS:
 
-Ejemplo 1 - Cliente dice "2 zapatillas rojas y una camiseta azul":
+Ejemplo 1 - Cliente dice "2 zapatillas rojas y una camiseta azul. Con domicilio en Calle Falsa 123":
 {{
     "products_found": true,
     "items": [
@@ -150,7 +119,9 @@ Ejemplo 1 - Cliente dice "2 zapatillas rojas y una camiseta azul":
             "subtotal": 25.00
         }}
     ],
-    "reasoning": "Cliente solicita 2 zapatillas rojas y 1 camiseta azul",
+    "reasoning": "Cliente solicita 2 zapatillas rojas y 1 camiseta azul.",
+    "delivery_address": "Calle Falsa 123",
+    "contact_phone": "555-1234",
     "total_amount": 115.00
 }}
 
@@ -159,6 +130,8 @@ Ejemplo 2 - Cliente dice "Dame algo de la marca Nike":
     "products_found": false,
     "items": [],
     "reasoning": "Cliente no especificó productos concretos, solo mencionó una marca",
+    "delivery_address": "",
+    "contact_phone": "",
     "total_amount": 0
 }}
 
@@ -167,6 +140,8 @@ Ejemplo 3 - Cliente dice "Lo que me mostraste antes":
     "products_found": false,
     "items": [],
     "reasoning": "Cliente hace referencia a productos previos sin especificar cuáles exactamente",
+    "delivery_address": "",
+    "contact_phone": "",
     "total_amount": 0
 }}
 
@@ -220,6 +195,8 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
                 "customer_message": message,
                 "context_used": full_context,
                 "reasoning": order_data.get("reasoning", ""),
+                "delivery_address": order_data.get("delivery_address", ""),
+                "contact_phone": order_data.get("contact_phone", ""),
                 "total_amount": sum(item["subtotal"] for item in validated_items)
             }
             
@@ -245,6 +222,8 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
                 order_items=order_details["items"],
                 total_amount=total_amount,
                 notes=order_details.get("customer_message", ""),
+                delivery_address=order_details.get("delivery_address", ""),
+                contact_phone=order_details.get("contact_phone", ""),
                 status=OrderStatus.PENDING.value
             )
             
@@ -273,7 +252,11 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
 {items_text}
 💰 **Total: ${order.total_amount:.2f}**
 
-¿Confirmas este pedido? Responde 'sí' para confirmar o 'no' para cancelar.
+🏠 Dirección: {order.delivery_address or ''}
+
+📱 Teléfono: {order.contact_phone or ''}
+
+¿Confirmas este pedido? Responde 'SI' para confirmar o 'NO' para cancelar.
         """.strip()
     
     @staticmethod
@@ -286,8 +269,10 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
         customer_info = f"👤 Cliente: {order.customer_name}"
         if order.customer_username:
             customer_info += f" (@{order.customer_username})"
-        customer_info += f"\n📱 Chat ID: {order.customer_chat_id}"
-        
+        customer_info += f"\n💬 Chat ID: {order.customer_chat_id}"
+        customer_info += f"\n🏠 Dirección: {order.delivery_address or ''}"
+        customer_info += f"\n📱 Teléfono: {order.contact_phone or ''}"
+
         return f"""
 🛒 **NUEVO PEDIDO - {business.name}**
 📋 Orden #{order.id}
