@@ -155,7 +155,7 @@ class RAGService:
 
         try:
             existing_docs = vector_store.get(
-                where={"business_id": business.id}
+                where={"$and": [{"business_id": {"$eq": business.id}}, {"type": {"$eq": "business"}}]}
             )
 
             if existing_docs and existing_docs['ids']:
@@ -199,7 +199,7 @@ class RAGService:
 
         try:
             existing_docs = vector_store.get(
-                where={"product_id": product.id}
+                where={"$and": [{"product_id": {"$eq": product.id}}, {"type": {"$eq": "product"}}]}
             )
 
             if existing_docs and existing_docs['ids']:
@@ -311,7 +311,7 @@ class RAGService:
                 f"📋 {doc.page_content}" for doc in context_docs[:5]
             ])
 
-        prompt = f"""Eres Dani, asistente de ventas, amigable y profesional.
+        prompt = f"""Eres Iris, asistente de ventas, amigable y profesional.
 
                 🗨️ CONTEXTO DE LA CONVERSACIÓN:
                 {conversation_context if conversation_context else "Nueva conversación - Saluda al cliente"}
@@ -343,7 +343,7 @@ class RAGService:
                 Ejemplo 1 - NUEVA CONVERSACIÓN con productos:
                 Cliente: "¿Qué zapatos tienen?"
                 Contexto: "Nueva conversación - Saluda al cliente"
-                Dani: "¡Hola! 👋 
+                Iris: "¡Hola! 👋 
 
                 Tenemos disponibles:
                 • Zapatillas deportivas rojas - $45.00
@@ -353,13 +353,13 @@ class RAGService:
                 Ejemplo 2 - CONVERSACIÓN EN CURSO:
                 Cliente: "¿Y tienen en talla 9?"
                 Contexto: "Producto: Zapatillas deportivas rojas - Precio: $45.00 - Talla: 8,9,10"
-                Dani: "Las zapatillas deportivas rojas están disponibles en las siguientes tallas según nuestro inventario:
+                Iris: "Las zapatillas deportivas rojas están disponibles en las siguientes tallas según nuestro inventario:
                 • Talla 8, 9 y 10"
 
                 Ejemplo 2 - SIN productos en contexto:
                 Cliente: "¿Tienen audífonos?"
                 Contexto: "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE"
-                Dani: "No tenemos audífonos en nuestro catálogo actual. 
+                Iris: "No tenemos audífonos en nuestro catálogo actual. 
 
                 ¿Te gustaría que te muestre qué otros productos sí tenemos disponibles? Estaré encantado de ayudarte a encontrar algo que te pueda interesar. 🛍️"
 
@@ -368,7 +368,7 @@ class RAGService:
                 - Si hay contexto de conversación previa, NO saludes 
                 - Si el contexto dice "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE" o está vacío, NO inventes ningún producto.
 
-                RESPUESTA DE DANI:"""
+                RESPUESTA DE IRIS:"""
 
         try:
             _logger.info(f"Prompt enviado: {prompt}")

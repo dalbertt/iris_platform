@@ -353,12 +353,14 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                         _logger.info(f"Error al activar modo pedido en Redis: {e}")
 
                 # Mensaje de inicio de pedido
-                order_start_msg = """🛒 ¡Perfecto! Estoy listo para tomar tu pedido.
+                order_start_msg = """🛒 ¡Perfecto! Me alegra que ya quieras realizar tu pedido.
 
 Por favor, compárteme toda la información de lo que deseas adquirir de la forma más clara posible:
 
 • Los nombres de los productos
 • Cantidades que necesitas
+• Número de teléfono para ponernos en contacto
+• Dirección de entrega en caso de ser necesaria
 • Cualquier información adicional
 
 Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
