@@ -244,8 +244,8 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
         """Formatea un resumen de la orden para el cliente"""
         items_text = ""
         for item in order.order_items:
-            items_text += f"• {item['name']} x{item['quantity']} - ${item['subtotal']:.2f}\n"
-        
+            items_text += f"• {item['quantity']}X {item['name']} - ${item['subtotal']:.2f}\n"
+
         return f"""
 📋 **Resumen de tu pedido:**
 
