@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from app.services.rag_service import remove_business_from_rag, sync_business_to_rag
 from app.services.telegram_service import TelegramService
 from sqlalchemy.orm import Session
@@ -22,8 +23,16 @@ class BusinessService:
             db.commit()
             db.refresh(db_business)
 
-            loop = asyncio.get_event_loop()
-            loop.run_in_executor(None, lambda: asyncio.run(TelegramService.reload_bot_configs()))
+            def reload_bots():
+                try:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    loop.run_until_complete(TelegramService.reload_bot_configs())
+                    loop.close()
+                except Exception as e:
+                    _logger.info(f"Error al recargar configuraciones de bots: {e}")
+
+            threading.Thread(target=reload_bots, daemon=True).start()
 
             try:
                 sync_business_to_rag(db_business)
