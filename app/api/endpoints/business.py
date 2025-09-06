@@ -9,7 +9,7 @@ router = APIRouter(prefix="/businesses", tags=["Businesses"])
 
 
 @router.post("/", response_model=BusinessResponse, status_code=status.HTTP_201_CREATED)
-def create_business(
+async def create_business(
     business: BusinessCreate,
     db: Session = Depends(get_database)
 ):
@@ -24,11 +24,11 @@ def create_business(
     - **address**: Dirección del negocio (opcional)
     - **description**: Descripción del negocio (opcional)
     """
-    return BusinessService.create_business(db=db, business_data=business)
+    return await BusinessService.create_business(db=db, business_data=business)
 
 
 @router.get("/", response_model=List[BusinessResponse])
-def get_businesses(
+async def get_businesses(
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_database)
@@ -38,7 +38,7 @@ def get_businesses(
 
 
 @router.get("/{business_id}", response_model=BusinessResponse)
-def get_business(
+async def get_business(
     business_id: int,
     db: Session = Depends(get_database)
 ):
@@ -53,13 +53,13 @@ def get_business(
 
 
 @router.put("/{business_id}", response_model=BusinessResponse)
-def update_business(
+async def update_business(
     business_id: int,
     business_update: BusinessUpdate,
     db: Session = Depends(get_database)
 ):
     """Actualizar un negocio"""
-    business = BusinessService.update_business(
+    business = await BusinessService.update_business(
         db=db, business_id=business_id, business_data=business_update
     )
     if not business:
@@ -71,12 +71,12 @@ def update_business(
 
 
 @router.delete("/{business_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_business(
+async def delete_business(
     business_id: int,
     db: Session = Depends(get_database)
 ):
     """Eliminar un negocio"""
-    success = BusinessService.delete_business(db=db, business_id=business_id)
+    success = await BusinessService.delete_business(db=db, business_id=business_id)
     if not success:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

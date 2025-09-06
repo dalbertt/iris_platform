@@ -37,8 +37,8 @@ class ProductBase(BaseModel):
     # category_id: Optional[int] = None
     sku: Optional[str] = None
     # image_url: Optional[str] = None
-    # attributes: Dict[str, Any] = {}
-    # variants: List[ProductVariant] = []
+    attributes: Dict[str, Any] = {}
+    variants: List[ProductVariant] = []
     tags: List[str] = []
     keywords: List[str] = []
     # track_inventory: bool = False
@@ -56,8 +56,8 @@ class ProductUpdate(BaseModel):
     # category_id: Optional[int] = None
     sku: Optional[str] = None
     # image_url: Optional[str] = None
-    # attributes: Optional[Dict[str, Any]] = None
-    # variants: Optional[List[ProductVariant]] = None
+    attributes: Optional[Dict[str, Any]] = None
+    variants: Optional[List[ProductVariant]] = None
     tags: Optional[List[str]] = None
     keywords: Optional[List[str]] = None
     # track_inventory: Optional[bool] = None

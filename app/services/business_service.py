@@ -1,7 +1,6 @@
 import asyncio
-import threading
 from app.services.rag_service import remove_business_from_rag, sync_business_to_rag
-from app.services.telegram_service import TelegramService
+from app.services.telegram_service import TelegramService, start_single_bot, active_polling_tasks, active_bots
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
@@ -15,7 +14,7 @@ _logger = logging.getLogger(__name__)
 
 class BusinessService:
     @staticmethod
-    def create_business(db: Session, business_data: BusinessCreate) -> Business:
+    async def create_business(db: Session, business_data: BusinessCreate) -> Business:
         """Crear un nuevo negocio"""
         try:
             db_business = Business(**business_data.dict())
@@ -23,23 +22,24 @@ class BusinessService:
             db.commit()
             db.refresh(db_business)
 
-            def reload_bots():
-                try:
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-                    loop.run_until_complete(TelegramService.reload_bot_configs())
-                    loop.close()
-                except Exception as e:
-                    _logger.info(f"Error al recargar configuraciones de bots: {e}")
+            # Manejar configuración de bot de forma asíncrona
+            try:
+                await TelegramService.reload_bot_configs()
+                
+                if db_business.telegram_bot_token and db_business.chatbot_enabled:
+                    await start_single_bot(db_business.id)
+                    
+            except Exception as e:
+                _logger.error(f"Error al configurar bot para negocio {db_business.id}: {e}")
 
-            threading.Thread(target=reload_bots, daemon=True).start()
-
+            # Sincronizar con RAG
             try:
                 sync_business_to_rag(db_business)
             except Exception as e:
-                _logger.info(f"Error al sincronizar negocio {db_business.id} al RAG: {e}")
+                _logger.error(f"Error al sincronizar negocio {db_business.id} al RAG: {e}")
 
             return db_business
+            
         except IntegrityError as e:
             db.rollback()
             if "email" in str(e.orig):
@@ -74,13 +74,18 @@ class BusinessService:
         return db.query(Business).offset(skip).limit(limit).all()
     
     @staticmethod
-    def update_business(db: Session, business_id: int, business_data: BusinessUpdate) -> Optional[Business]:
+    async def update_business(db: Session, business_id: int, business_data: BusinessUpdate) -> Optional[Business]:
         """Actualizar negocio"""
         db_business = BusinessService.get_business_by_id(db, business_id)
         if not db_business:
             return None
         
         update_data = business_data.dict(exclude_unset=True)
+        
+        # Guardar valores anteriores para comparación
+        old_token = db_business.telegram_bot_token
+        old_enabled = db_business.chatbot_enabled
+        
         for field, value in update_data.items():
             setattr(db_business, field, value)
         
@@ -88,10 +93,35 @@ class BusinessService:
             db.commit()
             db.refresh(db_business)
 
+            # Verificar si se cambió configuración del bot
+            if any(key in update_data for key in ['telegram_bot_token', 'chatbot_enabled']):
+                try:
+                    # Detener polling anterior si es necesario
+                    if (old_token != db_business.telegram_bot_token) or (old_enabled and not db_business.chatbot_enabled):
+                        if business_id in active_polling_tasks:
+                            task = active_polling_tasks.pop(business_id)
+                            task.cancel()
+                            try:
+                                await task
+                            except asyncio.CancelledError:
+                                pass
+                            _logger.info(f"Polling detenido para bot {business_id} durante actualización")
+
+                    # Recargar configuraciones
+                    await TelegramService.reload_bot_configs()
+
+                    # Iniciar nuevo polling si está habilitado y tiene token
+                    if db_business.telegram_bot_token and db_business.chatbot_enabled:
+                        await start_single_bot(db_business.id)
+
+                except Exception as e:
+                    _logger.error(f"Error al actualizar configuración de bot {business_id}: {e}")
+
+            # Sincronizar con RAG
             try:
                 sync_business_to_rag(db_business)
             except Exception as e:
-                _logger.info(f"Error al sincronizar negocio {db_business.id} al RAG: {e}")
+                _logger.error(f"Error al sincronizar negocio {db_business.id} al RAG: {e}")
 
             return db_business
         except IntegrityError:
@@ -102,18 +132,39 @@ class BusinessService:
             )
     
     @staticmethod
-    def delete_business(db: Session, business_id: int) -> bool:
+    async def delete_business(db: Session, business_id: int) -> bool:
         """Eliminar negocio"""
         db_business = BusinessService.get_business_by_id(db, business_id)
         if not db_business:
             return False
         
+        # Limpiar configuración de bot de forma asíncrona
+        try:
+            # Cancelar tarea de polling si existe
+            if business_id in active_polling_tasks:
+                task = active_polling_tasks.pop(business_id)
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                _logger.info(f"Tarea de polling cancelada para bot {business_id}")
+            
+            # Remover del cache
+            active_bots.pop(business_id, None)
+            _logger.info(f"Bot {business_id} removido del cache")
+            
+        except Exception as e:
+            _logger.error(f"Error al limpiar bot {business_id}: {e}")
+        
+        # Eliminar de la base de datos
         db.delete(db_business)
         db.commit()
 
+        # Remover del RAG
         try:
             remove_business_from_rag(business_id)
         except Exception as e:
-            _logger.info(f"Error al eliminar negocio {business_id} del RAG: {e}")
+            _logger.error(f"Error al eliminar negocio {business_id} del RAG: {e}")
 
         return True

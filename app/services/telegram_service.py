@@ -57,6 +57,8 @@ message_queue = asyncio.Queue()
 # Cache de configuraciones de bots activos
 active_bots: Dict[int, 'BotInstance'] = {}
 
+active_polling_tasks: Dict[int, asyncio.Task] = {}
+
 @dataclass
 class BotInstance:
     business_id: int
@@ -203,8 +205,14 @@ class TelegramService:
         
         # Actualizar cache de bots activos
         new_active_bots = {bot.business_id: bot for bot in bot_instances}
+
+        for business_id in list(active_polling_tasks.keys()):
+            if business_id not in new_active_bots:
+                task = active_polling_tasks.pop(business_id)
+                task.cancel()
+                _logger.info(f"Polling detenido para bot ID {business_id}")
+
         active_bots = new_active_bots
-        
         _logger.info(f"Configuraciones de bots recargadas: {list(active_bots.keys())}")
 
 async def setup_all_webhooks(webhook_base_url: str):
@@ -683,26 +691,44 @@ async def start_all_bots():
         _logger.warning("No se encontraron bots activos en la base de datos")
         return
     
-    # Iniciar procesador de cola de mensajes
-    asyncio.create_task(process_message_queue())
+    # Iniciar procesador de cola de mensajes solo si no está ya iniciado
+    if not hasattr(start_all_bots, '_queue_started'):
+        asyncio.create_task(process_message_queue())
+        start_all_bots._queue_started = True
     
-    # Iniciar tarea de recarga periódica de configuraciones
-    asyncio.create_task(periodic_config_reload())
+    # Iniciar tarea de recarga periódica solo si no está ya iniciada
+    if not hasattr(start_all_bots, '_reload_started'):
+        asyncio.create_task(periodic_config_reload())
+        start_all_bots._reload_started = True
 
     if settings.USE_WEBHOOKS:
         await setup_all_webhooks(settings.WEBHOOK_BASE_URL)
     else:
-        # Crear tareas para cada bot activo
-        tasks = [
-            asyncio.create_task(start_bot_polling(bot_instance))
-            for bot_instance in active_bots.values()
-        ]
-    
-        _logger.info(f"Iniciados {len(tasks)} bots de Telegram")
-        
-        # Esperar a que terminen todas las tareas
-        await asyncio.gather(*tasks)
 
+        for bot_instance in active_bots.values():
+            if bot_instance.business_id not in active_polling_tasks:
+                task = asyncio.create_task(start_bot_polling(bot_instance))
+                active_polling_tasks[bot_instance.business_id] = task
+                _logger.info(f"Iniciado Long Polling para {bot_instance.name} (ID: {bot_instance.business_id})")
+
+        _logger.info(f"Bots activos: {list(active_polling_tasks.keys())}")
+
+async def start_single_bot(business_id: int):
+    bot_instance = active_bots.get(business_id)
+    if not bot_instance:
+        _logger.warning(f"No se encontró bot activo con ID de negocio {business_id}")
+        return
+    
+    if business_id in active_polling_tasks:
+        _logger.info(f"El bot con ID de negocio {business_id} ya está en ejecución")
+        return
+    
+    if settings.USE_WEBHOOKS:
+        await TelegramService.setup_webhook(bot_instance, settings.WEBHOOK_BASE_URL)
+    else:
+        task = asyncio.create_task(start_bot_polling(bot_instance))
+        active_polling_tasks[business_id] = task
+        _logger.info(f"Iniciado Long Polling para {bot_instance.name} (ID: {bot_instance.business_id})")
 
 async def periodic_config_reload():
     """Recarga periódicamente las configuraciones de bots desde la base de datos"""
