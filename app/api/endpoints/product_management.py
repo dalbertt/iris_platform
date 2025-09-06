@@ -27,6 +27,8 @@ def create_product(
             price=product_in.price,
             business_id=product_in.business_id,
             sku=product_in.sku,
+            attributes=product_in.attributes,
+            variants=product_in.variants,
             tags=product_in.tags,
             keywords=product_in.keywords,
         )
