@@ -21,6 +21,7 @@ def create_product(
                 detail="El SKU ya existe"
             )
     try:
+        variants_dict = [variant.dict() for variant in product_in.variants]
         product = Product(
             name=product_in.name,
             description=product_in.description,
@@ -28,7 +29,7 @@ def create_product(
             business_id=product_in.business_id,
             sku=product_in.sku,
             attributes=product_in.attributes,
-            variants=product_in.variants,
+            variants=variants_dict,
             tags=product_in.tags,
             keywords=product_in.keywords,
         )
@@ -88,8 +89,14 @@ def update_product(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="El SKU ya existe"
             )
+        
+    update_data = product_in.dict(exclude_unset=True)
+
+    if 'variants' in update_data and update_data['variants'] is not None:
+        update_data['variants'] = [variant.dict() for variant in product_in.variants]
+
     # Actualizar campos
-    for key, value in product_in.dict(exclude_unset=True).items():
+    for key, value in update_data.items():
         setattr(product, key, value)
         
     db.commit()
