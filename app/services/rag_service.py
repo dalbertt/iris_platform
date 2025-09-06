@@ -47,7 +47,7 @@ class RAGService:
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
             f"Producto: {product.name}",
-            f"Precio: ${product.price}",
+            f"Precio base: ${product.price}",
             f"Estado: {product.status.value}"
         ]
         
@@ -60,6 +60,30 @@ class RAGService:
                 f"{key}: {value}" for key, value in product.attributes.items()
             ])
             doc_sections.append(attributes_text)
+
+        if product.variants and len(product.variants) > 0:
+            doc_sections.append("Variantes disponibles:")
+            for i, variant in enumerate(product.variants, start=1):
+                variant_info = f"  Variante {i}:"
+
+                if variant.get("sku"):
+                    variant_info += f" SKU: {variant['sku']};"
+
+                if variant.get("price"):
+                    variant_info += f" Precio: ${variant['price']};"
+
+                if variant.get("stock_quantity") is not None:
+                    variant_info += f" Stock: {variant['stock_quantity']};"
+
+                if variant.get("attributes"):
+                    attributes = variant['attributes']
+                    attr_text = ", ".join([f"{k}: {v}" for k, v in attributes.items()])
+                    variant_info += f" Atributos: {attr_text};"
+
+                # Limpiar coma final si existe
+                variant_info = variant_info.rstrip(",")
+                doc_sections.append(variant_info)
+
         if product.tags:
             doc_sections.append(f"Categorías: {', '.join(product.tags)}")
             
@@ -67,31 +91,6 @@ class RAGService:
             doc_sections.append(f"Palabras clave: {', '.join(product.keywords)}")
 
         return "\n".join(doc_sections)
-
-    # def _create_product_document(self, product: Product) -> str:
-    #     """Convierte un producto de SQL a texto para embeddings"""
-    #     doc_text = f"""
-    #     Producto: {product.name}
-    #     Precio: ${product.price}
-    #     Descripción: {product.description or 'Sin descripción'}
-    #     SKU: {product.sku or 'N/A'}
-    #     Estado: {product.status.value}
-    #     """
-
-    #     # Agregar atributos dinámicos
-    #     if product.attributes:
-    #         doc_text += "\nAtributos:\n"
-    #         for key, value in product.attributes.items():
-    #             doc_text += f"- {key}: {value}\n"
-
-    #     # Agregar tags y keywords
-    #     if product.tags:
-    #         doc_text += f"Etiquetas: {', '.join(product.tags)}\n"
-        
-    #     if product.keywords:
-    #         doc_text += f"Palabras clave: {', '.join(product.keywords)}\n"
-            
-    #     return doc_text.strip()
 
     def _create_business_document(self, business: Business) -> str:
         """Convierte un negocio de SQL a texto para embeddings"""
@@ -208,15 +207,37 @@ class RAGService:
 
             # Crear documento para el producto
             doc_text = self._create_product_document(product)
+
+            metadata = {
+                "type": "product",
+                "product_id": product.id,
+                "business_id": product.business_id,
+                "name": product.name,
+                "price": float(product.price),
+            }
+
+            if product.variants and len(product.variants) > 0:
+                metadata["has_variants"] = True
+                metadata["variant_count"] = len(product.variants)
+
+                variant_skus = [v.get("sku", "N/A") for v in product.variants if v.get("sku")]
+                if variant_skus:
+                    metadata["variant_skus"] = variant_skus
+
+                variant_prices = [float(v.get("price", 0)) for v in product.variants if v.get("price") is not None]
+                if variant_prices:
+                    metadata["min_variant_prices"] = min(variant_prices)
+                    metadata["max_variant_prices"] = max(variant_prices)
+            else:
+                metadata["has_variants"] = False
+                metadata["variant_count"] = 0
+
+            if product.sku:
+                metadata["sku"] = product.sku
+
             document = Document(
                 page_content=doc_text,
-                metadata={
-                    "type": "product",
-                    "product_id": product.id,
-                    "business_id": product.business_id,
-                    "name": product.name,
-                    "price": float(product.price),
-                }
+                metadata=metadata
             )
             
             # Crear chunks si es necesario
