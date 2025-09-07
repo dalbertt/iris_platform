@@ -36,10 +36,21 @@ class OrderDetectionService:
             if not vector_store:
                 return None
             
-            # Buscar productos relevantes basado en el contexto completo
-            recent_messages = conversation_context[-6:]
-            full_context = " ".join([msg.get("content", "") for msg in recent_messages])
-            available_products = await rag_service.retrieve_from_vector_db(full_context, business_id, k=15)
+            # Usar todo el contexto disponible si no hay mensaje específico
+            if not message.strip():
+                # Modo: extraer del contexto completo
+                recent_messages = conversation_context[-10:]  # Más mensajes para mejor contexto
+                full_context = " ".join([msg.get("content", "") for msg in recent_messages])
+                search_query = full_context
+                context_mode = True
+            else:
+                # Modo: mensaje específico + contexto
+                recent_messages = conversation_context[-6:]
+                full_context = " ".join([msg.get("content", "") for msg in recent_messages])
+                search_query = f"{full_context} {message}"
+                context_mode = False
+            
+            available_products = await rag_service.retrieve_from_vector_db(search_query, business_id, k=20)
             
             if not available_products:
                 return None
@@ -50,18 +61,96 @@ class OrderDetectionService:
                 product_name = doc.metadata.get("name", "N/A")
                 product_price = doc.metadata.get("price", 0)
                 product_id = doc.metadata.get("product_id", "N/A")
-                sku = doc.metadata.get("sku", "N/A")
+                sku = doc.metadata.get("sku", "")
                 
-                products_catalog += f"{i}. ID: {product_id} | Nombre: {product_name} | Precio: ${product_price} | SKU: {sku}\n"
+                # Información básica del producto
+                product_info = f"{i}. ID: {product_id} | Nombre: {product_name} | Precio base: ${product_price}"
+                
+                if sku:
+                    product_info += f" | SKU: {sku}"
+                
+                # Agregar información detallada de variantes si existen
+                has_variants = doc.metadata.get("has_variants", False)
+                if has_variants:
+                    variant_count = doc.metadata.get("variant_count", 0)
+                    product_info += f"\n   Tiene {variant_count} variantes disponibles:"
+                    
+                    # Extraer información detallada de variantes del contenido del documento
+                    content = doc.page_content
+                    if "Variantes disponibles:" in content:
+                        lines = content.split('\n')
+                        capturing_variants = False
+                        
+                        for line in lines:
+                            if "Variantes disponibles:" in line:
+                                capturing_variants = True
+                                continue
+                            elif capturing_variants and line.strip().startswith("Variante"):
+                                # Parsear cada línea de variante para extraer precio específico
+                                variant_line = line.strip()
+                                product_info += f"\n     {variant_line}"
+                            elif capturing_variants and line.strip() and not line.strip().startswith(" "):
+                                # Terminó la sección de variantes
+                                break
             
+                products_catalog += product_info + "\n\n"
+
             # Formatear contexto de conversación
             conversation_text = ""
             for msg in recent_messages:
                 role = "Cliente" if msg.get("role") == "user" else "Asistente"
                 conversation_text += f"{role}: {msg.get('content', '')}\n"
             
-            # Prompt especializado para extracción de orden (SIN verificar intención de compra)
-            extraction_prompt = f"""Eres un asistente experto en procesar pedidos de clientes. El cliente YA HA CONFIRMADO que quiere hacer un pedido. Tu tarea es extraer los productos específicos y cantidades que menciona.
+            # Adaptar prompt según el modo
+            if context_mode:
+                extraction_prompt = f"""Eres un asistente experto en procesar pedidos de clientes. El cliente ha solicitado realizar un pedido basado en la conversación previa. Tu tarea es extraer los productos específicos y cantidades que se mencionaron en el contexto de la conversación.
+
+CATÁLOGO DE PRODUCTOS DISPONIBLES:
+{products_catalog}
+
+CONTEXTO COMPLETO DE LA CONVERSACIÓN:
+{conversation_text}
+
+INSTRUCCIONES:
+1. Analiza TODA la conversación para identificar productos que el cliente mostró interés o consultó
+2. Si el cliente mencionó cantidades específicas, úsalas; si no, usa 1 como cantidad por defecto
+3. SOLO usa productos que existan en el catálogo proporcionado
+4. Si el cliente preguntó por productos pero no confirmó interés de compra, NO los incluyas
+5. Busca indicios de interés real como: "me gusta", "me interesa", "quiero", "necesito", etc.
+6. Extrae información adicional del cliente como nombre, dirección de entrega y número de teléfono si se mencionó
+
+FORMATO DE RESPUESTA REQUERIDO (JSON válido):
+{{
+    "products_found": true/false,
+    "items": [
+        {{
+            "product_id": "ID_del_producto",
+            "name": "Nombre_exacto_del_producto",
+            "price": precio_especifico_de_la_variante_o_producto_base,
+            "sku": "SKU_especifico_de_la_variante_o_producto_base",
+            "variant_info": "informacion_de_la_variante_si_aplica",
+            "quantity": cantidad_numérica,
+            "subtotal": precio_total_calculado
+        }}
+    ],
+    "reasoning": "Explicación detallada de por qué estos productos fueron seleccionados basado en la conversación. Información adicional sobre el cliente: Nombre - , Dirección - , Teléfono - ",
+    "delivery_address": "dirección_si_se_mencionó",
+    "contact_phone": "teléfono_si_se_mencionó",
+    "customer_name": "nombre_si_se_mencionó",
+    "total_amount": suma_total_de_todos_los_subtotales
+}}
+
+INSTRUCCIONES ADICIONALES PARA VARIANTES:
+- Si el cliente menciona características específicas (talla, color, etc.), selecciona la variante que coincida
+- Usa el precio exacto de la variante seleccionada, NO el precio base del producto
+- Si no se especifica variante pero el producto tiene variantes, usa la primera variante disponible
+- Incluye en "variant_info" los atributos de la variante seleccionada (ej: "Talla: M, Color: Rojo")
+- Usa el SKU específico de la variante, no del producto base
+
+IMPORTANTE: Solo incluye productos donde haya clara evidencia de interés de compra en la conversación. Si no hay evidencia clara, devuelve products_found: false."""
+
+            else:
+                extraction_prompt = f"""Eres un asistente experto en procesar pedidos de clientes. El cliente YA HA CONFIRMADO que quiere hacer un pedido. Tu tarea es extraer los productos específicos y cantidades que menciona.
 
 CATÁLOGO DE PRODUCTOS DISPONIBLES:
 {products_catalog}
@@ -93,56 +182,10 @@ FORMATO DE RESPUESTA REQUERIDO (JSON válido):
         }}
     ],
     "reasoning": "Explicación breve de los productos identificados. Información adicional sobre el cliente: Nombre - , Dirección - , Teléfono - ",
+    "delivery_address": "dirección_si_se_mencionó",
+    "contact_phone": "teléfono_si_se_mencionó", 
+    "customer_name": "nombre_si_se_mencionó",
     "total_amount": suma_total_de_todos_los_subtotales
-}}
-
-EJEMPLOS:
-
-Ejemplo 1 - Cliente dice "2 zapatillas rojas y una camiseta azul. Con domicilio en Calle Falsa 123":
-{{
-    "products_found": true,
-    "items": [
-        {{
-            "product_id": "123",
-            "name": "Zapatillas deportivas rojas",
-            "price": 45.00,
-            "sku": "ZAP001",
-            "quantity": 2,
-            "subtotal": 90.00
-        }},
-        {{
-            "product_id": "456",
-            "name": "Camiseta azul",
-            "price": 25.00,
-            "sku": "CAM002",
-            "quantity": 1,
-            "subtotal": 25.00
-        }}
-    ],
-    "reasoning": "Cliente solicita 2 zapatillas rojas y 1 camiseta azul.",
-    "delivery_address": "Calle Falsa 123",
-    "contact_phone": "555-1234",
-    "total_amount": 115.00
-}}
-
-Ejemplo 2 - Cliente dice "Dame algo de la marca Nike":
-{{
-    "products_found": false,
-    "items": [],
-    "reasoning": "Cliente no especificó productos concretos, solo mencionó una marca",
-    "delivery_address": "",
-    "contact_phone": "",
-    "total_amount": 0
-}}
-
-Ejemplo 3 - Cliente dice "Lo que me mostraste antes":
-{{
-    "products_found": false,
-    "items": [],
-    "reasoning": "Cliente hace referencia a productos previos sin especificar cuáles exactamente",
-    "delivery_address": "",
-    "contact_phone": "",
-    "total_amount": 0
 }}
 
 IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
@@ -192,11 +235,12 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
             # Construir respuesta final
             final_order_details = {
                 "items": validated_items,
-                "customer_message": message,
+                "customer_message": message if message else "Pedido basado en conversación previa",
                 "context_used": full_context,
                 "reasoning": order_data.get("reasoning", ""),
                 "delivery_address": order_data.get("delivery_address", ""),
                 "contact_phone": order_data.get("contact_phone", ""),
+                "customer_name": order_data.get("customer_name", ""),
                 "total_amount": sum(item["subtotal"] for item in validated_items)
             }
             
@@ -221,7 +265,7 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
                 customer_username=customer_info.get("username", ""),
                 order_items=order_details["items"],
                 total_amount=total_amount,
-                notes=order_details.get("customer_message", ""),
+                notes=order_details.get("reasoning", ""),
                 delivery_address=order_details.get("delivery_address", ""),
                 contact_phone=order_details.get("contact_phone", ""),
                 status=OrderStatus.PENDING.value
@@ -246,18 +290,39 @@ IMPORTANTE: Responde ÚNICAMENTE con el JSON válido, sin texto adicional."""
         for item in order.order_items:
             items_text += f"• {item['quantity']}X {item['name']} - ${item['subtotal']:.2f}\n"
 
+        address_info = f"\n🏠 Dirección: {order.delivery_address}" if order.delivery_address else ""
+        phone_info = f"\n📱 Teléfono: {order.contact_phone}" if order.contact_phone else ""
+
         return f"""
-📋 **Resumen de tu pedido:**
+📋 **He preparado tu pedido basado en nuestra conversación:**
 
 {items_text}
-💰 **Total: ${order.total_amount:.2f}**
+💰 **Total: ${order.total_amount:.2f}**{address_info}{phone_info}
 
-🏠 Dirección: {order.delivery_address or ''}
+🗒️ Notas: {order.notes or 'Sin notas'}
 
-📱 Teléfono: {order.contact_phone or ''}
+🔽 **Usa los botones de abajo para confirmar o cancelar tu pedido**
 
-¿Confirmas este pedido? Responde 'SI' para confirmar o 'NO' para cancelar.
+💡 *Si falta algún producto o información, cancela este pedido, dime lo que falta y lo tendré en cuenta.*
         """.strip()
+    
+    @staticmethod
+    def create_order_confirmation_buttons(order_id: int):
+        """Crea botones inline para confirmar o cancelar un pedido"""
+        return {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": "✅ Confirmar Pedido",
+                        "callback_data": f"/confirmar_pedido:{order_id}"
+                    },
+                    {
+                        "text": "❌ Cancelar Pedido", 
+                        "callback_data": f"/cancelar_pedido:{order_id}"
+                    }
+                ]
+            ]
+        }
     
     @staticmethod
     def format_order_for_manager(order: Order, business: Business) -> str:

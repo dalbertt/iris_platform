@@ -293,18 +293,178 @@ async def handle_update(update: dict, bot_instance: BotInstance):
         chat_id = callback_query["message"]["chat"]["id"]
         callback_data = callback_query["data"]
         callback_query_id = callback_query["id"]
+        telegram_user = callback_query["from"]
 
         await answer_callback_query(callback_query_id, bot_instance.telegram_api_url)
 
+        # Procesar diferentes tipos de callback
         if callback_data == "/realizar_pedido":
-            fake_message = {
-                "message": {
-                    "chat": {"id": chat_id},
-                    "text": "/realizar_pedido",
-                    "from": callback_query["from"]
-                }
-            }
-            await handle_update(fake_message, bot_instance)
+            db = next(get_database())
+            try:
+                # Obtener contexto de conversación
+                context = []
+                if redis_client:
+                    try:
+                        conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
+                        conversation_history = redis_client.get(conversation_key)
+                        context = json.loads(conversation_history) if conversation_history else []
+                    except Exception as e:
+                        _logger.info(f"Error al obtener contexto de Redis: {e}")
+
+                # Intentar crear pedido con el contexto actual
+                order_details = await OrderDetectionService.extract_order_details(
+                    "", bot_instance.business_id, context
+                )
+                
+                if order_details and order_details["items"]:
+                    # Crear orden pendiente directamente con el contexto
+                    order = await OrderDetectionService.create_pending_order(
+                        db, bot_instance.business_id, chat_id, telegram_user, order_details
+                    )
+                    
+                    if order:
+                        # Enviar resumen al cliente con botones de confirmación
+                        summary = OrderDetectionService.format_order_summary(order)
+                        confirmation_buttons = OrderDetectionService.create_order_confirmation_buttons(order.id)
+                        await send_message(chat_id, summary, bot_instance.telegram_api_url, confirmation_buttons)
+                        
+                        # Marcar en Redis que hay una orden pendiente de confirmación
+                        if redis_client:
+                            try:
+                                redis_client.setex(
+                                    f"pending_order:{chat_id}:{bot_instance.business_id}",
+                                    timedelta(minutes=30),
+                                    str(order.id)
+                                )
+                            except Exception as e:
+                                _logger.info(f"Error guardando orden pendiente en Redis: {e}")
+                        
+                        # Agregar respuesta del bot al contexto
+                        context.append({"role": "bot", "content": summary, "timestamp": time.time()})
+                        
+                        # Guardar contexto actualizado
+                        if redis_client:
+                            try:
+                                conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
+                                redis_client.setex(conversation_key, timedelta(hours=24), json.dumps(context))
+                            except Exception as e:
+                                _logger.info(f"Error al guardar contexto en Redis: {e}")
+                    else:
+                        no_order_msg = "No pude crear el pedido automáticamente. Por favor, especifica qué productos deseas y procederé a procesarlo."
+                        await send_message(chat_id, no_order_msg, bot_instance.telegram_api_url)
+                
+                else:
+                    # No se pudo extraer del contexto, activar modo pedido manual
+                    if redis_client:
+                        try:
+                            redis_client.setex(f"order_mode:{chat_id}:{bot_instance.business_id}", 900, "active")
+                        except Exception as e:
+                            _logger.info(f"Error al activar modo pedido en Redis: {e}")
+
+                    # Mensaje de inicio de pedido
+                    order_start_msg = """🛒 No encontré información específica de productos en nuestra conversación.
+
+Por favor, compárteme los detalles de lo que deseas adquirir:
+
+• Los nombres de los productos
+• Cantidades que necesitas
+• Número de teléfono para ponernos en contacto
+• Dirección de entrega en caso de ser necesaria
+• Cualquier información adicional
+
+Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
+
+                    await send_message(chat_id, order_start_msg, bot_instance.telegram_api_url)
+            
+            except Exception as e:
+                _logger.error(f"Error procesando comando realizar_pedido: {e}")
+                await send_message(chat_id, "Hubo un error al procesar tu solicitud. Inténtalo de nuevo.", bot_instance.telegram_api_url)
+            finally:
+                db.close()
+
+        elif callback_data.startswith("/confirmar_pedido:"):
+            # Extraer order_id del callback_data
+            try:
+                order_id = int(callback_data.split(":")[1])
+                
+                db = next(get_database())
+                try:
+                    # Buscar la orden
+                    order = db.query(Order).filter(Order.id == order_id).first()
+                    
+                    if order and order.customer_chat_id == str(chat_id):
+                        # Confirmar orden
+                        order.status = OrderStatus.CONFIRMED.value
+                        db.commit()
+                        
+                        # Eliminar de Redis
+                        if redis_client:
+                            try:
+                                redis_client.delete(f"pending_order:{chat_id}:{bot_instance.business_id}")
+                            except Exception as e:
+                                _logger.info(f"Error eliminando orden pendiente de Redis: {e}")
+                        
+                        # Notificar al cliente
+                        confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido confirmado.\n\nNos pondremos en contacto contigo pronto para coordinar la entrega."
+                        await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url, create_order_button())
+                        
+                        # Notificar al manager
+                        await notify_manager_new_order(order, bot_instance, db)
+                        
+                        _logger.info(f"Pedido {order_id} confirmado por {chat_id}")
+                    else:
+                        await send_message(chat_id, "No se encontró el pedido o no tienes permisos para confirmarlo.", bot_instance.telegram_api_url)
+                
+                except Exception as e:
+                    _logger.error(f"Error confirmando pedido {order_id}: {e}")
+                    await send_message(chat_id, "Hubo un error al confirmar el pedido. Inténtalo de nuevo.", bot_instance.telegram_api_url)
+                finally:
+                    db.close()
+                    
+            except (ValueError, IndexError):
+                _logger.error(f"Formato inválido de callback_data para confirmar: {callback_data}")
+                await send_message(chat_id, "Error en la confirmación. Inténtalo de nuevo.", bot_instance.telegram_api_url)
+
+        elif callback_data.startswith("/cancelar_pedido:"):
+            # Extraer order_id del callback_data
+            try:
+                order_id = int(callback_data.split(":")[1])
+                
+                db = next(get_database())
+                try:
+                    # Buscar la orden
+                    order = db.query(Order).filter(Order.id == order_id).first()
+                    
+                    if order and order.customer_chat_id == str(chat_id):
+                        # Cancelar orden
+                        order.status = OrderStatus.CANCELLED.value
+                        db.commit()
+                        
+                        # Eliminar de Redis
+                        if redis_client:
+                            try:
+                                redis_client.delete(f"pending_order:{chat_id}:{bot_instance.business_id}")
+                            except Exception as e:
+                                _logger.info(f"Error eliminando orden pendiente de Redis: {e}")
+                        
+                        # Notificar al cliente
+                        cancellation_msg = "❌ Pedido cancelado exitosamente.\n\n¿En qué más puedo ayudarte?"
+                        await send_message(chat_id, cancellation_msg, bot_instance.telegram_api_url, create_order_button())
+                        
+                        _logger.info(f"Pedido {order_id} cancelado por {chat_id}")
+                    else:
+                        await send_message(chat_id, "No se encontró el pedido o no tienes permisos para cancelarlo.", bot_instance.telegram_api_url)
+                
+                except Exception as e:
+                    _logger.error(f"Error cancelando pedido {order_id}: {e}")
+                    await send_message(chat_id, "Hubo un error al cancelar el pedido. Inténtalo de nuevo.", bot_instance.telegram_api_url)
+                finally:
+                    db.close()
+                    
+            except (ValueError, IndexError):
+                _logger.error(f"Formato inválido de callback_data para cancelar: {callback_data}")
+                await send_message(chat_id, "Error en la cancelación. Inténtalo de nuevo.", bot_instance.telegram_api_url)
+
         return
 
     elif "message" in update and "text" in update["message"]:
@@ -319,233 +479,137 @@ async def handle_update(update: dict, bot_instance: BotInstance):
         
         db = next(get_database())
         try:
-            # Obtener o crear usuario
-            user = UserService.get_or_create_user(db, telegram_user, bot_instance.business_id)
-            
-            if user_message.lower() == "/start":
-                _logger.info(f"Comando /start recibido de {chat_id}")
-                welcome_msg = bot_instance.welcome_message
-                if user.can_manage_products():
-                    welcome_msg += "\n\n🔧 Usa /help_admin para comandos de administración"
+            if user_message.startswith("/start"):
+                # Mensaje de bienvenida
+                welcome_msg = bot_instance.welcome_message or "¡Hola! ¿En qué puedo ayudarte hoy?"
                 await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
+                
+                # Crear o actualizar usuario en la base de datos
+                UserService.get_or_create_user(db, telegram_user, bot_instance.business_id)
                 return
             
-            elif user_message.lower() == '/obtener_chat_id':
-                await send_message(chat_id, f"Tu chat ID es: {chat_id}", bot_instance.telegram_api_url)
-                return
-
-            elif user_message.lower() == '/ayuda':
-                message_response = "🆘 **Comandos disponibles:**\n" \
-                                   "/producto_agregar - Agregar nuevo producto\n" \
-                                   "/producto_listar - Listar productos\n" \
-                                   "/producto_editar [ID] - Editar producto\n" \
-                                   "/producto_eliminar [ID] - Eliminar producto"
-                await send_message(chat_id, message_response, bot_instance.telegram_api_url)
-                return
-
-            elif user_message.startswith("/producto"):
-                _logger.info(f"Comando recibido: {user_message} de {chat_id}")
-                admin_response = await handle_product_management(update, bot_instance, db)
-                if admin_response:
-                    await send_message(chat_id, admin_response, bot_instance.telegram_api_url)
-                    return
-                
-            elif user_message.startswith("/realizar_pedido"):
-                _logger.info(f"Comando recibido: {user_message} de {chat_id}")
-                
-                # Activar modo pedido en Redis por 15 minutos
-                if redis_client:
-                    try:
-                        redis_client.setex(f"order_mode:{chat_id}:{bot_instance.business_id}", 900, "active")
-                    except Exception as e:
-                        _logger.info(f"Error al activar modo pedido en Redis: {e}")
-
-                # Mensaje de inicio de pedido
-                order_start_msg = """🛒 ¡Perfecto! Me alegra que ya quieras realizar tu pedido.
-
-Por favor, compárteme toda la información de lo que deseas adquirir de la forma más clara posible:
-
-• Los nombres de los productos
-• Cantidades que necesitas
-• Número de teléfono para ponernos en contacto
-• Dirección de entrega en caso de ser necesaria
-• Cualquier información adicional
-
-Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
-
-                await send_message(chat_id, order_start_msg, bot_instance.telegram_api_url)
+            elif user_message.startswith("/obtener_chat_id"):
+                await send_message(chat_id, f"Tu ID de chat es: {chat_id}", bot_instance.telegram_api_url)
                 return
 
             # Procesar mensajes normales
-            else:
-                conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
+            conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
 
-                # Obtener contexto solo si Redis esta disponible
-                context = []
-                if redis_client:
-                    try:
-                        conversation_history = redis_client.get(conversation_key)
-                        context = json.loads(conversation_history) if conversation_history else []
-                    except Exception as e:
-                        _logger.info(f"Error al obtener contexto de Redis: {e}")
-                        context = []
+            # Obtener contexto solo si Redis está disponible
+            context = []
+            if redis_client:
+                try:
+                    conversation_history = redis_client.get(conversation_key)
+                    context = json.loads(conversation_history) if conversation_history else []
+                except Exception as e:
+                    _logger.info(f"Error al obtener contexto de Redis: {e}")
+                    context = []
 
-                # Agregar mensaje actual
-                context.append({"role": "user", "content": user_message, "timestamp": time.time()})
+            # Agregar mensaje actual
+            context.append({"role": "user", "content": user_message, "timestamp": time.time()})
 
-                # Mantener solo últimos 10 mensajes
-                context = context[-10:]
+            # Mantener solo últimos 10 mensajes
+            context = context[-10:]
 
-                # Verificar si esta en modo pedido
-                is_order_mode = False
-
-                if redis_client:
-                    try:
-                        is_order_mode = redis_client.get(f"order_mode:{chat_id}:{bot_instance.business_id}") == "active"
-                    except Exception as e:
-                        _logger.info(f"Error al verificar modo pedido en Redis: {e}")
+            # Verificar si está en modo pedido manual (activado desde /realizar_pedido)
+            is_order_mode = False
+            if redis_client:
+                try:
+                    is_order_mode = redis_client.get(f"order_mode:{chat_id}:{bot_instance.business_id}") == "active"
+                except Exception as e:
+                    _logger.info(f"Error al verificar modo pedido en Redis: {e}")
+            
+            if is_order_mode:
+                # Usuario está en modo pedido manual (viene de /realizar_pedido sin contexto)
+                _logger.info(f"Procesando mensaje en modo pedido manual de {chat_id}")
                 
-                if is_order_mode:
-                    _logger.info(f"Procesando mensaje en modo pedido de {chat_id}")
-                    
-                    # Extraer detalles de la orden
-                    order_details = await OrderDetectionService.extract_order_details(
-                        user_message, bot_instance.business_id, context
+                # Extraer detalles de la orden del mensaje actual
+                order_details = await OrderDetectionService.extract_order_details(
+                    user_message, bot_instance.business_id, context
+                )
+                
+                if order_details and order_details["items"]:
+                    # Crear orden pendiente
+                    order = await OrderDetectionService.create_pending_order(
+                        db, bot_instance.business_id, chat_id, telegram_user, order_details
                     )
                     
-                    if order_details and order_details["items"]:
-                        # Crear orden pendiente
-                        order = await OrderDetectionService.create_pending_order(
-                            db, bot_instance.business_id, chat_id, telegram_user, order_details
-                        )
-                        
-                        if order:
-                            # Desactivar modo pedido si estaba activo
-                            if is_order_mode and redis_client:
-                                try:
-                                    redis_client.delete(f"order_mode:{chat_id}:{bot_instance.business_id}")
-                                except Exception as e:
-                                    _logger.info(f"Error al desactivar modo pedido en Redis: {e}")
+                    if order:
+                        # Desactivar modo pedido
+                        try:
+                            redis_client.delete(f"order_mode:{chat_id}:{bot_instance.business_id}")
+                        except Exception as e:
+                            _logger.info(f"Error al desactivar modo pedido en Redis: {e}")
 
-                            # Enviar resumen al cliente para confirmación
-                            summary = OrderDetectionService.format_order_summary(order)
-                            await send_message(chat_id, summary, bot_instance.telegram_api_url)
-                            
-                            # Marcar en Redis que hay una orden pendiente de confirmación
-                            if redis_client:
-                                try:
-                                    redis_client.setex(
-                                        f"pending_order:{chat_id}:{bot_instance.business_id}",
-                                        timedelta(minutes=30),
-                                        str(order.id)
-                                    )
-                                except Exception as e:
-                                    _logger.info(f"Error guardando orden pendiente en Redis: {e}")
-                            
-                            # Agregar respuesta del bot al contexto
-                            context.append({"role": "bot", "content": summary, "timestamp": time.time()})
-                        else:
-                            bot_response = "Lo siento, hubo un problema al procesar tu pedido. ¿Podrías intentarlo de nuevo?"
-                            await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
-                            context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
-                    else:
-                        # No se pudo extraer detalles, continuar con RAG normal
-                        # Desactivar modo pedido si estaba activo
-                        if is_order_mode and redis_client:
+                        # Enviar resumen al cliente con botones de confirmación
+                        summary = OrderDetectionService.format_order_summary(order)
+                        confirmation_buttons = OrderDetectionService.create_order_confirmation_buttons(order.id)
+                        await send_message(chat_id, summary, bot_instance.telegram_api_url, confirmation_buttons)
+                        
+                        # Marcar en Redis que hay una orden pendiente de confirmación
+                        if redis_client:
                             try:
-                                redis_client.delete(f"order_mode:{chat_id}:{bot_instance.business_id}")
+                                redis_client.setex(
+                                    f"pending_order:{chat_id}:{bot_instance.business_id}",
+                                    timedelta(minutes=30),
+                                    str(order.id)
+                                )
                             except Exception as e:
-                                _logger.info(f"Error al desactivar modo pedido en Redis: {e}")
-                        bot_response = await process_with_rag(user_message, bot_instance, context)
-                        await send_message(chat_id, bot_response, bot_instance.telegram_api_url, create_order_button())
-                        context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
-
-                # Verificar confirmación de orden pendiente
-                elif redis_client:
-                    try:
-                        pending_order_key = f"pending_order:{chat_id}:{bot_instance.business_id}"
-                        pending_order_id = redis_client.get(pending_order_key)
+                                _logger.info(f"Error guardando orden pendiente en Redis: {e}")
                         
-                        if pending_order_id:
-                            # Hay una orden pendiente, verificar si es confirmación
-                            is_confirmation = any(keyword in user_message.lower() 
-                                                for keyword in OrderDetectionService.CONFIRMATION_KEYWORDS)
-                            is_cancellation = any(keyword in user_message.lower() 
-                                                for keyword in ["no", "cancelar", "anular"])
-                            
-                            if is_confirmation:
-                                # Confirmar orden
-                                order = db.query(Order).filter(Order.id == int(pending_order_id)).first()
-                                if order:
-                                    order.status = OrderStatus.CONFIRMED.value
-                                    db.commit()
-                                    
-                                    # Eliminar de Redis
-                                    redis_client.delete(pending_order_key)
-                                    
-                                    # Notificar al cliente
-                                    confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido confirmado. Nos pondremos en contacto contigo pronto."
-                                    await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url, create_order_button())
-                                    
-                                    # **NOTIFICAR AL MANAGER**
-                                    await notify_manager_new_order(order, bot_instance, db)
-                                    
-                                    context.append({"role": "bot", "content": confirmation_msg, "timestamp": time.time()})
-                            
-                            elif is_cancellation:
-                                # Cancelar orden
-                                order = db.query(Order).filter(Order.id == int(pending_order_id)).first()
-                                if order:
-                                    order.status = OrderStatus.CANCELLED.value
-                                    db.commit()
-                                    
-                                    # Eliminar de Redis
-                                    redis_client.delete(pending_order_key)
-                                    
-                                    # Notificar al cliente
-                                    cancellation_msg = "❌ Pedido cancelado. ¿En qué más puedo ayudarte?"
-                                    await send_message(chat_id, cancellation_msg, bot_instance.telegram_api_url, create_order_button())
-                                    context.append({"role": "bot", "content": cancellation_msg, "timestamp": time.time()})
-                            
-                            else:
-                                # Mensaje ambiguo, pedir aclaración
-                                clarification_msg = "Por favor, responde 'sí' para confirmar tu pedido o 'no' para cancelarlo."
-                                await send_message(chat_id, clarification_msg, bot_instance.telegram_api_url)
-                                context.append({"role": "bot", "content": clarification_msg, "timestamp": time.time()})
-                        
-                        else:
-                            # No hay orden pendiente, procesar normalmente con RAG
-                            bot_response = await process_with_rag(user_message, bot_instance, context)
-                            await send_message(chat_id, bot_response, bot_instance.telegram_api_url, create_order_button())
-                            context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
-                    
-                    except Exception as e:
-                        _logger.info(f"Error verificando orden pendiente: {e}")
-                        # Continuar con RAG normal
-                        bot_response = await process_with_rag(user_message, bot_instance, context)
+                        # Agregar respuesta del bot al contexto
+                        context.append({"role": "bot", "content": summary, "timestamp": time.time()})
+                    else:
+                        bot_response = "Lo siento, hubo un problema al procesar tu pedido. ¿Podrías intentarlo de nuevo?"
                         await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
                         context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
-                
                 else:
-                    # Redis no disponible, procesar normalmente
-                    bot_response = await process_with_rag(user_message, bot_instance, context)
+                    # No se pudo extraer detalles, seguir en modo pedido y pedir más información
+                    bot_response = """No pude identificar productos específicos en tu mensaje. 
+
+Por favor, especifica claramente:
+• Nombres exactos de los productos que deseas
+• Cantidades de cada producto
+• Tu información de contacto (teléfono)
+• Dirección de entrega si es necesaria
+
+Ejemplo: "Quiero 2 camisetas rojas talla M y 1 pantalón azul talla L. Mi teléfono es 123456789"."""
+                    
                     await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
                     context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
 
-                # Guardar contexto actualizado en Redis con TTL de 24 horas
+            else:
+                # Verificar si hay una orden pendiente (ahora solo se confirma con botones)
+                has_pending_order = False
                 if redis_client:
                     try:
-                        redis_client.setex(conversation_key, timedelta(hours=24), json.dumps(context))
+                        pending_order_key = f"pending_order:{chat_id}:{bot_instance.business_id}"
+                        pending_order_id = redis_client.get(pending_order_key)
+                        has_pending_order = bool(pending_order_id)
                     except Exception as e:
-                        _logger.info(f"Error al guardar contexto en Redis: {e}")
-            
+                        _logger.info(f"Error verificando orden pendiente: {e}")
+                
+                if has_pending_order:
+                    # Hay una orden pendiente, informar que debe usar los botones
+                    reminder_msg = "⚠️ Tienes un pedido pendiente de confirmación. Por favor, usa los botones de arriba para confirmar o cancelar tu pedido."
+                    await send_message(chat_id, reminder_msg, bot_instance.telegram_api_url)
+                    context.append({"role": "bot", "content": reminder_msg, "timestamp": time.time()})
+                else:
+                    # No hay orden pendiente ni modo pedido, procesar normalmente con RAG
+                    bot_response = await process_with_rag(user_message, bot_instance, context)
+                    await send_message(chat_id, bot_response, bot_instance.telegram_api_url, create_order_button())
+                    context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
+
+            # Guardar contexto actualizado en Redis con TTL de 24 horas
+            if redis_client:
+                try:
+                    redis_client.setex(conversation_key, timedelta(hours=24), json.dumps(context))
+                except Exception as e:
+                    _logger.info(f"Error al guardar contexto en Redis: {e}")
+                    
         except Exception as e:
-            _logger.info(f"Error al procesar mensaje: {e}")
-            await send_message(
-                chat_id, 
-                "Lo siento, he tenido un problema para procesar tu solicitud.", 
-                bot_instance.telegram_api_url
-            )
+            _logger.error(f"Error procesando mensaje: {e}")
+            await send_message(chat_id, "Hubo un error procesando tu mensaje. Inténtalo de nuevo.", bot_instance.telegram_api_url)
         finally:
             db.close()
 
