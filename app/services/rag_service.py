@@ -358,7 +358,14 @@ class RAGService:
                 • Si hay múltiples productos, usa listas con viñetas
                 • Mantén tono conversacional pero profesional
                 • Si no tienes información específica, ofrece mostrar lo que SÍ tienes disponible
-                • SI CONSIDERAS QUE TIENES TODA LA INFORMACION NECESARIA (producto o servicios, precios, informacion necesaria del cliente), INVITA AL CLIENTE A USAR EL BOTON DE "REALIZAR PEDIDO" PARA COMPLETAR SU SOLICITUD
+                • SI CONSIDERAS QUE TIENES TODA LA INFORMACION NECESARIA (producto o servicios, precios, informacion necesaria del cliente), INVITA AL CLIENTE A USAR EL BOTON DE "REALIZAR PEDIDO" PARA FINALIZAR EL PROCESO DE VENTA
+
+                🚨 CRITERIOS PARA SUGERIR "REALIZAR PEDIDO":
+                ✅ Cliente mencionó producto o servicio específico disponible
+                ✅ Cliente indicó cantidad (explícita o implícita: "quiero", "me interesa comprar")
+                ✅ Se tiene en contexto información del cliente (nombre, teléfono, dirección)
+
+                ❌ NO sugerir si falta información clave o cliente solo está consultando
 
                 💬 EJEMPLOS DE FORMATO CORRECTO:
 
