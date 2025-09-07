@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaaS Business Manager</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .logo {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--tg-theme-text-color, #000000);
+        }
+        
+        .subtitle {
+            color: var(--tg-theme-hint-color, #707579);
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        
+        .welcome-card {
+            background: var(--tg-theme-secondary-bg-color, #f8f9fa);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--tg-theme-section-separator-color, #e0e0e0);
+        }
+        
+        .features {
+            margin-top: 20px;
+        }
+        
+        .feature-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid var(--tg-theme-section-separator-color, #e0e0e0);
+        }
+        
+        .feature-item:last-child {
+            border-bottom: none;
+        }
+        
+        .feature-icon {
+            font-size: 1.5rem;
+            margin-right: 15px;
+            width: 30px;
+            text-align: center;
+        }
+        
+        .feature-text h3 {
+            font-size: 1rem;
+            margin-bottom: 5px;
+            color: var(--tg-theme-text-color, #000000);
+        }
+        
+        .feature-text p {
+            font-size: 0.85rem;
+            color: var(--tg-theme-hint-color, #707579);
+            line-height: 1.3;
+        }
+        
+        .coming-soon {
+            background: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            padding: 12px 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-top: 20px;
+            font-weight: 500;
+        }
+        
+        .user-info {
+            background: var(--tg-theme-secondary-bg-color, #f8f9fa);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            color: var(--tg-theme-hint-color, #707579);
+        }
+        
+        @media (max-width: 480px) {
+            body {
+                padding: 15px;
+            }
+            
+            .title {
+                font-size: 1.3rem;
+            }
+            
+            .feature-icon {
+                font-size: 1.3rem;
+                margin-right: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">🏪</div>
+            <h1 class="title">Business Manager</h1>
+            <p class="subtitle">Gestiona tus negocios y productos desde Telegram</p>
+        </div>
+        
+        <div class="user-info" id="userInfo">
+            <strong>Usuario:</strong> <span id="userName">Cargando...</span><br>
+            <strong>ID:</strong> <span id="userId">-</span>
+        </div>
+        
+        <div class="welcome-card">
+            <h2>¡Bienvenido a tu panel de control! 👋</h2>
+            <p>Desde aquí podrás gestionar todos tus negocios y productos de manera fácil y rápida.</p>
+        </div>
+        
+        <div class="features">
+            <div class="feature-item">
+                <div class="feature-icon">🏢</div>
+                <div class="feature-text">
+                    <h3>Gestión de Negocios</h3>
+                    <p>Crea y administra múltiples negocios con sus propios catálogos</p>
+                </div>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">📦</div>
+                <div class="feature-text">
+                    <h3>Catálogo de Productos</h3>
+                    <p>Añade, edita y organiza productos para cada negocio</p>
+                </div>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🛒</div>
+                <div class="feature-text">
+                    <h3>Gestión de Pedidos</h3>
+                    <p>Monitorea y gestiona todos los pedidos en tiempo real</p>
+                </div>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🤖</div>
+                <div class="feature-text">
+                    <h3>Configuración de Bots</h3>
+                    <p>Personaliza el comportamiento de los bots para cada negocio</p>
+                </div>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">📊</div>
+                <div class="feature-text">
+                    <h3>Analíticas</h3>
+                    <p>Visualiza estadísticas de ventas y conversaciones</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="coming-soon">
+            🚧 Funcionalidades en desarrollo<br>
+            <small>Próximamente disponible</small>
+        </div>
+    </div>
+    
+    <script>
+        // Inicializar Telegram Web App
+        window.Telegram.WebApp.ready();
+        
+        // Expandir la app a pantalla completa
+        window.Telegram.WebApp.expand();
+        
+        // Obtener información del usuario
+        const tg = window.Telegram.WebApp;
+        const user = tg.initDataUnsafe?.user;
+        
+        if (user) {
+            document.getElementById('userName').textContent = 
+                user.first_name + (user.last_name ? ' ' + user.last_name : '');
+            document.getElementById('userId').textContent = user.id;
+        } else {
+            document.getElementById('userName').textContent = 'Usuario de prueba';
+            document.getElementById('userId').textContent = 'demo';
+        }
+        
+        // Configurar tema según Telegram
+        if (tg.colorScheme === 'dark') {
+            document.body.style.setProperty('--tg-theme-bg-color', '#1a1a1a');
+            document.body.style.setProperty('--tg-theme-text-color', '#ffffff');
+            document.body.style.setProperty('--tg-theme-hint-color', '#aaaaaa');
+            document.body.style.setProperty('--tg-theme-secondary-bg-color', '#2a2a2a');
+        }
+        
+        // Log para debug
+        console.log('Telegram Web App iniciada');
+        console.log('Usuario:', user);
+        console.log('Tema:', tg.colorScheme);
+    </script>
+</body>
+</html>

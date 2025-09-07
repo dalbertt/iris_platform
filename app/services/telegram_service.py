@@ -491,6 +491,9 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
             elif user_message.startswith("/obtener_chat_id"):
                 await send_message(chat_id, f"Tu ID de chat es: {chat_id}", bot_instance.telegram_api_url)
                 return
+            elif user_message.startswith("/webapp"):
+                await handle_webapp_command(chat_id, bot_instance)
+                return
 
             # Procesar mensajes normales
             conversation_key = f"conversation:{chat_id}:{bot_instance.business_id}"
@@ -612,6 +615,38 @@ Ejemplo: "Quiero 2 camisetas rojas talla M y 1 pantalón azul talla L. Mi teléf
             await send_message(chat_id, "Hubo un error procesando tu mensaje. Inténtalo de nuevo.", bot_instance.telegram_api_url)
         finally:
             db.close()
+
+async def handle_webapp_command(chat_id: int, bot_instance: BotInstance):
+    """Comando /webapp para abrir Business Manager"""
+    try:
+        # Construir URL de la webapp
+        webapp_url = f"{settings.WEBHOOK_BASE_URL}/api/v1/webapp"
+        
+        # Crear botón de Web App
+        keyboard = {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": "🏪 Abrir Business Manager",
+                        "web_app": {"url": webapp_url}
+                    }
+                ]
+            ]
+        }
+        
+        message = (
+            "🚀 *Business Manager*\n\n"
+            "Gestiona tus negocios y productos desde una interfaz moderna y fácil de usar.\n\n"
+            "👆 Toca el botón para abrir la aplicación:"
+        )
+        
+        await send_message(chat_id, message, bot_instance.telegram_api_url, keyboard)
+        _logger.info(f"Comando /webapp enviado a {chat_id}")
+
+    except Exception as e:
+        _logger.error(f"Error enviando webapp a {chat_id}: {e}")
+        error_msg = "Lo siento, hubo un error al cargar la aplicación. Inténtalo más tarde."
+        await send_message(chat_id, error_msg, bot_instance.telegram_api_url)
 
 
 async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict]) -> str:
