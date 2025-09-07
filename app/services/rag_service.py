@@ -358,6 +358,7 @@ class RAGService:
                 • Si hay múltiples productos, usa listas con viñetas
                 • Mantén tono conversacional pero profesional
                 • Si no tienes información específica, ofrece mostrar lo que SÍ tienes disponible
+                • SI CONSIDERAS QUE TIENES TODA LA INFORMACION NECESARIA (producto o servicios, precios, informacion necesaria del cliente), INVITA AL CLIENTE A USAR EL BOTON DE "REALIZAR PEDIDO" PARA COMPLETAR SU SOLICITUD
 
                 💬 EJEMPLOS DE FORMATO CORRECTO:
 
