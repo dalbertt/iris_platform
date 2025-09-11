@@ -362,16 +362,11 @@ async def handle_update(update: dict, bot_instance: BotInstance):
                             _logger.info(f"Error al activar modo pedido en Redis: {e}")
 
                     # Mensaje de inicio de pedido
-                    order_start_msg = """🛒 No encontré información específica de productos en nuestra conversación.
+                    order_start_msg = """😢 No pude encontrar información sobre lo que necesitas en nuestra conversación.
 
 Por favor, compárteme los detalles de lo que deseas adquirir:
 
-• Los nombres de los productos
-• Cantidades que necesitas
-• Número de teléfono para ponernos en contacto
-• Dirección de entrega en caso de ser necesaria
-• Cualquier información adicional
-
+Nombres y cantidades de los productos o servicios, así como tu información de contacto. 
 Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝"""
 
                     await send_message(chat_id, order_start_msg, bot_instance.telegram_api_url)
@@ -405,7 +400,7 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                                 _logger.info(f"Error eliminando orden pendiente de Redis: {e}")
                         
                         # Notificar al cliente
-                        confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido confirmado.\n\nNos pondremos en contacto contigo pronto para coordinar la entrega."
+                        confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido envíado.\n\nNos pondremos en contacto contigo pronto."
                         await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url, create_order_button())
                         
                         # Notificar al manager
@@ -568,15 +563,11 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                         context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
                 else:
                     # No se pudo extraer detalles, seguir en modo pedido y pedir más información
-                    bot_response = """No pude identificar productos específicos en tu mensaje. 
+                    bot_response = """😢 No pude identificar lo que necesitas en nuestra conversación.
 
-Por favor, especifica claramente:
-• Nombres exactos de los productos que deseas
-• Cantidades de cada producto
-• Tu información de contacto (teléfono)
-• Dirección de entrega si es necesaria
-
-Ejemplo: "Quiero 2 camisetas rojas talla M y 1 pantalón azul talla L. Mi teléfono es 123456789"."""
+Por favor, especifica claramente, nombres y cantidades de los productos o servicios que deseas adquirir, así como tu información de contacto.
+Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝
+"""
                     
                     await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
                     context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
@@ -773,7 +764,7 @@ def create_order_button():
         "inline_keyboard": [
             [
                 {
-                    "text": "🛒 Realizar Pedido",
+                    "text": "📤 ENVIAR PEDIDO",
                     "callback_data": "/realizar_pedido"
                 }
             ]

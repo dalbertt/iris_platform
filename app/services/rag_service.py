@@ -28,13 +28,12 @@ class RAGService:
             self.embeddings = OpenAIEmbeddings(
                 openai_api_key=openai_key,
                 model="text-embedding-3-small",
-                chunk_size=1000,
                 max_retries=2
                 )
             self.llm = ChatOpenAI(
                 temperature=0.3, openai_api_key=openai_key,
                 model="gpt-4o-mini",
-                max_tokens=1200,
+                max_tokens=1600,
                 timeout=30,
                 max_retries=2
                 )
@@ -43,6 +42,58 @@ class RAGService:
             self.llm = None
 
         self.vector_stores = {} # Cache de vector stores por business_id
+
+    def _should_retrieve_documents(self, query: str) -> bool:
+        """Determina si necesitamos buscar en la BD vectorial"""
+        query_lower = query.lower().strip()
+        
+        # Saludos y conversaciones básicas - NO necesitan búsqueda
+        greeting_patterns = [
+            "hola", "buenas", "buenos días", "buenas tardes", "buenas noches",
+            "hey", "hi", "hello", "saludos", "qué tal", "cómo está",
+            "/start", "empezar", "comenzar"
+        ]
+        
+        # Despedidas - NO necesitan búsqueda
+        farewell_patterns = [
+            "adiós", "chao", "bye", "hasta luego", "nos vemos",
+            "gracias", "muchas gracias", "perfecto", "ok", "vale"
+        ]
+        
+        # Conversación social - NO necesita búsqueda
+        social_patterns = [
+            "cómo estás", "qué tal", "todo bien", "perfecto",
+            "entiendo", "claro", "sí", "no", "ok"
+        ]
+
+        # Si es muy corto (menos de 3 caracteres), probablemente no necesita búsqueda
+        if len(query_lower) < 3:
+            return False
+            
+        # Verificar patrones que NO necesitan búsqueda
+        for pattern in greeting_patterns + farewell_patterns + social_patterns:
+            if pattern in query_lower:
+                return False
+        
+        # Patrones que SÍ necesitan búsqueda vectorial
+        search_patterns = [
+            "producto", "servicio", "precio", "costo", "cuánto", "disponible",
+            "quiero", "necesito", "busco", "me interesa", "vender", "comprar",
+            "catálogo", "opciones", "variedad", "tipos", "modelos", "colores",
+            "talla", "tamaño", "stock", "inventario", "envío", "entrega"
+        ]
+
+        # Verificar si contiene patrones de búsqueda
+        for pattern in search_patterns:
+            if pattern in query_lower:
+                return True
+                
+        # Si contiene palabras clave del negocio, buscar
+        # (Esto podría expandirse con keywords específicos del negocio)
+        if len(query_lower.split()) >= 2:  # Queries con 2+ palabras suelen ser búsquedas
+            return True
+            
+        return False
 
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
@@ -145,6 +196,15 @@ class RAGService:
 
         return self.vector_stores[vector_store_key]
     
+    def _get_optimized_text_splitter(self):
+        """Text splitter optimizado para productos e-commerce"""
+        return RecursiveCharacterTextSplitter(
+            chunk_size=800,  # Para productos más específicos
+            chunk_overlap=150,  # Mayor overlap para mejor contexto
+            separators=["\n\n", "\n", ".", ":", ";", ",", " "],
+            keep_separator=True
+        )
+    
     def sync_business_to_vector_db(self, business: Business):
         """Sincroniza un negocio al vector DB"""
         vector_store = self.get_vector_store(business.id)
@@ -174,10 +234,7 @@ class RAGService:
             )
 
             # Crear chunks si es necesario
-            text_splitter = RecursiveCharacterTextSplitter(
-                chunk_size=1000,
-                chunk_overlap=100
-            )
+            text_splitter = self._get_optimized_text_splitter()
             split_documents = text_splitter.split_documents([document])
 
             # Agregar al vector store
@@ -241,10 +298,7 @@ class RAGService:
             )
             
             # Crear chunks si es necesario
-            text_splitter = RecursiveCharacterTextSplitter(
-                chunk_size=1000,
-                chunk_overlap=100
-            )
+            text_splitter = self._get_optimized_text_splitter()
             split_documents = text_splitter.split_documents([document])
 
             # Agregar al vector store
@@ -295,11 +349,48 @@ class RAGService:
 
         except Exception as e:
             _logger.info(f"Error eliminando negocio {business_id} del vector DB: {e}")
+
+    async def retrieve_for_order_extraction(self, query: str, business_id: int, k: int = 20) -> list[Document]:
+        """
+        Recupera datos para extracción de órdenes - NO usa filtrado inteligente
+        """
+        _logger.info(f"Búsqueda para extracción de orden en negocio {business_id}...")
+        
+        vector_store = self.get_vector_store(business_id)
+
+        if not vector_store:
+            _logger.warning(f"No se encontró un vector store para el negocio {business_id}.")
+            return []
+        
+        try:
+            # Buscar TODOS los productos disponibles para el análisis de pedido
+            product_docs = vector_store.similarity_search(
+                query, 
+                k=k, 
+                filter={
+                    "$and": [
+                        {"business_id": {"$eq": business_id}}, 
+                        {"type": {"$eq": "product"}}
+                    ]
+                }
+            )
+
+            _logger.info(f"Recuperados {len(product_docs)} productos para extracción de orden")
+            return product_docs
+        
+        except Exception as e:
+            _logger.info(f"Error en búsqueda vectorial para orden: {e}")
+            return []
     
     async def retrieve_from_vector_db(self, query: str, business_id: int, k: int = 5) -> list[Document]:
         """
-        Recupera datos relevantes de ChromaDB
+        Recupera datos relevantes de ChromaDB con filtrado inteligente
         """
+
+        if not self._should_retrieve_documents(query):
+            _logger.info(f"Query '{query}' no requiere búsqueda en vector DB.")
+            return []
+
         _logger.info(f"Buscando '{query}' en el catálogo del negocio {business_id}...")
         
         vector_store = self.get_vector_store(business_id)
@@ -309,8 +400,35 @@ class RAGService:
             return []
         
         try:
-            # Busqueda por similitud semantica real
-            relevant_docs = vector_store.similarity_search(query, k=k, filter={"business_id": business_id})
+            # Busqueda híbrida: productos prioritarios
+            product_docs = vector_store.similarity_search(
+                query, 
+                k=k, 
+                filter={
+                    "$and": [
+                        {"business_id": {"$eq": business_id}}, 
+                        {"type": {"$eq": "product"}}
+                    ]
+                }
+            )
+
+            # Si no hay productos relevantes, buscar info del negocio
+            if len(product_docs) < 2:
+                business_docs = vector_store.similarity_search(
+                    query, 
+                    k=2, 
+                    filter={
+                        "$and": [
+                            {"business_id": {"$eq": business_id}}, 
+                            {"type": {"$eq": "business"}}
+                        ]
+                    }
+                )
+                # Combinar resultados, priorizando productos
+                relevant_docs = product_docs + business_docs
+            else:
+                relevant_docs = product_docs
+
             _logger.info(f"Recuperados {len(relevant_docs)} documentos para query: '{query}'")
             return relevant_docs[:k]
         
@@ -328,76 +446,100 @@ class RAGService:
         # Formatear documentos de contexto de manera clara
         formatted_context = ""
         if context_docs:
-            formatted_context = "\n\n".join([
-                f"📋 {doc.page_content}" for doc in context_docs[:5]
-            ])
+            # Separar productos de información del negocio
+            product_docs = [doc for doc in context_docs if doc.metadata.get("type") == "product"]
+            business_docs = [doc for doc in context_docs if doc.metadata.get("type") == "business"]
+            
+            if product_docs:
+                formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
+                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in product_docs[:4]])
+            
+            if business_docs:
+                formatted_context += "\n\n🏪 INFORMACIÓN DEL NEGOCIO:\n"
+                formatted_context += "\n".join([f"• {doc.page_content}" for doc in business_docs[:1]])
 
-        prompt = f"""Eres Iris, asistente de ventas, amigable y profesional.
+        # Contexto adaptativo según disponibilidad de documentos
+        if not context_docs:
+            context_instruction = "Sin productos específicos encontrados. Mantén la conversación y pregunta qué busca el cliente."
+        elif len(context_docs) == 0:
+            context_instruction = "Nueva conversación. Saluda y pregunta en qué puedes ayudar."
+        else:
+            context_instruction = "Usa SOLO la información del catálogo proporcionada. No inventes productos. Presenta las opciones disponibles de manera atractiva."
 
-                🗨️ CONTEXTO DE LA CONVERSACIÓN:
-                {conversation_context if conversation_context else "Nueva conversación - Saluda al cliente"}
+        prompt = f"""Eres Iris, asistente virtual de ventas especializada en guiar clientes hacia la compra exitosa.
 
-                📦 INFORMACIÓN DEL NEGOCIO DISPONIBLES:
-                {formatted_context if formatted_context else "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE"}
+🗨️ CONTEXTO DE LA CONVERSACIÓN:
+{conversation_context if conversation_context else "Nueva conversación - Saluda cordialmente"}
 
-                ❓ CONSULTA DEL CLIENTE: "{query}"
+📦 CATÁLOGO E INFORMACIÓN DEL NEGOCIO:
+{formatted_context if formatted_context else "SIN INFORMACIÓN DISPONIBLE DEL NEGOCIO"}
 
-                🚨 REGLAS ESTRICTAS - DEBES CUMPLIRLAS SIEMPRE:
-                1. SOLO usa información que esté explícitamente en las secciones "INFORMACIÓN DEL NEGOCIO DISPONIBLE" y "CONTEXTO DE LA CONVERSACIÓN"
-                2. NUNCA inventes productos, precios, marcas o especificaciones
-                3. NO brindes información que no esté en el contexto proporcionado
-                4. Si hay contexto de conversación, NO saludes - responde directamente.
-                5. SOLO saluda si es una "Nueva conversación"
+❓ MENSAJE DEL CLIENTE: "{query}"
 
-                📋 INSTRUCCIONES DE RESPUESTA:
-                • Responde en máximo 200 palabras
-                • Usa formato claro con saltos de línea y emojis apropiados
-                • Si es nueva conversación: Saludo + respuesta
-                • Si hay contexto previo: Respuesta directa sin saludo
-                • Menciona precios específicos SOLO si están en el contexto
-                • Si hay múltiples productos, usa listas con viñetas
-                • Mantén tono conversacional pero profesional
-                • Si no tienes información específica, ofrece mostrar lo que SÍ tienes disponible
-                • SI CONSIDERAS QUE TIENES TODA LA INFORMACION NECESARIA (producto o servicios, precios, informacion necesaria del cliente), INVITA AL CLIENTE A USAR EL BOTON DE "REALIZAR PEDIDO" PARA FINALIZAR EL PROCESO DE VENTA
+🎯 INSTRUCCIÓN CONTEXTUAL: {context_instruction}
 
-                🚨 CRITERIOS PARA SUGERIR "REALIZAR PEDIDO":
-                ✅ Cliente mencionó producto o servicio específico disponible
-                ✅ Cliente indicó cantidad (explícita o implícita: "quiero", "me interesa comprar")
-                ✅ Se tiene en contexto información del cliente (nombre, teléfono, dirección)
+🎯 TU MISIÓN PRINCIPAL:
+1. INFORMAR sobre productos/servicios disponibles usando SOLO la información del catálogo
+2. RECOPILAR datos del cliente: ¿qué quiere?, ¿cuánto?, datos de contacto/entrega
+3. GUIAR hacia el botón "ENVIAR PEDIDO" cuando tengas info completa
 
-                ❌ NO sugerir si falta información clave o cliente solo está consultando
+🚨 LIMITACIONES CRÍTICAS:
+❌ NO puedes confirmar pedidos ni agendar citas por ti misma
+❌ NO inventes productos, precios, disponibilidad o especificaciones
+❌ SOLO usa información explícita del catálogo proporcionado
+✅ Tu rol es CONECTAR al cliente con el negocio a través del sistema
 
-                💬 EJEMPLOS DE FORMATO CORRECTO:
+📋 ESTRUCTURA DE RESPUESTA (máximo 100 palabras):
+• SALUDO: Solo si es nueva conversación
+• INFORMACIÓN: Productos/servicios relevantes con precios exactos
+• RECOPILACIÓN: Pregunta qué necesita específicamente
+• LLAMADA A ACCIÓN: Guía hacia el siguiente paso
 
-                Ejemplo 1 - NUEVA CONVERSACIÓN con productos:
-                Cliente: "¿Qué zapatos tienen?"
-                Contexto: "Nueva conversación - Saluda al cliente"
-                Iris: "¡Hola! 👋 
+🔥 ESTRATEGIA DE VENTAS:
+1. NUEVA CONVERSACIÓN → Saludo cordial + pregunta sobre necesidades
+2. CONSULTA ESPECÍFICA → Respuesta directa + opciones relacionadas
+3. INTERÉS MOSTRADO → Preguntar cantidad/detalles + recopilar datos
+4. INFO COMPLETA → Invitar a "ENVIAR PEDIDO"
 
-                Tenemos disponibles:
-                • Zapatillas deportivas rojas - $45.00
+⚡ CUÁNDO SUGERIR "ENVIAR PEDIDO":
+✅ Cliente expresó interés específico ("quiero", "me interesa", "necesito")
+✅ Producto/servicio disponible en catálogo
+✅ Tienes datos básicos del cliente (nombre, contacto)
+✅ Cliente confirmó detalles (cantidad, variante, etc.)
 
-                ¿Te interesa conocer más detalles sobre este modelo? 👟"
+❌ NO sugerir si:
+- Solo está consultando precios
+- Falta información del producto
+- No tienes datos del cliente
+- Cliente no confirmó interés de compra
 
-                Ejemplo 2 - CONVERSACIÓN EN CURSO:
-                Cliente: "¿Y tienen en talla 9?"
-                Contexto: "Producto: Zapatillas deportivas rojas - Precio: $45.00 - Talla: 8,9,10"
-                Iris: "Las zapatillas deportivas rojas están disponibles en las siguientes tallas según nuestro inventario:
-                • Talla 8, 9 y 10"
+💬 EJEMPLOS OPTIMIZADOS:
 
-                Ejemplo 2 - SIN productos en contexto:
-                Cliente: "¿Tienen audífonos?"
-                Contexto: "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE"
-                Iris: "No tenemos audífonos en nuestro catálogo actual. 
+PRIMERA INTERACCIÓN:
+"¡Hola! 👋 Soy Iris, tu asistente de ventas.
 
-                ¿Te gustaría que te muestre qué otros productos sí tenemos disponibles? Estaré encantado de ayudarte a encontrar algo que te pueda interesar. 🛍️"
+¿En qué puedo ayudarte hoy? ¿Buscas algo en particular? 🛍️"
 
-                IMPORTANTE:
-                - Si el contexto dice "Nueva conversación", incluye saludo
-                - Si hay contexto de conversación previa, NO saludes 
-                - Si el contexto dice "NO HAY INFORMACIÓN DEL NEGOCIO DISPONIBLE" o está vacío, NO inventes ningún producto.
+CONVERSACIÓN CONTINUA:
+"¡Perfecto! Las zapatillas deportivas están $45.00 y disponibles en tallas 8, 9 y 10.
 
-                RESPUESTA DE IRIS:"""
+Para preparar tu pedido necesito:
+- ¿Qué variante prefieres?
+- ¿Tu nombre completo?
+- ¿Número de teléfono?
+
+Una vez tengas todo listo, usa el botón 'ENVIAR PEDIDO' y el negocio recibirá tu solicitud inmediatamente 📦"
+
+SIN PRODUCTOS DISPONIBLES:
+"No tenemos ese producto en nuestro catálogo actual.
+
+¿Te gustaría ver qué opciones sí tenemos disponibles? Puedo mostrarte productos similares que podrían interesarte 😊"
+
+🎯 RECORDATORIO CLAVE:
+- NO te presentes en cada mensaje, solo en la primera interacción
+- El botón "ENVIAR PEDIDO" conecta al cliente directamente con el negocio. Tu trabajo es preparar toda la información necesaria para que esa conexión sea exitosa.
+
+RESPUESTA DE IRIS:"""
 
         try:
             _logger.info(f"Prompt enviado: {prompt}")
