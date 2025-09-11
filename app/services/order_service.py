@@ -49,8 +49,8 @@ class OrderDetectionService:
                 full_context = " ".join([msg.get("content", "") for msg in recent_messages])
                 search_query = f"{full_context} {message}"
                 context_mode = False
-            
-            available_products = await rag_service.retrieve_from_vector_db(search_query, business_id, k=20)
+
+            available_products = await rag_service.retrieve_for_order_extraction(search_query, business_id, k=20)
             
             if not available_products:
                 return None
