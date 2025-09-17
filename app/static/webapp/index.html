@@ -186,7 +186,7 @@
         </div>
 
         <div class="action-buttons">
-            <a href="/webapp/catalog.html" class="btn btn-primary" id="viewCatalogBtn" >
+            <a href="/api/v1/webapp/catalog.html" class="btn btn-primary" id="viewCatalogBtn" >
                 <span class="btn-icon" >🛍️</span>
                 Ver Catálogo
             </a>
@@ -276,7 +276,7 @@
         // Configurar enlaces con business_id
         const businessId = getBusinessId();
         if (businessId) {
-            document.getElementById('viewCatalogBtn').href = `/webapp/catalog.html?business_id=${businessId}`;
+            document.getElementById('viewCatalogBtn').href = `/api/v1/webapp/catalog.html?business_id=${businessId}`;
         }
         
         if (user) {
