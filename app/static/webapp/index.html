@@ -108,6 +108,48 @@
             font-size: 0.9rem;
             color: var(--tg-theme-hint-color, #707579);
         }
+
+        .action-buttons {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .btn {
+            padding: 15px 20px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #ffffff);
+        }
+        
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+        
+        .btn-secondary {
+            background: var(--tg-theme-secondary-bg-color, #f8f9fa);
+            color: var(--tg-theme-text-color, #000000);
+            border: 1px solid var(--tg-theme-section-separator-color, #e0e0e0);
+        }
+        
+        .btn-icon {
+            font-size: 1.2rem;
+        }
         
         @media (max-width: 480px) {
             body {
@@ -141,6 +183,13 @@
         <div class="welcome-card">
             <h2>¡Bienvenido a tu panel de control! 👋</h2>
             <p>Desde aquí podrás gestionar todos tus negocios y productos de manera fácil y rápida.</p>
+        </div>
+
+        <div class="action-buttons">
+            <a href="catalog.html" class="btn btn-primary" id="viewCatalogBtn" >
+                <span class="btn-icon" >🛍️</span>
+                Ver Catálogo
+            </a>
         </div>
         
         <div class="features">
@@ -201,6 +250,34 @@
         // Obtener información del usuario
         const tg = window.Telegram.WebApp;
         const user = tg.initDataUnsafe?.user;
+
+        // Obtener business_id desde la URL o initData
+        function getBusinessId() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const businessId = urlParams.get('business_id');
+            
+            if (businessId) {
+                return businessId;
+            }
+            
+            // Intentar obtener desde initData si está disponible
+            const initData = tg.initData;
+            if (initData) {
+                const params = new URLSearchParams(initData);
+                const startParam = params.get('start_param');
+                if (startParam && startParam.startsWith('business_')) {
+                    return startParam.replace('business_', '');
+                }
+            }
+            
+            return null;
+        }
+
+        // Configurar enlaces con business_id
+        const businessId = getBusinessId();
+        if (businessId) {
+            document.getElementById('viewCatalogBtn').href = `catalog.html?business_id=${businessId}`;
+        }
         
         if (user) {
             document.getElementById('userName').textContent = 
