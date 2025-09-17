@@ -45,6 +45,7 @@ async def get_webapp_file(filename: str):
     """
     Sirve archivos específicos de la Telegram Web App
     """
+    logger.info(f"Solicitando archivo webapp: {filename}")
     # Validar que el archivo tenga una extensión permitida
     allowed_extensions = ['.html', '.css', '.js']
     file_ext = os.path.splitext(filename)[1].lower()
