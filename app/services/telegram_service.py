@@ -611,7 +611,7 @@ async def handle_webapp_command(chat_id: int, bot_instance: BotInstance):
     """Comando /webapp para abrir Business Manager"""
     try:
         # Construir URL de la webapp
-        webapp_url = f"{settings.WEBHOOK_BASE_URL}/api/v1/webapp"
+        webapp_url = f"{settings.WEBHOOK_BASE_URL}/api/v1/webapp?business_id={bot_instance.business_id}"
         
         # Crear botón de Web App
         keyboard = {
