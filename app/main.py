@@ -3,6 +3,8 @@
 
 import asyncio
 from fastapi import FastAPI
+from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 from app.api.endpoints import business, product_management, telegram_bot, telegram_webhook, user_management, orders, health, webapp
 from app.services.telegram_service import start_all_bots, TelegramService
@@ -10,6 +12,7 @@ from app.services.rag_service import initialize_vector_db_for_business
 from .database import create_tables
 from .config import settings
 
+import os
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -31,6 +34,14 @@ app.include_router(telegram_bot.router, prefix="/api/v1")
 app.include_router(telegram_webhook.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(webapp.router, prefix="/api/v1", tags=["webapp"])
+
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(CURRENT_DIR, "static")
+TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 @app.on_event("startup")
 async def startup_event():
