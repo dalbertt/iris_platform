@@ -9,6 +9,7 @@ python = "^3.11"
 # Web Framework
 fastapi = "^0.115.0"                          # Actualizado de 0.104.1
 uvicorn = {extras = ["standard"], version = "^0.32.0"}  # Actualizado de 0.24.0
+jinja2 = "^3.1.4"                             # Agregado para plantillas HTML
 
 # Base de datos
 sqlalchemy = "^2.0.36"                        # Actualizado de 2.0.23

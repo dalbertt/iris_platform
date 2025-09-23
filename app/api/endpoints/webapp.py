@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request, HTTPException, Depends, Query
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+from app.database import get_database
+from app.models import Business, Product
 import os
 import logging
 
@@ -13,35 +16,99 @@ logger = logging.getLogger(__name__)
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(os.path.dirname(CURRENT_DIR))
 STATIC_DIR = os.path.join(APP_DIR, "static")
+TEMPLATES_DIR = os.path.join(APP_DIR, "templates")
+
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 @router.get("/webapp", response_class=HTMLResponse)
-async def get_webapp():
+async def get_webapp(
+    request: Request,
+    business_id: int = Query(default=1, description="ID del negocio"),
+    db: Session = Depends(get_database)
+):
     """
-    Sirve la Telegram Web App principal
+    Sirve la pagina principal de bienvenida con productos destacados
     """
-    webapp_path = os.path.join(STATIC_DIR, "webapp", "index.html")
-    
+    logger.info(f"Accediendo a la webapp del negocio ID: {business_id}")
     try:
-        with open(webapp_path, "r", encoding="utf-8") as f:
-            html_content = f.read()
+        # Obtener información del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            # Si no encuentra el negocio, usar datos de ejemplo
+            business = type('Business', (), {
+                'name': 'Mi Tienda',
+                'description': 'Bienvenido a nuestra tienda',
+                'id': business_id
+            })()
         
-        return HTMLResponse(content=html_content)
+        # Obtener productos destacados (máximo 6 para la página principal)
+        featured_products = db.query(Product).filter(
+            Product.business_id == business_id,
+            Product.is_featured == True
+        ).limit(6).all()
+
+        # Si no hay productos destacados, tomar los primeros 6 productos activos
+        if not featured_products:
+            featured_products = db.query(Product).filter(
+                Product.business_id == business_id,
+                Product.status == "active"
+            ).limit(6).all()
         
-    except FileNotFoundError:
-        logger.info(f"Archivo no encontrado: {webapp_path}")
-        return HTMLResponse(
-            content="<h1>Error: Webapp no encontrada</h1>", 
-            status_code=404
-        )
+        return templates.TemplateResponse("webapp/index.html", {
+            "request": request,
+            "business": business,
+            "featured_products": featured_products,
+            "business_id": business_id
+        })
     except Exception as e:
-        logger.info(f"Error leyendo archivo: {e}")
-        return HTMLResponse(
-            content="<h1>Error interno del servidor</h1>", 
-            status_code=500
-        )
-    
-@router.get("/webapp/{filename}", response_class=HTMLResponse)
-async def get_webapp_file(filename: str):
+        logger.error(f"Error en webapp: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+@router.get("/products", response_class=HTMLResponse)
+async def get_products(
+    request: Request,
+    business_id: int = Query(default=1, description="ID del negocio"),
+    db: Session = Depends(get_database)
+):
+    """
+    Sirve la página de catalogo completo de productos
+    """
+    try:
+        # Obtener información del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            business = type('Business', (), {
+                'name': 'Mi Tienda',
+                'description': 'Catálogo de productos',
+                'id': business_id
+            })()
+        
+        # Obtener todos los productos activos
+        products = db.query(Product).filter(
+            Product.business_id == business_id,
+            Product.status == "active"
+        ).all()
+
+        # Obtener todos los tags únicos para los filtros
+        all_tags = set()
+        for product in products:
+            if product.tags:
+                all_tags.update(product.tags)
+        
+        return templates.TemplateResponse("products/index.html", {
+            "request": request,
+            "business": business,
+            "products": products,
+            "all_tags": sorted(list(all_tags)),
+            "business_id": business_id
+        })
+    except Exception as e:
+        logger.error(f"Error en products: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+# @router.get("/webapp/{filename}", response_class=HTMLResponse)
+# async def get_webapp_file(filename: str):
     """
     Sirve archivos específicos de la Telegram Web App
     """
