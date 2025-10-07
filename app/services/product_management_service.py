@@ -19,7 +19,6 @@ class ProductManagementService:
         Precio: 25.99
         Descripción: Camiseta de algodón
         Categoría: Ropa
-        SKU: CAM-001
         Tags: ropa,básica,algodón
         """
         lines = message.strip().split('\n')
@@ -43,8 +42,6 @@ class ProductManagementService:
                         return None
                 elif key == 'descripción' or key == 'descripcion':
                     product_data['description'] = value
-                elif key == 'sku':
-                    product_data['sku'] = value
                 elif key == 'tags':
                     product_data['tags'] = [tag.strip() for tag in value.split(',')]
                 elif key == 'keywords':
@@ -88,8 +85,6 @@ class ProductManagementService:
                             continue
                     elif key in ['descripción', 'descripcion']:
                         updates['description'] = value
-                    elif key == 'sku':
-                        updates['sku'] = value
                     elif key == 'tags':
                         updates['tags'] = [tag.strip() for tag in value.split(',')]
                     elif key == 'keywords':
@@ -114,7 +109,6 @@ class ProductManagementService:
                 price=product_data['price'],
                 description=product_data.get('description', ''),
                 business_id=business_id,
-                sku=product_data.get('sku'),
                 tags=product_data.get('tags', []),
                 keywords=product_data.get('keywords', [])
             )
@@ -160,7 +154,6 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
                     Nombre: Nombre del producto
                     Precio: 25.99
                     Descripción: Descripción del producto
-                    SKU: PROD-001
                     Tags: tag1,tag2,tag3
                     Keywords: palabra1,palabra2"""
         
@@ -171,7 +164,7 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
         if product:
             return f"✅ Producto '{product.name}' agregado exitosamente (ID: {product.id})"
         else:
-            return "❌ Error al crear el producto. Verifica que el SKU no esté duplicado."
+            return "❌ Error al crear el producto."
 
     elif user_message.startswith('/producto_listar'):
         products = db.query(Product).filter(Product.business_id == bot_instance.business_id).all()
@@ -190,7 +183,6 @@ async def handle_product_management(update: dict, bot_instance, db: Session):
                    "Nombre: Nuevo nombre\n" \
                    "Precio: 35.99\n" \
                    "Descripción: Nueva descripción\n" \
-                   "SKU: NUEVO-SKU\n" \
                    "Tags: tag1,tag2,tag3\n" \
                    "Keywords: palabra1,palabra2"
         

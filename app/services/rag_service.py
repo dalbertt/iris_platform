@@ -117,9 +117,6 @@ class RAGService:
             for i, variant in enumerate(product.variants, start=1):
                 variant_info = f"  Variante {i}:"
 
-                if variant.get("sku"):
-                    variant_info += f" SKU: {variant['sku']};"
-
                 if variant.get("price"):
                     variant_info += f" Precio: ${variant['price']};"
 
@@ -277,10 +274,6 @@ class RAGService:
                 metadata["has_variants"] = True
                 metadata["variant_count"] = len(product.variants)
 
-                variant_skus = [v.get("sku", "N/A") for v in product.variants if v.get("sku")]
-                if variant_skus:
-                    metadata["variant_skus"] = variant_skus
-
                 variant_prices = [float(v.get("price", 0)) for v in product.variants if v.get("price") is not None]
                 if variant_prices:
                     metadata["min_variant_prices"] = min(variant_prices)
@@ -288,9 +281,6 @@ class RAGService:
             else:
                 metadata["has_variants"] = False
                 metadata["variant_count"] = 0
-
-            if product.sku:
-                metadata["sku"] = product.sku
 
             document = Document(
                 page_content=doc_text,

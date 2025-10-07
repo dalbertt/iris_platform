@@ -61,13 +61,9 @@ class OrderDetectionService:
                 product_name = doc.metadata.get("name", "N/A")
                 product_price = doc.metadata.get("price", 0)
                 product_id = doc.metadata.get("product_id", "N/A")
-                sku = doc.metadata.get("sku", "")
                 
                 # Información básica del producto
                 product_info = f"{i}. ID: {product_id} | Nombre: {product_name} | Precio base: ${product_price}"
-                
-                if sku:
-                    product_info += f" | SKU: {sku}"
                 
                 # Agregar información detallada de variantes si existen
                 has_variants = doc.metadata.get("has_variants", False)
@@ -127,7 +123,6 @@ FORMATO DE RESPUESTA REQUERIDO (JSON válido):
             "product_id": "ID_del_producto",
             "name": "Nombre_exacto_del_producto",
             "price": precio_especifico_de_la_variante_o_producto_base,
-            "sku": "SKU_especifico_de_la_variante_o_producto_base",
             "variant_info": "informacion_de_la_variante_si_aplica",
             "quantity": cantidad_numérica,
             "subtotal": precio_total_calculado
@@ -145,7 +140,6 @@ INSTRUCCIONES ADICIONALES PARA VARIANTES:
 - Usa el precio exacto de la variante seleccionada, NO el precio base del producto
 - Si no se especifica variante pero el producto tiene variantes, usa la primera variante disponible
 - Incluye en "variant_info" los atributos de la variante seleccionada (ej: "Talla: M, Color: Rojo")
-- Usa el SKU específico de la variante, no del producto base
 
 IMPORTANTE: Solo incluye productos donde haya clara evidencia de interés de compra en la conversación. Si no hay evidencia clara, devuelve products_found: false."""
 
@@ -176,7 +170,6 @@ FORMATO DE RESPUESTA REQUERIDO (JSON válido):
             "product_id": "ID_del_producto",
             "name": "Nombre_exacto_del_producto",
             "price": precio_numérico,
-            "sku": "SKU_del_producto",
             "quantity": cantidad_numérica,
             "subtotal": precio_total_calculado
         }}

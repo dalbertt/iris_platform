@@ -10,7 +10,6 @@ services:
       - redis
     volumes:
       - ./chroma_db:/app/chroma_db
-      # - ./app:/app/app 
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]

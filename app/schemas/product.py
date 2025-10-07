@@ -24,7 +24,6 @@ class ProductAttribute(BaseModel):
     unit: Optional[str] = None  # Para medidas como "cm", "kg", etc.
 
 class ProductVariant(BaseModel):
-    sku: Optional[str] = None
     price: Optional[Decimal] = None
     stock_quantity: Optional[int] = None
     attributes: Dict[str, Any] = {}
@@ -35,7 +34,6 @@ class ProductBase(BaseModel):
     description: Optional[str] = None
     price: Decimal = Field(..., gt=0)
     # category_id: Optional[int] = None
-    sku: Optional[str] = None
     # image_url: Optional[str] = None
     attributes: Dict[str, Any] = {}
     variants: List[ProductVariant] = []
@@ -54,7 +52,6 @@ class ProductUpdate(BaseModel):
     description: Optional[str] = None
     price: Optional[Decimal] = Field(None, gt=0)
     # category_id: Optional[int] = None
-    sku: Optional[str] = None
     # image_url: Optional[str] = None
     attributes: Optional[Dict[str, Any]] = None
     variants: Optional[List[ProductVariant]] = None
