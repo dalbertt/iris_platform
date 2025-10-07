@@ -79,7 +79,6 @@ Administrador:
 Nombre: Camiseta Premium
 Precio: 35.99
 Descripción: Camiseta de algodón 100% orgánico
-SKU: CAM-001
 Tags: ropa,premium
 ```
 

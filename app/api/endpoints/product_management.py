@@ -12,14 +12,6 @@ def create_product(
     product_in: ProductCreate,
     db: Session = Depends(get_database)
 ):
-    # Verifica si el SKU ya existe
-    if product_in.sku:
-        existing = db.query(Product).filter(Product.sku == product_in.sku).first()
-        if existing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="El SKU ya existe"
-            )
     try:
         variants_dict = [variant.dict() for variant in product_in.variants]
         product = Product(
@@ -27,7 +19,6 @@ def create_product(
             description=product_in.description,
             price=product_in.price,
             business_id=product_in.business_id,
-            sku=product_in.sku,
             attributes=product_in.attributes,
             variants=variants_dict,
             tags=product_in.tags,
@@ -81,14 +72,6 @@ def update_product(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Producto no encontrado"
         )
-    # Si se actualiza el SKU, verificar que no esté duplicado
-    if product_in.sku and product_in.sku != product.sku:
-        existing = db.query(Product).filter(Product.sku == product_in.sku).first()
-        if existing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="El SKU ya existe"
-            )
         
     update_data = product_in.dict(exclude_unset=True)
 

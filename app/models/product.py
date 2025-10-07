@@ -50,7 +50,6 @@ class Product(Base):
     business_id = Column(Integer, ForeignKey("businesses.id"), nullable=False)
     
     # Información adicional
-    sku = Column(String(100), unique=True, index=True)
     image_url = Column(String(500))
 
     # Atributos variables del producto (JSONB)

@@ -170,14 +170,6 @@
     font-size: 1.2rem;
 }
 
-.product-sku {
-    color: var(--tg-theme-hint-color);
-    font-size: 0.8rem;
-    background: rgba(0,0,0,0.05);
-    padding: 2px 6px;
-    border-radius: 4px;
-}
-
 .product-tags {
     margin-bottom: 12px;
 }
@@ -313,9 +305,6 @@
                 <p class="product-description">{{ product.description or "Sin descripción disponible" }}</p>
                 <div class="product-meta">
                     <span class="product-price">${{ "%.2f"|format(product.price) }}</span>
-                    {% if product.sku %}
-                    <span class="product-sku">{{ product.sku }}</span>
-                    {% endif %}
                 </div>
                 {% if product.tags %}
                 <div class="product-tags">
