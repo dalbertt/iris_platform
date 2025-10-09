@@ -63,7 +63,7 @@ async def manychat_webhook(
             conversation_context=conversation_context,
         )
         
-        rag_response = markdown_to_html(rag_response)
+        rag_response = markdown_to_plain_text(rag_response)
 
         _logger.info(f"🤖 Respuesta RAG: {rag_response}")
         return _success_response(rag_response)
@@ -197,10 +197,27 @@ def _error_response(message: str) -> JSONResponse:
         status_code=200
     )
 
-def markdown_to_html(text: str) -> str:
-    # Basic conversion (expand as needed)
-    text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)  # Bold
-    text = re.sub(r'\*(.*?)\*', r'<i>\1</i>', text)      # Italic
-    text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)  # Code
-    # Add more conversions for lists, etc.
-    return text
+def markdown_to_plain_text(text: str) -> str:
+    """
+    Convierte Markdown a texto plano para Instagram/Manychat.
+    Instagram no soporta ningún tipo de formato de texto.
+    """
+    # Remover negritas **texto** -> texto
+    text = re.sub(r'\*\*(.*?)\*\*', r'\1', text)
+    
+    # Remover itálicas *texto* -> texto  
+    text = re.sub(r'\*(.*?)\*', r'\1', text)
+    
+    # Remover código `texto` -> texto
+    text = re.sub(r'`(.*?)`', r'\1', text)
+    
+    # Remover encabezados ### texto -> texto
+    text = re.sub(r'^#{1,6}\s*(.*?)$', r'\1', text, flags=re.MULTILINE)
+    
+    # Convertir listas con - o * a puntos simples
+    text = re.sub(r'^[\*\-\+]\s+(.*)$', r'• \1', text, flags=re.MULTILINE)
+    
+    # Limpiar líneas vacías múltiples
+    text = re.sub(r'\n\s*\n\s*\n', r'\n\n', text)
+    
+    return text.strip()
