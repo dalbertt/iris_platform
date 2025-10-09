@@ -38,6 +38,9 @@ class Business(Base):
     # Configuración del chatbot
     welcome_message = Column(Text, default="¡Bienvenido! ¿En qué puedo ayudarte?")
     chatbot_enabled = Column(Boolean, default=True)
+
+    # Configuración de Manychat/Instagram
+    manychat_enabled = Column(Boolean, default=True)  # Habilitar respuestas via Manychat/Instagram
     
     # Nuevos campos para notificaciones de ventas
     sales_notification_enabled = Column(Boolean, default=True)

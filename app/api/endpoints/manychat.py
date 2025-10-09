@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.models.business import Business
+from app.services.rag_service import query_rag_pipeline
 from fastapi import Depends
 import logging
 import json
@@ -20,7 +21,7 @@ async def manychat_webhook(
 ):
     """
     Webhook para recibir mensajes desde Manychat (Instagram).
-    FASE 1: Retorna eco del mensaje para pruebas iniciales.
+    FASE 2: Integracion con sistema RAG para respuestas informativas.
     
     Documentación: https://manychat.github.io/dynamic_block_docs/
     """
@@ -29,36 +30,17 @@ async def manychat_webhook(
         business = db.query(Business).filter(Business.id == business_id).first()
         if not business:
             _logger.warning(f"Intento de acceso a negocio inexistente: {business_id}")
-            return JSONResponse(
-                content={
-                    "version": "v2",
-                    "content": {
-                        "messages": [
-                            {
-                                "type": "text",
-                                "text": "⚠️ Configuración inválida. Contacta al administrador."
-                            }
-                        ]
-                    }
-                },
-                status_code=200
-            )
+            _logger.info(f"Intento de acceso a negocio inexistente: {business_id}")
+            return _error_response("⚠️ Configuración inválida. Contacta al administrador.")
         
+        if not business.manychat_enabled:
+            _logger.warning(f"Manychat no habilitado para negocio '{business.name}' (ID: {business_id})")
+            _logger.info(f"Manychat no habilitado para negocio '{business.name}' (ID: {business_id})")
+            return _error_response("⚠️ Manychat no está habilitado para este negocio.")
+
         # Obtener el payload de Manychat
         payload = await request.json()
         _logger.info(f"📩 Payload Manychat para negocio '{business.name}' (ID: {business_id}): {json.dumps(payload, indent=2)}")
-        
-        # Extraer información del usuario y mensaje
-        # Estructura típica de Manychat:
-        # {
-        #   "user_id": "...",           # ID único del usuario en Manychat
-        #   "page_id": "...",           # ID de la página de Instagram
-        #   "last_input_text": "...",   # Último mensaje del usuario
-        #   "first_name": "...",
-        #   "last_name": "...",
-        #   "profile_pic": "...",
-        #   ...
-        # }
         
         user_message = payload.get("last_input_text", "").strip()
         user_id = payload.get("user_id", "unknown")
@@ -69,27 +51,19 @@ async def manychat_webhook(
         # Log detallado para debugging
         _logger.info(f"👤 Usuario: {full_name} (Manychat ID: {user_id})")
         _logger.info(f"💬 Mensaje: '{user_message}'")
-        
-        # FASE 1: RESPUESTA DE ECO - Solo para validar integración
-        eco_message = f"🔄 ECO RECIBIDO\n\n" \
-                     f"👤 Usuario: {full_name}\n" \
-                     f"📝 Tu mensaje: {user_message}\n\n" \
-                     f"✅ La integración con {business.name} funciona correctamente."
-        
-        response_data = {
-            "version": "v2",
-            "content": {
-                "messages": [
-                    {
-                        "type": "text",
-                        "text": eco_message
-                    }
-                ]
-            }
-        }
-        
-        _logger.info(f"📤 Respuesta enviada: {json.dumps(response_data, indent=2)}")
-        return JSONResponse(content=response_data, status_code=200)
+
+        # Procesar mensaje con RAG
+        # Para Instagram no se maneja contexto por ahora
+        conversation_context = f"Nueva consulta de Instagram de {full_name}."
+
+        rag_response = await query_rag_pipeline(
+            query=user_message,
+            business_id=business_id,
+            conversation_context=conversation_context,
+        )
+
+        _logger.info(f"🤖 Respuesta RAG: {rag_response}")
+        return _success_response(rag_response)
         
     except json.JSONDecodeError as e:
         _logger.error(f"❌ Error decodificando JSON de Manychat: {e}")
@@ -185,3 +159,37 @@ async def test_manychat_endpoint(
             "5. Prueba enviando un mensaje en Instagram"
         ]
     }
+
+def _success_response(message: str) -> JSONResponse:
+    """Formato de respuesta exitosa para Manychat"""
+    return JSONResponse(
+        content={
+            "version": "v2",
+            "content": {
+                "messages": [
+                    {
+                        "type": "text",
+                        "text": message
+                    }
+                ]
+            }
+        },
+        status_code=200
+    )
+
+def _error_response(message: str) -> JSONResponse:
+    """Formato de respuesta de error para Manychat"""
+    return JSONResponse(
+        content={
+            "version": "v2",
+            "content": {
+                "messages": [
+                    {
+                        "type": "text",
+                        "text": message
+                    }
+                ]
+            }
+        },
+        status_code=200
+    )
