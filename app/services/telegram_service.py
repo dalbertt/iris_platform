@@ -562,11 +562,15 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                         await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
                         context.append({"role": "bot", "content": bot_response, "timestamp": time.time()})
                 else:
-                    # No se pudo extraer detalles, seguir en modo pedido y pedir más información
-                    bot_response = """😢 No pude identificar lo que necesitas en nuestra conversación.
+                    # No se pudo extraer detalles, salir del modo pedido
+                    # Desactivar modo pedido
+                    try:
+                        redis_client.delete(f"order_mode:{chat_id}:{bot_instance.business_id}")
+                    except Exception as e:
+                        _logger.info(f"Error al desactivar modo pedido en Redis: {e}")
+                    bot_response = """😅 Parece que no nos estamos entendiendo.
 
-Por favor, especifica claramente, nombres y cantidades de los productos o servicios que deseas adquirir, así como tu información de contacto.
-Yo me encargaré de estructurar y procesar toda la información para crear tu pedido. ¡Adelante! 📝
+Por favor, explícame nuevamente en que te puedo ayudar.
 """
                     
                     await send_message(chat_id, bot_response, bot_instance.telegram_api_url)
@@ -704,12 +708,12 @@ async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_mar
         "telegram_api_url": telegram_api_url,
         "reply_markup": reply_markup,
     })
-    await message_queue.put({
-        "chat_id": 855239516,
-        "text": text,
-        "telegram_api_url": telegram_api_url,
-        "reply_markup": reply_markup,
-    })
+    # await message_queue.put({
+    #     "chat_id": 855239516,
+    #     "text": text,
+    #     "telegram_api_url": telegram_api_url,
+    #     "reply_markup": reply_markup,
+    # })
 
 
 async def process_message_queue():
@@ -764,7 +768,7 @@ def create_order_button():
         "inline_keyboard": [
             [
                 {
-                    "text": "📤 ENVIAR PEDIDO",
+                    "text": "📤 CREAR PEDIDO",
                     "callback_data": "/realizar_pedido"
                 }
             ]
