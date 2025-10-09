@@ -7,6 +7,7 @@ from app.services.rag_service import query_rag_pipeline
 from fastapi import Depends
 import logging
 import json
+import re
 
 _logger = logging.getLogger(__name__)
 
@@ -61,6 +62,8 @@ async def manychat_webhook(
             business_id=business_id,
             conversation_context=conversation_context,
         )
+        
+        rag_response = markdown_to_html(rag_response)
 
         _logger.info(f"🤖 Respuesta RAG: {rag_response}")
         return _success_response(rag_response)
@@ -193,3 +196,11 @@ def _error_response(message: str) -> JSONResponse:
         },
         status_code=200
     )
+
+def markdown_to_html(text: str) -> str:
+    # Basic conversion (expand as needed)
+    text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)  # Bold
+    text = re.sub(r'\*(.*?)\*', r'<i>\1</i>', text)      # Italic
+    text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)  # Code
+    # Add more conversions for lists, etc.
+    return text
