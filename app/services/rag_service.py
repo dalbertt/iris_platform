@@ -54,17 +54,55 @@ class RAGService:
             "catálogo", "opciones", "variedad", "tipos", "modelos", "colores",
             "talla", "tamaño", "stock", "inventario", "envío", "entrega"
         ]
-
-        # Verificar si contiene patrones de búsqueda
+        
+        # Patrones de preguntas sobre servicios/capacidades del negocio
+        service_inquiry_patterns = [
+            "realizan", "hacen", "ofrecen", "tienen", "trabajan", "atienden", "manejan",
+            "prestan", "brindan", "dan", "proporcionan", "ejecutan", "llevan a cabo",
+            "se dedican", "se especializan", "cuentan con", "disponen de"
+        ]
+        
+        # Patrones interrogativos que suelen indicar búsqueda de información
+        question_patterns = [
+            "qué", "cuál", "cuáles", "cómo", "dónde", "cuándo", "quién", "quiénes",
+            "para qué", "por qué", "con qué", "desde cuándo", "hasta cuándo"
+        ]
+        
+        # Indicadores de consulta comercial
+        business_inquiry_patterns = [
+            "trabajan", "atienden", "especialistas", "expertos", "profesionales",
+            "consultoria", "asesoría", "servicio técnico", "instalación", "reparación",
+            "mantenimiento", "diseño", "personalizado", "bajo pedido"
+        ]
+    
+        # Si es muy corto (menos de 3 caracteres), probablemente no necesita búsqueda
+        if len(query_lower) < 3:
+            return False
+    
+        # Verificar si contiene patrones de búsqueda general
         for pattern in search_patterns:
             if pattern in query_lower:
                 return True
-            
+        
+        # Verificar preguntas sobre servicios (ej: "realizan peinados?")
+        for pattern in service_inquiry_patterns:
+            if pattern in query_lower:
+                return True
+        
+        # Verificar patrones interrogativos combinados con sustantivos
+        for pattern in question_patterns:
+            if pattern in query_lower and len(query_lower.split()) >= 2:
+                return True
+        
+        # Verificar consultas comerciales específicas
+        for pattern in business_inquiry_patterns:
+            if pattern in query_lower:
+                return True
+    
         # Saludos y conversaciones básicas - NO necesitan búsqueda
         greeting_patterns = [
             "hola", "buenas", "buenos días", "buenas tardes", "buenas noches",
-            "hey", "hi", "hello", "saludos", "qué tal", "cómo está",
-            "/start", "empezar", "comenzar"
+            "hey", "hi", "hello", "saludos", "/start", "empezar", "comenzar"
         ]
         
         # Despedidas - NO necesitan búsqueda
@@ -73,24 +111,18 @@ class RAGService:
             "gracias", "muchas gracias", "perfecto", "ok", "vale"
         ]
         
-        # Conversación social - NO necesita búsqueda
+        # Conversación social básica - NO necesita búsqueda
         social_patterns = [
             "cómo estás", "qué tal", "todo bien", "perfecto",
             "entiendo", "claro", "sí", "no", "ok"
         ]
-
-        # Si es muy corto (menos de 3 caracteres), probablemente no necesita búsqueda
-        if len(query_lower) < 3:
-            return False
-            
+        
         # Verificar patrones que NO necesitan búsqueda
         for pattern in greeting_patterns + farewell_patterns + social_patterns:
             if pattern in query_lower:
                 return False
         
-                
-        # Si contiene palabras clave del negocio, buscar
-        # (Esto podría expandirse con keywords específicos del negocio)
+        # Si contiene palabras clave del negocio o es una consulta multi-palabra, buscar
         if len(query_lower.split()) >= 2:  # Queries con 2+ palabras suelen ser búsquedas
             return True
             
