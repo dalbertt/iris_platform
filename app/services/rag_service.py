@@ -47,6 +47,19 @@ class RAGService:
         """Determina si necesitamos buscar en la BD vectorial"""
         query_lower = query.lower().strip()
         
+        # Patrones que SÍ necesitan búsqueda vectorial
+        search_patterns = [
+            "producto", "servicio", "precio", "costo", "cuesta", "cuánto", "disponible",
+            "quiero", "necesito", "busco", "buscando", "me interesa", "saber", "vender", "comprar",
+            "catálogo", "opciones", "variedad", "tipos", "modelos", "colores",
+            "talla", "tamaño", "stock", "inventario", "envío", "entrega"
+        ]
+
+        # Verificar si contiene patrones de búsqueda
+        for pattern in search_patterns:
+            if pattern in query_lower:
+                return True
+            
         # Saludos y conversaciones básicas - NO necesitan búsqueda
         greeting_patterns = [
             "hola", "buenas", "buenos días", "buenas tardes", "buenas noches",
@@ -75,18 +88,6 @@ class RAGService:
             if pattern in query_lower:
                 return False
         
-        # Patrones que SÍ necesitan búsqueda vectorial
-        search_patterns = [
-            "producto", "servicio", "precio", "costo", "cuánto", "disponible",
-            "quiero", "necesito", "busco", "me interesa", "vender", "comprar",
-            "catálogo", "opciones", "variedad", "tipos", "modelos", "colores",
-            "talla", "tamaño", "stock", "inventario", "envío", "entrega"
-        ]
-
-        # Verificar si contiene patrones de búsqueda
-        for pattern in search_patterns:
-            if pattern in query_lower:
-                return True
                 
         # Si contiene palabras clave del negocio, buscar
         # (Esto podría expandirse con keywords específicos del negocio)
