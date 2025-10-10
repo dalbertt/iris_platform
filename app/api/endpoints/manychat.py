@@ -4,10 +4,13 @@ from sqlalchemy.orm import Session
 from app.database import get_database
 from app.models.business import Business
 from app.services.rag_service import query_rag_pipeline
+from app.services.telegram_service import redis_client
 from fastapi import Depends
+from datetime import timedelta
 import logging
 import json
 import re
+import time
 
 _logger = logging.getLogger(__name__)
 
@@ -37,7 +40,7 @@ async def manychat_webhook(
         if not business.manychat_enabled:
             _logger.warning(f"Manychat no habilitado para negocio '{business.name}' (ID: {business_id})")
             _logger.info(f"Manychat no habilitado para negocio '{business.name}' (ID: {business_id})")
-            return _error_response("⚠️ Manychat no está habilitado para este negocio.")
+            return _error_response("⚠️ Chatbot no habilitado para este negocio.")
 
         # Obtener el payload de Manychat
         payload = await request.json()
@@ -54,8 +57,43 @@ async def manychat_webhook(
         _logger.info(f"💬 Mensaje: '{user_message}'")
 
         # Procesar mensaje con RAG
-        # Para Instagram no se maneja contexto por ahora
-        conversation_context = f"Nueva consulta de Instagram de {full_name}."
+        
+        conversation_key = f"manychat_conversation:{user_id}:{business_id}"
+
+        context = []
+        if redis_client:
+            try:
+                conversation_history = redis_client.get(conversation_key)
+                context = json.loads(conversation_history) if conversation_history else []
+                _logger.info(f"📚 Contexto recuperado: {len(context)} mensajes previos")
+            except Exception as e:
+                _logger.warning(f"❌ Error recuperando contexto de Redis: {e}")
+                context = []
+        else:
+            _logger.warning("❌ Redis no configurado. No se podrá mantener contexto de conversación.")
+
+        context.append({
+            "role": "user",
+            "content": user_message,
+            "timestamp": time.time(),
+            "platform": "instagram",
+            "user_id": user_id,
+            "user_name": full_name
+        })
+
+        context = context[-10:] # Mantener solo los últimos 10 mensajes
+
+        # Formatear contexto para el RAG
+        if len(context) > 1:  # Hay historial previo
+            conversation_context = f"Conversación continua de Instagram con {full_name}.\n\nHistorial reciente:\n"
+            for msg in context[:-1]:  # Todos excepto el mensaje actual
+                role = "Cliente" if msg["role"] == "user" else "Asistente"
+                conversation_context += f"{role}: {msg['content']}\n"
+            conversation_context += f"\nNueva consulta del cliente: {user_message}"
+        else:  # Primera interacción
+            conversation_context = f"Nueva conversación de Instagram con {full_name}.\nPrimera consulta: {user_message}"
+
+        _logger.info(f"🧠 Contexto para RAG:\n{conversation_context}")
 
         rag_response = await query_rag_pipeline(
             query=user_message,
@@ -66,6 +104,25 @@ async def manychat_webhook(
         rag_response = markdown_to_plain_text(rag_response)
 
         _logger.info(f"🤖 Respuesta RAG: {rag_response}")
+
+        context.append({
+            "role": "assistant",
+            "content": rag_response,
+            "timestamp": time.time(),
+            "platform": "instagram",
+        })
+
+        if redis_client:
+            try:
+                redis_client.setex(
+                    conversation_key,
+                    timedelta(hours=24),
+                    json.dumps(context)
+                )
+                _logger.info(f"💾 CContexto guardado en Redis (TTL: 24 horas)")
+            except Exception as e:
+                _logger.warning(f"❌ Error guardando contexto en Redis: {e}")
+
         return _success_response(rag_response)
         
     except json.JSONDecodeError as e:
@@ -162,6 +219,94 @@ async def test_manychat_endpoint(
             "5. Prueba enviando un mensaje en Instagram"
         ]
     }
+
+@router.delete("/context/{business_id}/{user_id}")
+async def clear_user_context(
+    business_id: int,
+    user_id: str,
+    db: Session = Depends(get_database)
+):
+    """
+    Endpoint para limpiar el contexto de un usuario específico.
+    Útil para testing o resetear conversaciones.
+    """
+    business = db.query(Business).filter(Business.id == business_id).first()
+    
+    if not business:
+        raise HTTPException(status_code=404, detail="Negocio no encontrado")
+    
+    if not redis_client:
+        raise HTTPException(status_code=503, detail="Redis no disponible")
+    
+    try:
+        conversation_key = f"manychat_conversation:{user_id}:{business_id}"
+        deleted = redis_client.delete(conversation_key)
+        
+        if deleted:
+            return {
+                "status": "✅ Contexto eliminado",
+                "business_id": business_id,
+                "user_id": user_id,
+                "message": "El historial de conversación ha sido reseteado"
+            }
+        else:
+            return {
+                "status": "No había contexto",
+                "business_id": business_id,
+                "user_id": user_id,
+                "message": "No se encontró historial previo para este usuario"
+            }
+    
+    except Exception as e:
+        _logger.error(f"Error eliminando contexto: {e}")
+        raise HTTPException(status_code=500, detail="Error al eliminar contexto")
+    
+async def get_user_context(
+    business_id: int,
+    user_id: str,
+    db: Session = Depends(get_database)
+):
+    """
+    Endpoint para consultar el contexto actual de un usuario.
+    Útil para debugging y monitoreo.
+    """
+    business = db.query(Business).filter(Business.id == business_id).first()
+    
+    if not business:
+        raise HTTPException(status_code=404, detail="Negocio no encontrado")
+    
+    if not redis_client:
+        raise HTTPException(status_code=503, detail="Redis no disponible")
+    
+    try:
+        conversation_key = f"manychat_conversation:{user_id}:{business_id}"
+        conversation_history = redis_client.get(conversation_key)
+        
+        if conversation_history:
+            context = json.loads(conversation_history)
+            ttl = redis_client.ttl(conversation_key)
+            
+            return {
+                "status": "✅ Contexto encontrado",
+                "business_id": business_id,
+                "business_name": business.name,
+                "user_id": user_id,
+                "messages_count": len(context),
+                "ttl_seconds": ttl,
+                "ttl_hours": round(ttl / 3600, 2),
+                "context": context
+            }
+        else:
+            return {
+                "status": "Sin contexto",
+                "business_id": business_id,
+                "user_id": user_id,
+                "message": "No hay historial de conversación para este usuario"
+            }
+        
+    except Exception as e:
+        _logger.error(f"Error obteniendo contexto: {e}")
+        raise HTTPException(status_code=500, detail="Error al obtener contexto")
 
 def _success_response(message: str) -> JSONResponse:
     """Formato de respuesta exitosa para Manychat"""
