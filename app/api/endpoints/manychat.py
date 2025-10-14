@@ -191,7 +191,6 @@ async def manychat_webhook_verification(
         status_code=200
     )
 
-
 @router.get("/test/{business_id}")
 async def test_manychat_endpoint(
     business_id: int,

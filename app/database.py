@@ -12,10 +12,6 @@ engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-def create_tables():
-    """Crear todas las tablas en la base de datos"""
-    Base.metadata.create_all(bind=engine)
-
 def get_database():
     """Obtener una sesión de base de datos"""
     db = SessionLocal()

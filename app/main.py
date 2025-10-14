@@ -9,7 +9,6 @@ from fastapi.staticfiles import StaticFiles
 from app.api.endpoints import business, product_management, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat
 from app.services.telegram_service import start_all_bots, TelegramService
 from app.services.rag_service import initialize_vector_db_for_business
-from .database import create_tables
 from .config import settings
 
 import os
@@ -48,10 +47,8 @@ templates = Jinja2Templates(directory=TEMPLATES_DIR)
 async def startup_event():
     """
     Esta función se ejecuta cuando la aplicación se inicia.
-    Inicia el proceso de long polling para recibir actualizaciones de Telegram.
     """
-    _logger.info("Iniciando la base de datos y creando tablas...")
-    create_tables()
+    _logger.info("🚀 Iniciando Telegram SaaS Platform...")
 
     _logger.info("Inicializando BD Vectorial...")
     bot_instances = TelegramService.load_active_businesses()
@@ -64,6 +61,8 @@ async def startup_event():
     # Creamos una tarea en segundo plano para el long polling
     # para que no bloquee el inicio del servidor web.
     asyncio.create_task(start_all_bots())
+
+    _logger.info("✅ Aplicación iniciada correctamente")
 
 @app.get("/", tags=["Root"])
 async def read_root():
