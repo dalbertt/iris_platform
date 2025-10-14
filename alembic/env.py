@@ -9,10 +9,12 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 # Importar todos los modelos
 from app.database import Base
-from app.models.business import Business
-from app.models.user import User
-from app.models.product import Product, ProductCategory
-from app.models.order import Order 
+from app.models import *  # Asegúrate de que todos los modelos estén importados aquí
+# from app.models.business import Business
+# from app.models.user import User
+# from app.models.product import Product, ProductCategory
+# from app.models.order import Order 
+# from app.models.knowledge import KnowledgeDocument
 
 # this is the Alembic Config object
 config = context.config
