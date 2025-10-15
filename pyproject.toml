@@ -43,6 +43,8 @@ python-dotenv = "^1.0.1"                      # Actualizado de 1.0.0
 python-dateutil = "^2.9.0"                    # Actualizado de 2.8.2
 python-multipart = "^0.0.18"                  # Actualizado de 0.0.6
 orjson = "^3.10.12"                           # Actualizado de 3.9.10
+aiofiles = "^24.1.0"                          
+httpx = "^0.28.0"                             
 
 # Seguridad
 cryptography = "^44.0.0"                      # Actualizado de 41.0.7
