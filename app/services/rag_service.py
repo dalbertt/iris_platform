@@ -48,86 +48,58 @@ class RAGService:
         """Determina si necesitamos buscar en la BD vectorial"""
         query_lower = query.lower().strip()
         
-        # Patrones que SÍ necesitan búsqueda vectorial
-        search_patterns = [
-            "producto", "servicio", "precio", "costo", "cuesta", "cuánto", "disponible",
-            "quiero", "necesito", "busco", "buscando", "me interesa", "saber", "vender", "comprar",
-            "catálogo", "opciones", "variedad", "tipos", "modelos", "colores",
-            "talla", "tamaño", "stock", "inventario", "envío", "entrega"
-        ]
-        
-        # Patrones de preguntas sobre servicios/capacidades del negocio
-        service_inquiry_patterns = [
-            "realizan", "hacen", "ofrecen", "tienen", "trabajan", "atienden", "manejan",
-            "prestan", "brindan", "dan", "proporcionan", "ejecutan", "llevan a cabo",
-            "se dedican", "se especializan", "cuentan con", "disponen de"
-        ]
-        
-        # Patrones interrogativos que suelen indicar búsqueda de información
-        question_patterns = [
-            "qué", "cuál", "cuáles", "cómo", "dónde", "cuándo", "quién", "quiénes",
-            "para qué", "por qué", "con qué", "desde cuándo", "hasta cuándo"
-        ]
-        
-        # Indicadores de consulta comercial
-        business_inquiry_patterns = [
-            "trabajan", "atienden", "especialistas", "expertos", "profesionales",
-            "consultoria", "asesoría", "servicio técnico", "instalación", "reparación",
-            "mantenimiento", "diseño", "personalizado", "bajo pedido"
-        ]
-    
         # Si es muy corto (menos de 3 caracteres), probablemente no necesita búsqueda
         if len(query_lower) < 3:
             return False
-    
-        # Verificar si contiene patrones de búsqueda general
-        for pattern in search_patterns:
-            if pattern in query_lower:
-                return True
         
-        # Verificar preguntas sobre servicios (ej: "realizan peinados?")
-        for pattern in service_inquiry_patterns:
-            if pattern in query_lower:
-                return True
-        
-        # Verificar patrones interrogativos combinados con sustantivos
-        for pattern in question_patterns:
-            if pattern in query_lower and len(query_lower.split()) >= 2:
-                return True
-        
-        # Verificar consultas comerciales específicas
-        for pattern in business_inquiry_patterns:
-            if pattern in query_lower:
-                return True
-    
-        # Saludos y conversaciones básicas - NO necesitan búsqueda
+        # Saludos simples - NO necesitan búsqueda
         greeting_patterns = [
-            "hola", "buenas", "buenos días", "buenas tardes", "buenas noches",
-            "hey", "hi", "hello", "saludos", "/start", "empezar", "comenzar"
+            "hola", "hi", "hello", "hey", "buenas", "buenos días", "buenas tardes", 
+            "buenas noches", "saludos", "/start"
         ]
         
-        # Despedidas - NO necesitan búsqueda
+        # Despedidas simples - NO necesitan búsqueda
         farewell_patterns = [
-            "adiós", "chao", "bye", "hasta luego", "nos vemos",
-            "gracias", "muchas gracias", "perfecto", "ok", "vale"
+            "adiós", "chao", "bye", "hasta luego", "nos vemos", "gracias", 
+            "muchas gracias", "ok", "vale"
         ]
         
-        # Conversación social básica - NO necesita búsqueda
+        # Respuestas sociales muy básicas - NO necesitan búsqueda
         social_patterns = [
-            "cómo estás", "qué tal", "todo bien", "perfecto",
-            "entiendo", "claro", "sí", "no", "ok"
+            "cómo estás", "qué tal", "todo bien", "perfecto", 
+            "entiendo", "claro", "sí", "no"
         ]
         
-        # Verificar patrones que NO necesitan búsqueda
-        for pattern in greeting_patterns + farewell_patterns + social_patterns:
-            if pattern in query_lower:
+        # Comandos de Telegram - NO necesitan búsqueda
+        telegram_commands = [
+            "/start", "/help", "/menu", "/productos", "/catálogo"
+        ]
+        
+        # Verificar si es exactamente uno de los patrones que NO necesita búsqueda
+        all_no_search_patterns = greeting_patterns + farewell_patterns + social_patterns + telegram_commands
+        
+        for pattern in all_no_search_patterns:
+            # Verificar coincidencia exacta (con o sin signos de puntuación)
+            clean_query = query_lower.rstrip('.,!?').strip()
+            if clean_query == pattern:
                 return False
         
-        # Si contiene palabras clave del negocio o es una consulta multi-palabra, buscar
-        if len(query_lower.split()) >= 2:  # Queries con 2+ palabras suelen ser búsquedas
-            return True
-            
-        return False
+        # Verificar si es solo una palabra muy común sin contexto
+        single_word_no_search = [
+            "bien", "mal", "bueno", "malo", "excelente", "terrible", 
+            "listo", "perfecto", "genial", "horrible", "increíble"
+        ]
+        
+        if len(query_lower.split()) == 1 and query_lower in single_word_no_search:
+            return False
+        
+        # TODO LO DEMÁS necesita búsqueda vectorial
+        # Esto incluye:
+        # - Preguntas sobre productos, servicios, precios
+        # - Consultas comerciales
+        # - Definiciones y explicaciones
+        # - Cualquier cosa que no sea saludo/despedida básica
+        return True
 
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
