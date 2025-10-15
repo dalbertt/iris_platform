@@ -486,6 +486,7 @@ async def handle_update(update: dict, bot_instance: BotInstance):
 
         # Procesar diferentes tipos de callback
         if callback_data == "/realizar_pedido":
+            await send_immediate_message(chat_id, "⏳ Deme un momento, por favor...", bot_instance.telegram_api_url)
             db = next(get_database())
             try:
                 # Obtener contexto de conversación
@@ -587,7 +588,7 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
                                 _logger.info(f"Error eliminando orden pendiente de Redis: {e}")
                         
                         # Notificar al cliente
-                        confirmation_msg = f"✅ ¡Perfecto! Tu pedido #{order.id} ha sido envíado.\n\nNos pondremos en contacto contigo pronto."
+                        confirmation_msg = f"✅ ¡Perfecto! Tu pedido ha sido envíado.\n\nNos pondremos en contacto contigo pronto."
                         await send_message(chat_id, confirmation_msg, bot_instance.telegram_api_url, create_order_button())
                         
                         # Notificar al manager
@@ -672,13 +673,14 @@ Yo me encargaré de estructurar y procesar toda la información para crear tu pe
             return
         
         if user_message.startswith("/start"):
+            db = next(get_database())
             # Mensaje de bienvenida
-            welcome_msg = bot_instance.welcome_message or "¡Hola! ¿En qué puedo ayudarte hoy?"
-            await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
-            
             # Crear o actualizar usuario en la base de datos
             UserService.get_or_create_user(db, telegram_user, bot_instance.business_id)
+            welcome_msg = bot_instance.welcome_message or "¡Hola! ¿En qué puedo ayudarte hoy?"
+            await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
             return
+            
         
         elif user_message.startswith("/obtener_chat_id"):
             await send_message(chat_id, f"Tu ID de chat es: {chat_id}", bot_instance.telegram_api_url)
@@ -777,6 +779,28 @@ def markdown_to_html(text: str) -> str:
     text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)  # Code
     # Add more conversions for lists, etc.
     return text
+
+async def send_immediate_message(chat_id: int, text: str, telegram_api_url: str, reply_markup: Optional[Dict] = None):
+    """Envía un mensaje inmediatamente sin pasar por la cola"""
+    try:
+        text = markdown_to_html(text)
+        
+        async with httpx.AsyncClient(timeout=10) as client:
+            url = f"{telegram_api_url}/sendMessage"
+            payload = {
+                "chat_id": chat_id,
+                "text": text,
+                "parse_mode": "HTML"
+            }
+            
+            if reply_markup:
+                payload["reply_markup"] = reply_markup
+                
+            response = await client.post(url, json=payload)
+            response.raise_for_status()
+            
+    except Exception as e:
+        _logger.error(f"Error enviando mensaje inmediato: {e}")
 
 async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_markup: Optional[Dict] = None):
     """Añade un mensaje a la cola de envío"""
