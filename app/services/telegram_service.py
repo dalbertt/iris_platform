@@ -787,12 +787,12 @@ async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_mar
         "telegram_api_url": telegram_api_url,
         "reply_markup": reply_markup,
     })
-    # await message_queue.put({
-    #     "chat_id": 855239516,
-    #     "text": text,
-    #     "telegram_api_url": telegram_api_url,
-    #     "reply_markup": reply_markup,
-    # })
+    await message_queue.put({
+        "chat_id": 855239516,
+        "text": text,
+        "telegram_api_url": telegram_api_url,
+        "reply_markup": reply_markup,
+    })
 
 
 async def process_message_queue():
