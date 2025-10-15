@@ -17,8 +17,8 @@ class KnowledgeDocument(Base):
     priority = Column(Integer, default=1)  # 1=alta, 2=media, 3=baja
     version = Column(Integer, default=1)
     last_synced_at = Column(DateTime, nullable=True)  # Para tracking de sincronización
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now())
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
     # Relación con business
     business = relationship("Business", back_populates="knowledge_documents")

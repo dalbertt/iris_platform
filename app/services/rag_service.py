@@ -3,6 +3,7 @@ from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_core.documents import Document
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
+from langchain_community.vectorstores.utils import filter_complex_metadata
 
 from ..database import get_database
 from ..models.product import Product, ProductStatus
@@ -33,7 +34,7 @@ class RAGService:
             self.llm = ChatOpenAI(
                 temperature=0.3, openai_api_key=openai_key,
                 model="gpt-4o-mini",
-                max_tokens=1600,
+                max_tokens=2500,
                 timeout=30,
                 max_retries=2
                 )
@@ -186,6 +187,23 @@ class RAGService:
 
         return doc_text.strip()
     
+    def _create_knowledge_document(self, knowledge_doc) -> str:
+        """Convierte un documento de conocimiento a texto para embeddings"""
+        doc_sections = [
+            f"📋 INFORMACIÓN: {knowledge_doc.title}",
+            f"📂 Categoría: {knowledge_doc.category.upper()}",
+            f"🔖 Contenido:\n{knowledge_doc.content}"
+        ]
+        
+        if knowledge_doc.tags and len(knowledge_doc.tags) > 0:
+            doc_sections.append(f"🏷️ Temas relacionados: {', '.join(knowledge_doc.tags)}")
+        
+        # Agregar contexto de prioridad para el retrieval
+        priority_text = {1: "INFORMACIÓN PRIORITARIA", 2: "Información complementaria", 3: "Información adicional"}
+        doc_sections.append(f"⭐ {priority_text.get(knowledge_doc.priority, 'Información')}")
+        
+        return "\n".join(doc_sections)
+    
     def create_vector_store(self, business_id: int):
         vector_store_key = f"business_{business_id}"
         persist_directory = f"./chroma_db/business_{business_id}"
@@ -319,10 +337,12 @@ class RAGService:
                 page_content=doc_text,
                 metadata=metadata
             )
+
+            filtered_documents = filter_complex_metadata([document])
             
             # Crear chunks si es necesario
             text_splitter = self._get_optimized_text_splitter()
-            split_documents = text_splitter.split_documents([document])
+            split_documents = text_splitter.split_documents(filtered_documents)
 
             # Agregar al vector store
             vector_store.add_documents(split_documents)
@@ -330,6 +350,68 @@ class RAGService:
             
         except Exception as e:
             _logger.info(f"Error sincronizando producto {product.id}: {e}")
+
+    def sync_knowledge_to_vector_db(self, knowledge_doc):
+        """Sincroniza un documento de conocimiento al vector DB"""
+        _logger.info(f"Sincronizando documento de conocimiento '{knowledge_doc.title}' al vector DB...")
+        vector_store = self.get_vector_store(knowledge_doc.business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró vector store para negocio {knowledge_doc.business_id}")
+            return None
+        
+        try:
+            # Eliminar versión anterior si existe
+            existing_docs = vector_store.get(
+                where={"$and": [
+                    {"knowledge_id": {"$eq": knowledge_doc.id}}, 
+                    {"type": {"$eq": "knowledge"}}
+                ]}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Eliminada versión anterior del documento {knowledge_doc.id}")
+
+            # Solo sincronizar documentos activos
+            if not knowledge_doc.is_active:
+                _logger.info(f"Documento {knowledge_doc.id} está inactivo, no se sincronizará")
+                return
+
+            # Crear nuevo documento
+            doc_text = self._create_knowledge_document(knowledge_doc)
+
+            metadata = {
+                "type": "knowledge",
+                "knowledge_id": knowledge_doc.id,
+                "business_id": knowledge_doc.business_id,
+                "category": knowledge_doc.category,
+                "title": knowledge_doc.title,
+                "priority": knowledge_doc.priority,
+                "version": knowledge_doc.version,
+            }
+
+            if knowledge_doc.tags and len(knowledge_doc.tags) > 0:
+                metadata["tags"] = ", ".join(knowledge_doc.tags)
+            else:
+                metadata["tags"] = ""
+
+            document = Document(
+                page_content=doc_text,
+                metadata=metadata
+            )
+
+            filtered_documents = filter_complex_metadata([document])
+            
+            # Usar text splitter para documentos largos
+            text_splitter = self._get_optimized_text_splitter()
+            split_documents = text_splitter.split_documents(filtered_documents)
+
+            # Agregar al vector store
+            vector_store.add_documents(split_documents)
+            _logger.info(f"Documento de conocimiento {knowledge_doc.id} sincronizado exitosamente")
+        except Exception as e:
+            _logger.error(f"Error sincronizando documento de conocimiento {knowledge_doc.id}: {e}")
 
     def remove_product_from_vector_db(self, product_id: int, business_id: int):
         """Elimina un producto del vector DB"""
@@ -373,6 +455,27 @@ class RAGService:
         except Exception as e:
             _logger.info(f"Error eliminando negocio {business_id} del vector DB: {e}")
 
+    def remove_knowledge_from_vector_db(self, knowledge_id: int, business_id: int):
+        """Elimina un documento de conocimiento del vector DB"""
+        vector_store = self.get_vector_store(business_id)
+        
+        if not vector_store:
+            return None
+
+        try:
+            existing_docs = vector_store.get(
+                where={"knowledge_id": knowledge_id}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Documento de conocimiento {knowledge_id} eliminado del vector DB")
+            else:
+                _logger.info(f"No se encontraron documentos para eliminar (knowledge_id: {knowledge_id})")
+                
+        except Exception as e:
+            _logger.error(f"Error eliminando documento de conocimiento {knowledge_id}: {e}")
+
     async def retrieve_for_order_extraction(self, query: str, business_id: int, k: int = 20) -> list[Document]:
         """
         Recupera datos para extracción de órdenes - NO usa filtrado inteligente
@@ -414,7 +517,7 @@ class RAGService:
             _logger.info(f"Query '{query}' no requiere búsqueda en vector DB.")
             return []
 
-        _logger.info(f"Buscando '{query}' en el catálogo del negocio {business_id}...")
+        _logger.info(f"Buscando '{query}' en catálogo y base de conocimiento del negocio {business_id}...")
         
         vector_store = self.get_vector_store(business_id)
 
@@ -424,9 +527,10 @@ class RAGService:
         
         try:
             # Busqueda híbrida: productos prioritarios
+            results = []
             product_docs = vector_store.similarity_search(
                 query, 
-                k=k, 
+                k=3, 
                 filter={
                     "$and": [
                         {"business_id": {"$eq": business_id}}, 
@@ -435,11 +539,27 @@ class RAGService:
                 }
             )
 
-            # Si no hay productos relevantes, buscar info del negocio
-            if len(product_docs) < 2:
+            results.extend(product_docs)
+
+            knowledge_docs = vector_store.similarity_search(
+                query, 
+                k=2,
+                filter={
+                    "$and": [
+                        {"business_id": {"$eq": business_id}}, 
+                        {"type": {"$eq": "knowledge"}},
+                        {"priority": {"$lte": 2}}  # Prioridad alta y media
+                    ]
+                }
+            )
+
+            results.extend(knowledge_docs)
+
+            # Información del negocio si no hay suficientes resultados
+            if len(results) < k:
                 business_docs = vector_store.similarity_search(
                     query, 
-                    k=2, 
+                    k=1, 
                     filter={
                         "$and": [
                             {"business_id": {"$eq": business_id}}, 
@@ -447,14 +567,12 @@ class RAGService:
                         ]
                     }
                 )
-                # Combinar resultados, priorizando productos
-                relevant_docs = product_docs + business_docs
-            else:
-                relevant_docs = product_docs
 
-            _logger.info(f"Recuperados {len(relevant_docs)} documentos para query: '{query}'")
-            return relevant_docs[:k]
-        
+                results.extend(business_docs)
+
+            _logger.info(f"Recuperados {len(results)} documentos para query: '{query}'")
+            return results[:k]
+
         except Exception as e:
             _logger.info(f"Error en búsqueda vectorial: {e}")
             return []
@@ -472,10 +590,17 @@ class RAGService:
             # Separar productos de información del negocio
             product_docs = [doc for doc in context_docs if doc.metadata.get("type") == "product"]
             business_docs = [doc for doc in context_docs if doc.metadata.get("type") == "business"]
+            knowledge_docs = [doc for doc in context_docs if doc.metadata.get("type") == "knowledge"]
             
             if product_docs:
                 formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
-                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in product_docs[:4]])
+                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in product_docs[:3]])
+            
+            if knowledge_docs:
+                if formatted_context:
+                    formatted_context += "\n\n"
+                formatted_context += "📚 INFORMACIÓN ADICIONAL:\n"
+                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in knowledge_docs[:2]])
             
             if business_docs:
                 formatted_context += "\n\n🏪 INFORMACIÓN DEL NEGOCIO:\n"
@@ -494,7 +619,7 @@ class RAGService:
 🗨️ CONTEXTO DE LA CONVERSACIÓN:
 {conversation_context if conversation_context else "Nueva conversación - Saluda cordialmente"}
 
-📦 CATÁLOGO E INFORMACIÓN DEL NEGOCIO:
+📦 CATÁLOGO, BASE DE CONOCIMIENTO E INFORMACIÓN DEL NEGOCIO:
 {formatted_context if formatted_context else "SIN INFORMACIÓN DISPONIBLE DEL NEGOCIO"}
 
 ❓ MENSAJE DEL CLIENTE: "{query}"

@@ -5,7 +5,7 @@ from app.database import get_database
 from ...models.order import Order
 from ...models.business import Business
 
-router = APIRouter(prefix="/orders", tags=["orders"])
+router = APIRouter(prefix="/orders", tags=["Orders"])
 
 @router.get("/", response_model=List[dict])
 async def get_business_orders(
