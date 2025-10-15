@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 
-from app.api.endpoints import business, product_management, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat
+from app.api.endpoints import business, product_management, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents
 from app.services.telegram_service import start_all_bots, TelegramService
 from app.services.rag_service import initialize_vector_db_for_business
 from .config import settings
@@ -34,6 +34,7 @@ app.include_router(telegram_webhook.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(webapp.router, prefix="/api/v1", tags=["webapp"])
 app.include_router(manychat.router, prefix="/api/v1")
+app.include_router(knowledge_documents.router, prefix="/api/v1")
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(CURRENT_DIR, "static")
