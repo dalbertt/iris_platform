@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Dict, Any
-from ...services.telegram_service import TelegramService, get_active_bot_status, send_test_message
+from ...services.telegram_bot_manager import TelegramBotManager
 from app.database import get_database
 from app.models import Business
 from app.services.telegram_service import redis_client
@@ -23,8 +23,8 @@ class TestMessageRequest(BaseModel):
 def get_bots_status() -> Dict[str, Any]:
     """Obtiene el estado de todos los bots activos"""
     return {
-        "active_bots": get_active_bot_status(),
-        "total_active": len(get_active_bot_status())
+        "active_bots": TelegramBotManager.get_active_bot_status(),
+        "total_active": len(TelegramBotManager.get_active_bot_status())
     }
 
 
@@ -32,31 +32,14 @@ def get_bots_status() -> Dict[str, Any]:
 async def reload_bot_configurations():
     """Recarga las configuraciones de bots desde la base de datos"""
     try:
-        await TelegramService.reload_bot_configs()
+        await TelegramBotManager.reload_bot_configs()
         return {"message": "Configuraciones de bots recargadas exitosamente"}
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error al recargar configuraciones: {str(e)}"
         )
-
-
-@router.post("/bots/test-message")
-async def send_test_bot_message(request: TestMessageRequest):
-    """Envía un mensaje de prueba desde un bot específico"""
-    success = await send_test_message(
-        request.business_id, 
-        request.chat_id, 
-        request.message
-    )
     
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bot no encontrado o inactivo"
-        )
-    
-    return {"message": "Mensaje de prueba enviado exitosamente"}
 
 @router.delete("/context/{business_id}/{chat_id}")
 async def clear_telegram_context(
