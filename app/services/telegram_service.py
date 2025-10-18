@@ -4,7 +4,6 @@ Responsabilidades:
 - Routing de updates (mensajes, callbacks, comandos)
 - Procesamiento de mensajes de texto, voz y audio
 - Integración con RAG para respuestas inteligentes
-- Detección automática de pedidos
 - Envío de mensajes (con cola para rate limiting)
 """
 
@@ -16,15 +15,16 @@ from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
 
 from ..database import get_database
-from ..models.business import Business
-from ..models.order import Order
 from ..config import settings
 from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
 from app.services.conversation_context_service import conversation_context_service
+from app.services.order_interaction_handler import OrderInteractionHandler
 from .rag_service import query_rag_pipeline
 from .product_management_service import handle_product_management
-from .order_service import order_service, OrderDetectionService
+from .order_service import order_service
 from app.services.audio_service import audio_service
+from app.services.user_service import UserService
+from app.models import Business, Order
 
 _logger = logging.getLogger(__name__)
 
@@ -124,20 +124,6 @@ async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_mar
     })
 
 
-def create_order_button():
-    """Crea un botón inline para realizar pedido"""
-    return {
-        "inline_keyboard": [
-            [
-                {
-                    "text": "📤 CREAR PEDIDO",
-                    "callback_data": "/realizar_pedido"
-                }
-            ]
-        ]
-    }
-
-
 # ==================== MESSAGE PROCESSORS ====================
 async def process_user_message(user_message: str, chat_id: int, telegram_user: dict, 
                                bot_instance: BotInstance, source_type: str = "text"):
@@ -145,17 +131,36 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
     db = next(get_database())
 
     try:
-        # Obtener contexto conversacional desde servicio
+        # Registrar o actualizar usuario
+        user_service = UserService(db)
+        user = user_service.get_or_create_telegram_user(
+            telegram_id=telegram_user["id"],
+            username=telegram_user.get("username"),
+            first_name=telegram_user.get("first_name"),
+            last_name=telegram_user.get("last_name"),
+            business_id=bot_instance.business_id
+        )
+
+        # Obtener contexto conversacional
         context = conversation_context_service.get_context(chat_id)
-        
-        # Agregar mensaje del usuario al contexto
         context.append({"role": "user", "content": user_message})
 
-        # Verificar modo pedido manual
-        if conversation_context_service.is_manual_order_mode(chat_id):
-            await handle_manual_order_mode(user_message, chat_id, telegram_user, bot_instance, context, db)
+        # Verificar modo pedido manual usando OrderInteractionHandler
+        if OrderInteractionHandler.is_in_manual_order_mode(chat_id):
+            success = await OrderInteractionHandler.process_manual_order(
+                user_message=user_message,
+                chat_id=chat_id,
+                telegram_user=telegram_user,
+                bot_instance=bot_instance,
+                context=context,
+                db=db,
+                send_message_func=lambda chat_id, text, buttons=None: send_message(
+                    chat_id, text, bot_instance.telegram_api_url, buttons
+                )
+            )
+            _logger.info(f"Pedido manual procesado para {chat_id}: {'exitoso' if success else 'fallido'}")
         else:
-            await handle_normal_conversation(user_message, chat_id, bot_instance, context, db)
+            await handle_normal_conversation(user_message, chat_id, bot_instance, context)
 
         # Guardar contexto actualizado
         conversation_context_service.save_context(chat_id, context)
@@ -171,65 +176,14 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
         db.close()
 
 
-async def handle_manual_order_mode(user_message: str, chat_id: int, telegram_user: dict, 
-                                  bot_instance: BotInstance, context: List[Dict], db: Session):
-    """Maneja el procesamiento cuando el usuario está en modo pedido manual"""
-    _logger.info(f"Procesando mensaje en modo pedido manual de {chat_id}")
-    
-    # Extraer detalles de la orden del mensaje actual
-    order_details = await OrderDetectionService.extract_order_details(
-        user_message, bot_instance.business_id, context
-    )
-
-    if order_details and order_details["items"]:
-        # Crear orden borrador
-        order = await order_service.create_order_from_conversation(
-            telegram_user_id=telegram_user["id"],
-            business_id=bot_instance.business_id,
-            order_details=order_details,
-            db=db
-        )
-
-        if order:
-            # Guardar orden pendiente usando servicio
-            conversation_context_service.set_pending_order(chat_id, order.id)
-
-            # Mensaje con resumen y botones de confirmación
-            summary = order_service.format_order_summary(order)
-            buttons = {
-                "inline_keyboard": [
-                    [
-                        {"text": "✅ Confirmar", "callback_data": f"/confirmar_pedido:{order.id}"},
-                        {"text": "❌ Cancelar", "callback_data": f"/cancelar_pedido:{order.id}"}
-                    ]
-                ]
-            }
-
-            await send_message(chat_id, summary, bot_instance.telegram_api_url, buttons)
-            context.append({"role": "assistant", "content": summary})
-            
-            # Salir del modo pedido manual
-            conversation_context_service.set_manual_order_mode(chat_id, False)
-        else:
-            await send_message(
-                chat_id,
-                "No pude crear el pedido. Por favor verifica los productos y cantidades.",
-                bot_instance.telegram_api_url
-            )
-    else:
-        await send_message(
-            chat_id,
-            "No pude identificar productos en tu mensaje. Por favor especifica qué productos deseas ordenar.",
-            bot_instance.telegram_api_url
-        )
-
-
 async def handle_normal_conversation(user_message: str, chat_id: int, bot_instance: BotInstance, 
-                                   context: List[Dict], db: Session):
+                                   context: List[Dict]):
     """Maneja el procesamiento de conversación normal (no en modo pedido)"""
-    # Verificar si hay una orden pendiente usando servicio
-    if conversation_context_service.has_pending_order(chat_id):
-        response = "Tienes un pedido pendiente de confirmación. Por favor confirma o cancela antes de continuar."
+    # Verificar si hay una orden pendiente usando OrderInteractionHandler
+    pending_order_id = OrderInteractionHandler.check_pending_order_state(chat_id)
+    
+    if pending_order_id:
+        response = f"Tienes el pedido #{pending_order_id} pendiente de confirmación. Por favor confirma o cancela antes de continuar."
         await send_message(chat_id, response, bot_instance.telegram_api_url)
         context.append({"role": "assistant", "content": response})
         return
@@ -247,14 +201,18 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
 
 async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict]) -> str:
     """Procesa mensaje con RAG pipeline"""
-    # Formatear contexto para el LLM (últimos 5 mensajes)
-    if context:
+    # Usar método del servicio de contexto para formatear
+    conversation_context = conversation_context_service.get_formatted_context(
+        chat_id=0,  # No necesario para formateo, usamos contexto directo
+        max_messages=5
+    ) if context else ""
+    
+    # Si no hay contexto previo, formatear manualmente los últimos mensajes
+    if not conversation_context and context:
         conversation_context = "\n".join([
             f"{msg['role'].capitalize()}: {msg['content']}" 
             for msg in context[-5:]
         ])
-    else:
-        conversation_context = ""
 
     return await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context)
 
@@ -330,7 +288,7 @@ async def answer_callback_query(callback_query_id: str, telegram_api_url: str):
 
 
 async def handle_callback_query(callback_query: dict, bot_instance: BotInstance):
-    """Procesa callbacks de botones inline"""
+    """Procesa callbacks de botones inline - Delegado principalmente a OrderInteractionHandler"""
     callback_data = callback_query.get("data", "")
     callback_query_id = callback_query["id"]
     chat_id = callback_query["message"]["chat"]["id"]
@@ -338,78 +296,36 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
     # Responder callback inmediatamente
     await answer_callback_query(callback_query_id, bot_instance.telegram_api_url)
     
-    db = next(get_database())
-    try:
-        # Callback: Realizar pedido manual
-        if callback_data == "/realizar_pedido":
-            conversation_context_service.set_manual_order_mode(chat_id, True)
-            await send_message(
-                chat_id,
-                "📝 Modo pedido activado. Por favor escribe tu pedido (ejemplo: '2 pizzas margarita y 1 coca cola').",
-                bot_instance.telegram_api_url
-            )
-        
-        # Callback: Confirmar pedido
-        elif callback_data.startswith("/confirmar_pedido:"):
-            order_id = int(callback_data.split(":")[1])
-            order = order_service.confirm_order(order_id, db)
-            
-            if order:
-                # Limpiar orden pendiente usando servicio
-                conversation_context_service.clear_pending_order(chat_id)
-                
-                await send_message(
-                    chat_id,
-                    f"✅ ¡Pedido #{order.id} confirmado! Pronto nos pondremos en contacto contigo.",
-                    bot_instance.telegram_api_url
-                )
-                
-                # Notificar al manager
-                await notify_manager_new_order(order, bot_instance, db)
-            else:
-                await send_message(
-                    chat_id,
-                    "❌ No se pudo confirmar el pedido. Por favor intenta de nuevo.",
-                    bot_instance.telegram_api_url
-                )
-        
-        # Callback: Cancelar pedido
-        elif callback_data.startswith("/cancelar_pedido:"):
-            order_id = int(callback_data.split(":")[1])
-            
-            # Limpiar orden pendiente usando servicio
-            conversation_context_service.clear_pending_order(chat_id)
-            
-            # Eliminar orden de la base de datos
-            order = db.query(Order).filter(Order.id == order_id).first()
-            if order:
-                db.delete(order)
-                db.commit()
-            
-            await send_message(
-                chat_id,
-                "❌ Pedido cancelado. ¿En qué más puedo ayudarte?",
-                bot_instance.telegram_api_url
-            )
-            
-    except Exception as e:
-        _logger.error(f"Error procesando callback {callback_data}: {e}")
+    # Intentar procesar con OrderInteractionHandler primero
+    order_callback_handled = await OrderInteractionHandler.handle_callback_query(
+        callback_data=callback_data,
+        chat_id=chat_id,
+        bot_instance=bot_instance,
+        send_message_func=lambda chat_id, text: send_message(chat_id, text, bot_instance.telegram_api_url),
+        send_immediate_message_func=send_immediate_message
+    )
+    
+    # Si OrderInteractionHandler no procesó el callback, manejar otros tipos aquí
+    if not order_callback_handled:
+        _logger.warning(f"Callback no reconocido: {callback_data}")
         await send_message(
             chat_id,
-            "Hubo un error procesando tu solicitud. Por favor intenta de nuevo.",
+            "Comando no reconocido. Por favor intenta de nuevo.",
             bot_instance.telegram_api_url
         )
-    finally:
-        db.close()
 
 
 # ==================== COMMAND HANDLERS ====================
 async def handle_start_command(chat_id: int, bot_instance: BotInstance):
     """Comando /start"""
     welcome_msg = bot_instance.welcome_message or "¡Bienvenido! ¿En qué puedo ayudarte?"
-    await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url, create_order_button())
     
-    # Limpiar contexto usando servicio
+    # Usar botón del OrderInteractionHandler
+    order_button = OrderInteractionHandler.create_order_button()
+    
+    await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url, order_button)
+    
+    # Limpiar contexto
     conversation_context_service.clear_context(chat_id)
 
 
@@ -540,3 +456,21 @@ async def start_single_bot(business_id: int):
     """Inicia un bot específico - Usado cuando se crea/actualiza un negocio"""
     await TelegramBotManager.reload_bot_configs()
     await TelegramBotManager.start_single_bot(business_id, handle_update)
+
+
+# ==================== UTILITY FUNCTIONS FOR ENDPOINTS ====================
+async def send_test_message(business_id: int, chat_id: int, message: str) -> bool:
+    """Envía un mensaje de prueba desde un negocio específico"""
+    from app.services.telegram_bot_manager import active_bots
+    
+    bot_instance = active_bots.get(business_id)
+    if not bot_instance:
+        _logger.warning(f"Bot no encontrado para negocio {business_id}")
+        return False
+    
+    try:
+        await send_immediate_message(chat_id, message, bot_instance.telegram_api_url)
+        return True
+    except Exception as e:
+        _logger.error(f"Error enviando mensaje de prueba: {e}")
+        return False
