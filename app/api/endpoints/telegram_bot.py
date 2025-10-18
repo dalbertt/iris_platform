@@ -5,9 +5,8 @@ from typing import Dict, Any
 from ...services.telegram_bot_manager import TelegramBotManager
 from app.database import get_database
 from app.models import Business
-from app.services.telegram_service import redis_client
+from app.services.conversation_context_service import conversation_context_service
 import logging
-import json
 
 router = APIRouter(prefix="/telegram", tags=["Telegram"])
 
@@ -57,23 +56,19 @@ async def clear_telegram_context(
     if not business:
         raise HTTPException(status_code=404, detail="Negocio no encontrado")
     
-    if not redis_client:
-        raise HTTPException(status_code=503, detail="Redis no disponible")
-    
     try:
-        # Limpiar contexto de conversación
-        conversation_key = f"conversation:{chat_id}:{business_id}"
-        conversation_deleted = redis_client.delete(conversation_key)
+        # Limpiar contexto de conversación usando el servicio
+        success = conversation_context_service.clear_context(chat_id)
         
-        # Limpiar modo pedido si existe
-        order_mode_key = f"order_mode:{chat_id}:{business_id}"
-        order_mode_deleted = redis_client.delete(order_mode_key)
+        if not success:
+            raise HTTPException(
+                status_code=503, 
+                detail="Redis no disponible, no se pudo limpiar el contexto"
+            )
         
-        # Limpiar orden pendiente si existe
-        pending_order_key = f"pending_order:{chat_id}:{business_id}"
-        pending_order_deleted = redis_client.delete(pending_order_key)
-        
-        keys_deleted = conversation_deleted + order_mode_deleted + pending_order_deleted
+        # También limpiar modos especiales (pedido manual y orden pendiente)
+        conversation_context_service.set_manual_order_mode(chat_id, False)
+        conversation_context_service.clear_pending_order(chat_id)
         
         _logger.info(f"Contexto limpiado para chat {chat_id} en negocio {business_id}")
         
@@ -82,14 +77,16 @@ async def clear_telegram_context(
             "business_id": business_id,
             "business_name": business.name,
             "chat_id": chat_id,
-            "keys_deleted": keys_deleted,
             "message": f"El historial de conversación y estados del chat {chat_id} han sido reseteados"
         }
     
+    except HTTPException:
+        raise
     except Exception as e:
         _logger.error(f"Error eliminando contexto de Telegram: {e}")
-        raise HTTPException(status_code=500, detail="Error al eliminar contexto")
+        raise HTTPException(status_code=500, detail=f"Error al eliminar contexto: {str(e)}")
     
+
 @router.get("/context/{business_id}/{chat_id}")
 async def get_telegram_context(
     business_id: int,
@@ -106,45 +103,51 @@ async def get_telegram_context(
     if not business:
         raise HTTPException(status_code=404, detail="Negocio no encontrado")
     
-    if not redis_client:
-        raise HTTPException(status_code=503, detail="Redis no disponible")
-    
     try:
-        # Obtener contexto de conversación
-        conversation_key = f"conversation:{chat_id}:{business_id}"
-        conversation_history = redis_client.get(conversation_key)
-        conversation_ttl = redis_client.ttl(conversation_key)
+        # Obtener contexto de conversación usando el servicio
+        context_messages = conversation_context_service.get_context(chat_id)
         
-        # Verificar modo pedido
-        order_mode_key = f"order_mode:{chat_id}:{business_id}"
-        order_mode = redis_client.get(order_mode_key)
-        order_mode_ttl = redis_client.ttl(order_mode_key) if order_mode else -2
+        # Obtener estadísticas del chat
+        stats = conversation_context_service.get_stats(chat_id)
         
-        # Verificar orden pendiente
-        pending_order_key = f"pending_order:{chat_id}:{business_id}"
-        pending_order = redis_client.get(pending_order_key)
-        pending_order_ttl = redis_client.ttl(pending_order_key) if pending_order else -2
+        # Obtener TTL de las claves (si Redis está disponible)
+        ttl_info = {}
+        if conversation_context_service.redis_client:
+            try:
+                # TTL del contexto conversacional
+                context_key = f"conversation_context:{chat_id}"
+                context_ttl = conversation_context_service.redis_client.ttl(context_key)
+                ttl_info["conversation_ttl_seconds"] = context_ttl if context_ttl > 0 else None
+                ttl_info["conversation_ttl_hours"] = round(context_ttl / 3600, 2) if context_ttl > 0 else None
+                
+                # TTL del modo pedido manual
+                order_mode_key = f"manual_order_mode:{chat_id}"
+                order_mode_ttl = conversation_context_service.redis_client.ttl(order_mode_key)
+                ttl_info["order_mode_ttl_seconds"] = order_mode_ttl if order_mode_ttl > 0 else None
+                
+                # TTL de orden pendiente
+                pending_order_key = f"pending_order:{chat_id}"
+                pending_order_ttl = conversation_context_service.redis_client.ttl(pending_order_key)
+                ttl_info["pending_order_ttl_seconds"] = pending_order_ttl if pending_order_ttl > 0 else None
+            except Exception as e:
+                _logger.warning(f"Error obteniendo TTL: {e}")
         
-        context_data = {}
-        
-        if conversation_history:
-            context_data["conversation"] = {
-                "messages": json.loads(conversation_history),
-                "messages_count": len(json.loads(conversation_history)),
-                "ttl_seconds": conversation_ttl,
-                "ttl_hours": round(conversation_ttl / 3600, 2) if conversation_ttl > 0 else 0
+        # Construir respuesta estructurada
+        context_data = {
+            "conversation": {
+                "messages": context_messages,
+                "messages_count": len(context_messages),
+                **ttl_info
+            } if context_messages else None,
+            "order_mode": {
+                "active": stats["is_manual_order_mode"],
+                "ttl_seconds": ttl_info.get("order_mode_ttl_seconds")
+            },
+            "pending_order": {
+                "order_id": stats["pending_order_id"],
+                "has_pending": stats["has_pending_order"],
+                "ttl_seconds": ttl_info.get("pending_order_ttl_seconds")
             }
-        else:
-            context_data["conversation"] = None
-        
-        context_data["order_mode"] = {
-            "active": bool(order_mode),
-            "ttl_seconds": order_mode_ttl if order_mode_ttl > 0 else None
-        }
-        
-        context_data["pending_order"] = {
-            "order_id": pending_order,
-            "ttl_seconds": pending_order_ttl if pending_order_ttl > 0 else None
         }
         
         return {
@@ -153,15 +156,16 @@ async def get_telegram_context(
             "business_name": business.name,
             "chat_id": chat_id,
             "context": context_data,
-            "has_active_conversation": bool(conversation_history),
-            "is_in_order_mode": bool(order_mode),
-            "has_pending_order": bool(pending_order)
+            "has_active_conversation": bool(context_messages),
+            "is_in_order_mode": stats["is_manual_order_mode"],
+            "has_pending_order": stats["has_pending_order"]
         }
         
     except Exception as e:
         _logger.error(f"Error obteniendo contexto de Telegram: {e}")
-        raise HTTPException(status_code=500, detail="Error al obtener contexto")
+        raise HTTPException(status_code=500, detail=f"Error al obtener contexto: {str(e)}")
     
+
 @router.delete("/context/{business_id}")
 async def clear_all_telegram_contexts(
     business_id: int,
@@ -170,6 +174,10 @@ async def clear_all_telegram_contexts(
     """
     Limpia TODOS los contextos de conversación de un negocio específico.
     ⚠️ USAR CON PRECAUCIÓN: Esto eliminará todas las conversaciones activas.
+    
+    NOTA: Esta operación busca claves en Redis por patrón, lo cual requiere
+    acceso directo al cliente Redis. El servicio conversation_context_service
+    gestiona contextos individuales por chat_id.
     """
     # Verificar que el negocio existe
     business = db.query(Business).filter(Business.id == business_id).first()
@@ -177,15 +185,20 @@ async def clear_all_telegram_contexts(
     if not business:
         raise HTTPException(status_code=404, detail="Negocio no encontrado")
     
-    if not redis_client:
+    if not conversation_context_service.redis_client:
         raise HTTPException(status_code=503, detail="Redis no disponible")
     
     try:
-        # Buscar todas las claves relacionadas con este negocio
+        redis_client = conversation_context_service.redis_client
+        
+        # Buscar todas las claves relacionadas con chats
+        # NOTA: En una arquitectura multi-tenant más robusta, se debería
+        # mantener un registro de chat_ids por business_id para evitar
+        # escanear todas las claves de Redis
         patterns = [
-            f"conversation:*:{business_id}",
-            f"order_mode:*:{business_id}",
-            f"pending_order:*:{business_id}"
+            "conversation_context:*",
+            "manual_order_mode:*",
+            "pending_order:*"
         ]
         
         total_deleted = 0
@@ -200,7 +213,10 @@ async def clear_all_telegram_contexts(
                 deleted_by_type[key_type] = deleted_count
                 _logger.info(f"Eliminadas {deleted_count} claves de tipo '{key_type}'")
         
-        _logger.warning(f"LIMPIEZA MASIVA: {total_deleted} claves eliminadas para negocio {business_id}")
+        _logger.warning(
+            f"⚠️ LIMPIEZA MASIVA: {total_deleted} claves eliminadas "
+            f"(operación solicitada para negocio {business_id})"
+        )
         
         return {
             "status": "⚠️ Limpieza masiva completada",
@@ -208,9 +224,25 @@ async def clear_all_telegram_contexts(
             "business_name": business.name,
             "total_keys_deleted": total_deleted,
             "deleted_by_type": deleted_by_type,
-            "message": f"Todos los contextos del negocio '{business.name}' han sido eliminados"
+            "warning": "Se eliminaron TODOS los contextos en Redis. Esta operación no es multi-tenant segura.",
+            "message": f"Contextos globales eliminados (solicitado para '{business.name}')"
         }
     
     except Exception as e:
         _logger.error(f"Error en limpieza masiva de contextos: {e}")
-        raise HTTPException(status_code=500, detail="Error al limpiar contextos")
+        raise HTTPException(status_code=500, detail=f"Error al limpiar contextos: {str(e)}")
+
+
+@router.get("/health")
+async def telegram_service_health():
+    """
+    Health check del servicio de contexto conversacional
+    """
+    health_status = conversation_context_service.health_check()
+    
+    status_code = status.HTTP_200_OK if health_status["status"] == "healthy" else status.HTTP_503_SERVICE_UNAVAILABLE
+    
+    return {
+        "service": "telegram_context",
+        **health_status
+    }
