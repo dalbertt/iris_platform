@@ -4,13 +4,8 @@ import logging
 from typing import Dict, Any
 
 from ...database import get_database
-from ...services.telegram_service import (
-    handle_update, 
-    active_bots, 
-    TelegramService,
-    setup_all_webhooks,
-    remove_all_webhooks
-)
+from ...services.telegram_service import handle_update
+from ...services.telegram_bot_manager import TelegramBotManager, active_bots
 from ...config import settings
 
 router = APIRouter()
@@ -63,7 +58,7 @@ async def setup_webhooks_endpoint():
         )
     
     try:
-        await setup_all_webhooks(settings.WEBHOOK_BASE_URL)
+        await TelegramBotManager.setup_all_webhooks(settings.WEBHOOK_BASE_URL)
         return {"message": "Webhooks configurados exitosamente"}
         
     except Exception as e:
@@ -76,7 +71,7 @@ async def remove_webhooks_endpoint():
     Endpoint para eliminar webhooks manualmente
     """
     try:
-        await remove_all_webhooks()
+        await TelegramBotManager.remove_all_webhooks()
         return {"message": "Webhooks eliminados exitosamente"}
         
     except Exception as e:
@@ -88,11 +83,11 @@ async def get_webhook_status():
     """
     Obtiene el estado de los webhooks configurados
     """
-    await TelegramService.reload_bot_configs()
+    await TelegramBotManager.reload_bot_configs()
     
     status = {}
     for business_id, bot_instance in active_bots.items():
-        webhook_info = await TelegramService.get_webhook_info(bot_instance)
+        webhook_info = await TelegramBotManager.get_webhook_info(bot_instance)
         status[business_id] = {
             "bot_name": bot_instance.name,
             "webhook_info": webhook_info

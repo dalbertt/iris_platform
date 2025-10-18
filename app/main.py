@@ -7,7 +7,8 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 
 from app.api.endpoints import business, product_management, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents
-from app.services.telegram_service import start_all_bots, TelegramService
+from app.services.telegram_bot_manager import TelegramBotManager
+from app.services.telegram_service import start_all_bots
 from app.services.rag_service import initialize_vector_db_for_business
 from .config import settings
 
@@ -52,7 +53,7 @@ async def startup_event():
     _logger.info("🚀 Iniciando Telegram SaaS Platform...")
 
     _logger.info("Inicializando BD Vectorial...")
-    bot_instances = TelegramService.load_active_businesses()
+    bot_instances = TelegramBotManager.load_active_businesses()
     for bot in bot_instances:
         initialize_vector_db_for_business(bot.business_id)
 
