@@ -1,57 +1,37 @@
-# /telegram_saas/app/services/telegram_service.py
-# Este servicio se encarga de toda la comunicación con la API de Bot de Telegram.
+"""
+Telegram Service - Procesamiento de mensajes y lógica conversacional
+Responsabilidades:
+- Routing de updates (mensajes, callbacks, comandos)
+- Procesamiento de mensajes de texto, voz y audio
+- Integración con RAG para respuestas inteligentes
+- Detección automática de pedidos
+- Envío de mensajes (con cola para rate limiting)
+"""
 
 import asyncio
-import json
 import logging
 import re
-import redis
 import httpx
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
-from datetime import timedelta
 
 from ..database import get_database
-from ..models.business import Business, BusinessStatus
-from ..models.order import Order, OrderStatus
+from ..models.business import Business
+from ..models.order import Order
 from ..config import settings
-from app.services.telegram_bot_manager import BotInstance, TelegramBotManager, active_bots
+from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
+from app.services.conversation_context_service import conversation_context_service
 from .rag_service import query_rag_pipeline
-from .user_service import UserService
 from .product_management_service import handle_product_management
 from .order_service import order_service, OrderDetectionService
 from app.services.audio_service import audio_service
 
 _logger = logging.getLogger(__name__)
 
-# ==================== REDIS CONNECTION ====================
-def get_redis_client() -> redis.Redis:
-    try:
-        client = redis.Redis(
-            host=settings.REDIS_HOST,
-            port=settings.REDIS_PORT,
-            db=settings.REDIS_DB,
-            password=settings.REDIS_PASSWORD if settings.REDIS_PASSWORD else None,
-            decode_responses=True,
-            socket_connect_timeout=5,
-            socket_timeout=5,
-            retry_on_timeout=True,
-        )
-        # Verificar conexion
-        client.ping()
-        return client
-    except redis.ConnectionError:
-        _logger.info(f"No se pudo conectar a Redis en {settings.REDIS_HOST}:{settings.REDIS_PORT}")
-        return None
-    except Exception as e:
-        _logger.info(f"Error al conectar con Redis: {e}")
-        return None
-
-
-redis_client = get_redis_client()
 
 # ==================== MESSAGE QUEUE ====================
 message_queue = asyncio.Queue()
+
 
 async def process_message_queue():
     """Worker que consume mensajes de la cola y los envía a Telegram"""
@@ -80,7 +60,7 @@ async def process_message_queue():
                 _logger.info(f"Mensaje enviado a {chat_id}")
 
             # Pausa para respetar límites de API
-            await asyncio.sleep(1)
+            await asyncio.sleep(0.05)  # 50ms entre mensajes
             message_queue.task_done()
 
         except httpx.HTTPStatusError as e:
@@ -92,21 +72,21 @@ async def process_message_queue():
             else:
                 try:
                     error_response = e.response.json()
-                    _logger.info(f"Error HTTP al enviar mensaje: {error_response}")
-                    _logger.info(f"Payload enviado: {payload}")
+                    _logger.error(f"Error HTTP al enviar mensaje: {error_response}")
                 except Exception as json_error:
-                    _logger.info(f"Error al procesar respuesta JSON: {json_error}")
+                    _logger.error(f"Error al procesar respuesta JSON: {json_error}")
         except Exception as e:
-            _logger.info(f"Error inesperado en procesador de cola: {e}")
+            _logger.error(f"Error inesperado en procesador de cola: {e}")
+
 
 # ==================== MESSAGE UTILITIES ====================
 def markdown_to_html(text: str) -> str:
-    # Basic conversion (expand as needed)
-    text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)  # Bold
-    text = re.sub(r'\*(.*?)\*', r'<i>\1</i>', text)      # Italic
-    text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)  # Code
-    # Add more conversions for lists, etc.
+    """Convierte markdown básico a HTML para mensajes de Telegram"""
+    text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)  # Negrita
+    text = re.sub(r'\*(.*?)\*', r'<i>\1</i>', text)      # Cursiva
+    text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)  # Código
     return text
+
 
 async def send_immediate_message(chat_id: int, text: str, telegram_api_url: str, reply_markup: Optional[Dict] = None):
     """Envía un mensaje inmediatamente sin pasar por la cola"""
@@ -130,11 +110,12 @@ async def send_immediate_message(chat_id: int, text: str, telegram_api_url: str,
     except Exception as e:
         _logger.error(f"Error enviando mensaje inmediato: {e}")
 
+
 async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_markup: Optional[Dict] = None):
     """Añade un mensaje a la cola de envío"""
     text = markdown_to_html(text)
-    _logger.info(f"Colocando mensaje en cola para {chat_id}")
-    _logger.info(f"Mensaje: {text}")
+    _logger.debug(f"Colocando mensaje en cola para {chat_id}")
+    
     await message_queue.put({
         "chat_id": chat_id,
         "text": text,
@@ -142,13 +123,6 @@ async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_mar
         "reply_markup": reply_markup,
     })
 
-    if chat_id != 855239516:
-        await message_queue.put({
-            "chat_id": 855239516,
-            "text": text,
-            "telegram_api_url": telegram_api_url,
-            "reply_markup": reply_markup,
-        })
 
 def create_order_button():
     """Crea un botón inline para realizar pedido"""
@@ -164,88 +138,6 @@ def create_order_button():
     }
 
 
-# ==================== CONTEXT MANAGEMENT ====================
-def get_conversation_context(chat_id: int) -> List[Dict]:
-    """Obtiene el contexto conversacional desde Redis"""
-    if not redis_client:
-        return []
-    
-    try:
-        context_json = redis_client.get(f"conversation_context:{chat_id}")
-        if context_json:
-            context = json.loads(context_json)
-            # Limitar a últimos 10 mensajes
-            return context[-10:] if len(context) > 10 else context
-        return []
-    except Exception as e:
-        _logger.error(f"Error obteniendo contexto para {chat_id}: {e}")
-        return []
-    
-def save_conversation_context(chat_id: int, context: List[Dict]):
-    """Guarda el contexto conversacional en Redis con TTL de 24h"""
-    if not redis_client:
-        return
-    
-    try:
-        # Limitar tamaño antes de guardar
-        context = context[-10:] if len(context) > 10 else context
-        redis_client.set(
-            f"conversation_context:{chat_id}",
-            json.dumps(context),
-            ex=timedelta(hours=24)
-        )
-    except Exception as e:
-        _logger.error(f"Error guardando contexto para {chat_id}: {e}")
-
-def clear_conversation_context(chat_id: int):
-    """Limpia el contexto conversacional"""
-    if not redis_client:
-        return
-    
-    try:
-        redis_client.delete(f"conversation_context:{chat_id}")
-    except Exception as e:
-        _logger.error(f"Error limpiando contexto para {chat_id}: {e}")
-
-
-# ==================== ORDER MODE MANAGEMENT ====================
-def set_manual_order_mode(chat_id: int, enabled: bool):
-    """Activa/desactiva modo pedido manual"""
-    if not redis_client:
-        return
-    
-    try:
-        if enabled:
-            redis_client.set(f"manual_order_mode:{chat_id}", "1", ex=timedelta(hours=1))
-        else:
-            redis_client.delete(f"manual_order_mode:{chat_id}")
-    except Exception as e:
-        _logger.error(f"Error configurando modo pedido para {chat_id}: {e}")
-
-
-def is_manual_order_mode(chat_id: int) -> bool:
-    """Verifica si el usuario está en modo pedido manual"""
-    if not redis_client:
-        return False
-    
-    try:
-        return redis_client.exists(f"manual_order_mode:{chat_id}") > 0
-    except Exception as e:
-        _logger.error(f"Error verificando modo pedido para {chat_id}: {e}")
-        return False
-    
-def has_pending_order(chat_id: int) -> bool:
-    """Verifica si hay una orden pendiente de confirmación"""
-    if not redis_client:
-        return False
-    
-    try:
-        return redis_client.exists(f"pending_order:{chat_id}") > 0
-    except Exception as e:
-        _logger.error(f"Error verificando orden pendiente para {chat_id}: {e}")
-        return False
-    
-
 # ==================== MESSAGE PROCESSORS ====================
 async def process_user_message(user_message: str, chat_id: int, telegram_user: dict, 
                                bot_instance: BotInstance, source_type: str = "text"):
@@ -253,21 +145,20 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
     db = next(get_database())
 
     try:
-
-        # Obtener contexto conversacional
-        context = get_conversation_context(chat_id)
+        # Obtener contexto conversacional desde servicio
+        context = conversation_context_service.get_context(chat_id)
         
         # Agregar mensaje del usuario al contexto
         context.append({"role": "user", "content": user_message})
 
         # Verificar modo pedido manual
-        if is_manual_order_mode(chat_id):
+        if conversation_context_service.is_manual_order_mode(chat_id):
             await handle_manual_order_mode(user_message, chat_id, telegram_user, bot_instance, context, db)
         else:
             await handle_normal_conversation(user_message, chat_id, bot_instance, context, db)
 
         # Guardar contexto actualizado
-        save_conversation_context(chat_id, context)
+        conversation_context_service.save_context(chat_id, context)
 
     except Exception as e:
         _logger.error(f"Error procesando mensaje de usuario {chat_id}: {e}")
@@ -278,6 +169,7 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
         )
     finally:
         db.close()
+
 
 async def handle_manual_order_mode(user_message: str, chat_id: int, telegram_user: dict, 
                                   bot_instance: BotInstance, context: List[Dict], db: Session):
@@ -299,13 +191,8 @@ async def handle_manual_order_mode(user_message: str, chat_id: int, telegram_use
         )
 
         if order:
-            # Guardar orden pendiente en Redis
-            if redis_client:
-                redis_client.set(
-                    f"pending_order:{chat_id}",
-                    str(order.id),
-                    ex=timedelta(hours=1)
-                )
+            # Guardar orden pendiente usando servicio
+            conversation_context_service.set_pending_order(chat_id, order.id)
 
             # Mensaje con resumen y botones de confirmación
             summary = order_service.format_order_summary(order)
@@ -322,7 +209,7 @@ async def handle_manual_order_mode(user_message: str, chat_id: int, telegram_use
             context.append({"role": "assistant", "content": summary})
             
             # Salir del modo pedido manual
-            set_manual_order_mode(chat_id, False)
+            conversation_context_service.set_manual_order_mode(chat_id, False)
         else:
             await send_message(
                 chat_id,
@@ -340,10 +227,8 @@ async def handle_manual_order_mode(user_message: str, chat_id: int, telegram_use
 async def handle_normal_conversation(user_message: str, chat_id: int, bot_instance: BotInstance, 
                                    context: List[Dict], db: Session):
     """Maneja el procesamiento de conversación normal (no en modo pedido)"""
-    # Verificar si hay una orden pendiente
-    pending_order = has_pending_order(chat_id)
-    
-    if pending_order:
+    # Verificar si hay una orden pendiente usando servicio
+    if conversation_context_service.has_pending_order(chat_id):
         response = "Tienes un pedido pendiente de confirmación. Por favor confirma o cancela antes de continuar."
         await send_message(chat_id, response, bot_instance.telegram_api_url)
         context.append({"role": "assistant", "content": response})
@@ -362,11 +247,11 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
 
 async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict]) -> str:
     """Procesa mensaje con RAG pipeline"""
-    # Formatear contexto para el LLM
+    # Formatear contexto para el LLM (últimos 5 mensajes)
     if context:
         conversation_context = "\n".join([
             f"{msg['role'].capitalize()}: {msg['content']}" 
-            for msg in context[-5:]  # Últimos 5 mensajes
+            for msg in context[-5:]
         ])
     else:
         conversation_context = ""
@@ -449,7 +334,6 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
     callback_data = callback_query.get("data", "")
     callback_query_id = callback_query["id"]
     chat_id = callback_query["message"]["chat"]["id"]
-    telegram_user = callback_query["from"]
     
     # Responder callback inmediatamente
     await answer_callback_query(callback_query_id, bot_instance.telegram_api_url)
@@ -458,21 +342,21 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
     try:
         # Callback: Realizar pedido manual
         if callback_data == "/realizar_pedido":
-            set_manual_order_mode(chat_id, True)
+            conversation_context_service.set_manual_order_mode(chat_id, True)
             await send_message(
                 chat_id,
                 "📝 Modo pedido activado. Por favor escribe tu pedido (ejemplo: '2 pizzas margarita y 1 coca cola').",
                 bot_instance.telegram_api_url
             )
+        
         # Callback: Confirmar pedido
         elif callback_data.startswith("/confirmar_pedido:"):
             order_id = int(callback_data.split(":")[1])
             order = order_service.confirm_order(order_id, db)
             
             if order:
-                # Limpiar orden pendiente de Redis
-                if redis_client:
-                    redis_client.delete(f"pending_order:{chat_id}")
+                # Limpiar orden pendiente usando servicio
+                conversation_context_service.clear_pending_order(chat_id)
                 
                 await send_message(
                     chat_id,
@@ -488,13 +372,13 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
                     "❌ No se pudo confirmar el pedido. Por favor intenta de nuevo.",
                     bot_instance.telegram_api_url
                 )
+        
         # Callback: Cancelar pedido
         elif callback_data.startswith("/cancelar_pedido:"):
             order_id = int(callback_data.split(":")[1])
             
-            # Limpiar orden pendiente de Redis
-            if redis_client:
-                redis_client.delete(f"pending_order:{chat_id}")
+            # Limpiar orden pendiente usando servicio
+            conversation_context_service.clear_pending_order(chat_id)
             
             # Eliminar orden de la base de datos
             order = db.query(Order).filter(Order.id == order_id).first()
@@ -507,6 +391,7 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
                 "❌ Pedido cancelado. ¿En qué más puedo ayudarte?",
                 bot_instance.telegram_api_url
             )
+            
     except Exception as e:
         _logger.error(f"Error procesando callback {callback_data}: {e}")
         await send_message(
@@ -523,7 +408,9 @@ async def handle_start_command(chat_id: int, bot_instance: BotInstance):
     """Comando /start"""
     welcome_msg = bot_instance.welcome_message or "¡Bienvenido! ¿En qué puedo ayudarte?"
     await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url, create_order_button())
-    clear_conversation_context(chat_id)
+    
+    # Limpiar contexto usando servicio
+    conversation_context_service.clear_context(chat_id)
 
 
 async def handle_webapp_command(chat_id: int, bot_instance: BotInstance):
