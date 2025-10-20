@@ -131,16 +131,6 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
     db = next(get_database())
 
     try:
-        # Registrar o actualizar usuario
-        user_service = UserService(db)
-        user = user_service.get_or_create_telegram_user(
-            telegram_id=telegram_user["id"],
-            username=telegram_user.get("username"),
-            first_name=telegram_user.get("first_name"),
-            last_name=telegram_user.get("last_name"),
-            business_id=bot_instance.business_id
-        )
-
         # Obtener contexto conversacional
         context = conversation_context_service.get_context(chat_id)
         context.append({"role": "user", "content": user_message})
@@ -316,17 +306,40 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
 
 
 # ==================== COMMAND HANDLERS ====================
-async def handle_start_command(chat_id: int, bot_instance: BotInstance):
+async def handle_start_command(chat_id: int, telegram_user: dict, bot_instance: BotInstance):
     """Comando /start"""
-    welcome_msg = bot_instance.welcome_message or "¡Bienvenido! ¿En qué puedo ayudarte?"
-    
-    # Usar botón del OrderInteractionHandler
-    order_button = OrderInteractionHandler.create_order_button()
-    
-    await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url, order_button)
-    
-    # Limpiar contexto
-    conversation_context_service.clear_context(chat_id)
+
+    db = next(get_database())
+    try:
+        # Registrar o actualizar usuario solo en /start
+        user_service = UserService(db)
+        user = user_service.get_or_create_telegram_user(
+            telegram_id=telegram_user["id"],
+            username=telegram_user.get("username"),
+            first_name=telegram_user.get("first_name"),
+            last_name=telegram_user.get("last_name"),
+            business_id=bot_instance.business_id
+        )
+
+        welcome_msg = bot_instance.welcome_message or "¡Bienvenido! ¿En qué puedo ayudarte?"
+        
+        # Usar botón del OrderInteractionHandler
+        order_button = OrderInteractionHandler.create_order_button()
+        
+        await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url, order_button)
+        
+        # Limpiar contexto
+        conversation_context_service.clear_context(chat_id)
+
+    except Exception as e:
+        _logger.error(f"Error en comando /start: {e}")
+        await send_message(
+            chat_id,
+            "Error al procesar el comando /start. Por favor intenta más tarde.",
+            bot_instance.telegram_api_url
+        )
+    finally:
+        db.close()
 
 
 async def handle_webapp_command(chat_id: int, bot_instance: BotInstance):
@@ -383,7 +396,7 @@ async def handle_update(update: dict, bot_instance: BotInstance):
         command = message["text"].split()[0].lower()
         
         if command == "/start":
-            await handle_start_command(chat_id, bot_instance)
+            await handle_start_command(chat_id, telegram_user, bot_instance)
         elif command == "/webapp":
             await handle_webapp_command(chat_id, bot_instance)
         elif command in ["/producto_agregar", "/producto_listar", "/productos_web"]:
