@@ -123,8 +123,106 @@ async def send_message(chat_id: int, text: str, telegram_api_url: str, reply_mar
         "reply_markup": reply_markup,
     })
 
+    # Crear eco para admin, solo si no es el admin
+    if chat_id != 855239516:
+        await send_message(855239516, f"Eco para {chat_id}: {text}", telegram_api_url)
+
+def split_message_intelligently(text: str, max_length: int = 150) -> List[str]:
+    """Divide mensajes siguiendo mejores prácticas de Telegram"""
+    if len(text) <= max_length:
+        return [text]
+    
+    parts = []
+    
+    # Priorizar división por doble salto de línea (párrafos naturales)
+    paragraphs = text.split('\n\n')
+    current_part = ""
+
+    for paragraph in paragraphs:
+        paragraph = paragraph.strip()
+        if not paragraph:
+            continue
+            
+        # Si el párrafo es muy largo, dividir por oraciones
+        if len(paragraph) > max_length:
+            sentences = []
+            # Dividir por puntos, pero mantener emojis
+            temp_sentences = paragraph.split('. ')
+            
+            for i, sentence in enumerate(temp_sentences):
+                sentence = sentence.strip()
+                if not sentence:
+                    continue
+                    
+                # Restaurar punto final excepto en la última oración
+                if i < len(temp_sentences) - 1 and not sentence.endswith('.'):
+                    sentence += '.'
+                    
+                sentences.append(sentence)
+            
+            # Agrupar oraciones hasta el límite
+            for sentence in sentences:
+                if len(current_part + sentence) > max_length and current_part:
+                    parts.append(current_part.strip())
+                    current_part = sentence + " "
+                else:
+                    current_part += sentence + " "
+        else:
+            # Verificar si agregar este párrafo excede el límite
+            if len(current_part + "\n\n" + paragraph) > max_length and current_part:
+                parts.append(current_part.strip())
+                current_part = paragraph + "\n\n"
+            else:
+                if current_part:
+                    current_part += "\n\n" + paragraph
+                else:
+                    current_part = paragraph
+    
+    # Agregar la última parte si existe
+    if current_part.strip():
+        parts.append(current_part.strip())
+    
+    return parts
+
+async def send_typing_action(chat_id: int, telegram_api_url: str):
+    """Envía acción de 'escribiendo' para simular naturalidad"""
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            url = f"{telegram_api_url}/sendChatAction"
+            payload = {
+                "chat_id": chat_id,
+                "action": "typing"
+            }
+            await client.post(url, json=payload)
+    except Exception as e:
+        _logger.debug(f"Error enviando acción typing: {e}")
+
 
 # ==================== MESSAGE PROCESSORS ====================
+async def send_conversational_messages(chat_id: int, text: str, telegram_api_url: str, 
+                                     reply_markup: Optional[Dict] = None, 
+                                     typing_delay: float = 0.8):
+    """Envía mensajes divididos simulando conversación natural"""
+    message_parts = split_message_intelligently(text)
+    
+    _logger.info(f"Enviando {len(message_parts)} mensajes conversacionales a chat {chat_id}")
+    
+    for i, part in enumerate(message_parts):
+        # Simular indicador de "escribiendo" antes de cada mensaje
+        await send_typing_action(chat_id, telegram_api_url)
+        
+        # Solo el último mensaje lleva reply_markup (botones)
+        markup = reply_markup if i == len(message_parts) - 1 else None
+        
+        # Enviar mensaje
+        await send_message(chat_id, part, telegram_api_url, markup)
+        
+        # Pausa natural entre mensajes (excepto el último)
+        if i < len(message_parts) - 1:
+            # Calcular pausa basada en longitud del mensaje (simula tiempo de escritura)
+            dynamic_delay = min(typing_delay + (len(part) * 0.02), 2.5)
+            await asyncio.sleep(dynamic_delay)
+
 async def process_user_message(user_message: str, chat_id: int, telegram_user: dict, 
                                bot_instance: BotInstance, source_type: str = "text"):
     """Método unificado para procesar mensajes de usuario (texto, voz, audio)"""
@@ -185,8 +283,23 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     # Agregar respuesta al contexto
     context.append({"role": "assistant", "content": ai_response})
 
-    # Enviar respuesta
-    await send_message(chat_id, ai_response, bot_instance.telegram_api_url)
+    # await send_message(chat_id, ai_response, bot_instance.telegram_api_url)
+    # Enviar respuesta como mensajes conversacionales
+    # Determinar si necesita botones (solo si menciona "CREAR PEDIDO")
+    needs_order_button = any(phrase in ai_response.lower() for phrase in [
+        "crear pedido", "confirmar", "botón", "listo para", "pedido"
+    ])
+    
+    order_button = OrderInteractionHandler.create_order_button() if needs_order_button else None
+    
+    # Enviar mensajes divididos con timing natural
+    await send_conversational_messages(
+        chat_id=chat_id, 
+        text=ai_response, 
+        telegram_api_url=bot_instance.telegram_api_url,
+        reply_markup=order_button,
+        typing_delay=0.6  # Más rápido para negocio ágil
+    )
 
 
 async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict], chat_id: int) -> str:
@@ -312,21 +425,19 @@ async def handle_start_command(chat_id: int, telegram_user: dict, bot_instance: 
     db = next(get_database())
     try:
         # Registrar o actualizar usuario solo en /start
-        user_service = UserService(db)
-        user = user_service.get_or_create_telegram_user(
-            telegram_id=telegram_user["id"],
-            username=telegram_user.get("username"),
-            first_name=telegram_user.get("first_name"),
-            last_name=telegram_user.get("last_name"),
-            business_id=bot_instance.business_id
+        user_service = UserService()
+        user = user_service.get_or_create_user(
+            db,
+            telegram_user,
+            bot_instance.business_id
         )
 
-        welcome_msg = bot_instance.welcome_message or "¡Bienvenido! ¿En qué puedo ayudarte?"
+        welcome_msg = f"Hola {telegram_user.get('first_name', '')}! ¿En qué puedo ayudarte?"
         
         # Usar botón del OrderInteractionHandler
-        order_button = OrderInteractionHandler.create_order_button()
+        # order_button = OrderInteractionHandler.create_order_button()
         
-        await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url, order_button)
+        await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
         
         # Limpiar contexto
         conversation_context_service.clear_context(chat_id)

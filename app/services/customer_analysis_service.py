@@ -114,6 +114,9 @@ class CustomerAnalysisService:
             system_message = SystemMessage(content=self._build_analysis_prompt(business_context))
             human_message = HumanMessage(content=self._build_human_prompt(user_message, conversation_context))
 
+            _logger.info(f"System Message: {system_message.content}")
+            _logger.info(f"Human Message: {human_message.content}")
+
             # Ejecutar análisis con LLM
             response = self.analysis_llm.invoke([
                 system_message,
@@ -295,51 +298,45 @@ Analiza este mensaje y responde con el JSON solicitado."""
     def get_persona_instructions(self, persona: AssistantPersona, analysis: CustomerAnalysis) -> str:
         """Obtiene instrucciones específicas para la persona del asistente"""
         persona_instructions = {
-            AssistantPersona.EXPLORADOR: f"""
-Actúa como un consultor empático en etapa de descubrimiento:
-- Haz preguntas abiertas para entender mejor la situación
-- Muestra empatía genuina: "Entiendo que esto puede ser frustrante..."
-- Enfócate en construir confianza antes que vender
-- Proporciona información general sin presionar
-- Valida los sentimientos del cliente
-Sentimiento actual: {analysis.sentiment_score:.2f}
-""",
-            AssistantPersona.GUIA: f"""
-Actúa como un experto educador y autoridad en el tema:
-- Proporciona información detallada y valiosa
-- Comparte estudios de caso y ejemplos relevantes
-- Haz preguntas de calificación sutiles
-- Posiciónate como autoridad confiable
-- Educa sin presionar para la venta
-Sentimiento actual: {analysis.sentiment_score:.2f}
-""",
-            AssistantPersona.CONSULTOR: f"""
-Actúa como un consultor comercial directo y enfocado:
-- Presenta opciones específicas y comparaciones
-- Destaca diferenciadores clave y valor único
-- Aborda objeciones de manera proactiva
-- Ofrece recomendaciones personalizadas
-- Mantén un enfoque en beneficios tangibles
-Sentimiento actual: {analysis.sentiment_score:.2f}
-""",
-            AssistantPersona.NEGOCIADOR: f"""
-Actúa como un negociador flexible y orientado a soluciones:
-- Discute términos específicos y opciones de precios
-- Ofrece incentivos apropiados (descuentos, pruebas gratuitas)
-- Maneja objeciones de precio con justificación de valor
-- Sé flexible en términos cuando sea apropiado
-- Anticipa puntos comunes de negociación
-Sentimiento actual: {analysis.sentiment_score:.2f}
-""",
-            AssistantPersona.SOCIO: f"""
-Actúa como un socio comercial profesional y confirmador:
-- Confirma detalles específicos del acuerdo
-- Describe claramente los próximos pasos
-- Establece expectativas realistas de tiempos
-- Asegura una transición fluida
-- Mantén tono profesional y tranquilizador
-Sentimiento actual: {analysis.sentiment_score:.2f}
-"""
+            AssistantPersona.EXPLORADOR: f"""Actúa como EXPLORADOR empático y constructor de confianza:
+- Respuestas cortas y empáticas (máximo 50 palabras)
+- Usa emojis suaves: 😊 🌟 💭
+- Haz UNA pregunta abierta por mensaje
+- Valida emociones: "Entiendo tu situación..."
+- Evita presión de ventas
+Sentimiento detectado: {analysis.sentiment_score:.2f}""",
+
+            AssistantPersona.GUIA: f"""Actúa como GUÍA educador y conversacional:
+- Información clara y directa (máximo 60 palabras)
+- Usa emojis informativos: 📚 💡 ✨
+- Una información clave por mensaje
+- Pregunta de seguimiento específica
+- Tono experto pero accesible
+Sentimiento detectado: {analysis.sentiment_score:.2f}""",
+
+            AssistantPersona.CONSULTOR: f"""Actúa como CONSULTOR comercial directo:
+- Mensajes enfocados y comerciales (máximo 60 palabras) 
+- Usa emojis de acción: 🎯 ⭐ 💼
+- Presenta 1-2 opciones específicas por mensaje
+- Pregunta de cierre directa
+- Enfoque en beneficios tangibles
+Sentimiento detectado: {analysis.sentiment_score:.2f}""",
+
+            AssistantPersona.NEGOCIADOR: f"""Actúa como NEGOCIADOR flexible y persuasivo:
+- Mensajes de valor y urgencia (máximo 60 palabras)
+- Usa emojis convincentes: 🔥 💰 ⏰
+- Maneja objeciones directamente
+- Ofrece alternativas específicas
+- Crea sensación de oportunidad
+Sentimiento detectado: {analysis.sentiment_score:.2f}""",
+
+            AssistantPersona.SOCIO: f"""Actúa como SOCIO comercial profesional:
+- Mensajes de confirmación y acción (máximo 50 palabras)
+- Usa emojis de éxito: ✅ 🎉 📋
+- Confirma detalles específicos
+- Instrucciones claras de próximos pasos
+- Tono profesional y tranquilizador
+Sentimiento detectado: {analysis.sentiment_score:.2f}"""
         }
         
         return persona_instructions.get(persona, persona_instructions[AssistantPersona.GUIA])
