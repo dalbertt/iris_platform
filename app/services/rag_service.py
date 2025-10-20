@@ -4,14 +4,17 @@ from langchain_core.documents import Document
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from langchain_community.vectorstores.utils import filter_complex_metadata
+from langchain.schema import HumanMessage, SystemMessage
 
 from ..database import get_database
 from ..models.product import Product, ProductStatus
+from app.services.customer_analysis_service import customer_analysis_service, CustomerAnalysis
 
 from dotenv import load_dotenv
 from typing import List
 import logging
 import os
+import time
 
 logging.basicConfig(level=logging.INFO)
 _logger = logging.getLogger(__name__)
@@ -100,6 +103,41 @@ class RAGService:
         # - Definiciones y explicaciones
         # - Cualquier cosa que no sea saludo/despedida básica
         return True
+    
+    def _should_retrieve_documents_enhanced(self, user_query: str, analysis: CustomerAnalysis) -> bool:
+        """
+        Versión mejorada que considera el análisis del cliente
+        """
+        # Si es saludo/despedida, no buscar documentos
+        if analysis.intention.value in ['saludo_inicial', 'despedida']:
+            return False
+        
+        # Si hay factores de riesgo, priorizar respuesta empática
+        if 'alta_intensidad_negativa' in analysis.risk_factors:
+            return False
+        
+        # Si está en etapa de acción pero expresando objeciones, buscar documentos específicos
+        if 'objecion_en_etapa_final' in analysis.risk_factors:
+            return True
+        
+        # Usar lógica original para otros casos
+        return self._should_retrieve_documents(user_query)
+
+    def _optimize_search_query(self, original_query: str, analysis: CustomerAnalysis) -> str:
+        """
+        Optimiza la query de búsqueda basándose en el análisis del cliente
+        """
+        # Usar términos sugeridos del análisis
+        optimized_terms = analysis.suggested_search_terms
+        
+        # Filtrar términos vacíos y duplicados
+        if optimized_terms:
+            valid_terms = [term.strip() for term in optimized_terms if term.strip() and term.strip() != original_query.lower()]
+            if valid_terms:
+                enhanced_query = f"{original_query} {' '.join(valid_terms)}"
+                return enhanced_query
+        
+        return original_query
 
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
@@ -668,22 +706,210 @@ RESPUESTA DE IRIS:"""
         except Exception as e:
             _logger.info(f"Error en generación de respuesta: {e}")
             return await self._generate_fallback_response(context_docs)
+        
+    async def _generate_personalized_response(
+        self,
+        user_query: str,
+        context_docs: List[str],
+        conversation_context: str,
+        customer_analysis: CustomerAnalysis
+    ) -> str:
+        """
+        Genera respuesta personalizada basándose en el análisis del cliente
+        """
+        if not self.llm:
+            return await self._generate_fallback_response(context_docs)
+        # Obtener instrucciones específicas de la persona
+        persona_instructions = customer_analysis_service.get_persona_instructions(
+            customer_analysis.recommended_persona, 
+            customer_analysis
+        )
+
+        formatted_context = self._format_context_documents(context_docs)
+
+        system_content = f"""Eres Iris, asistente virtual de ventas especializada en guiar clientes hacia servicios exitosos.
+
+    ANÁLISIS DEL CLIENTE ACTUAL:
+    {persona_instructions}
+
+    ESTRATEGIA DE RESPUESTA PERSONALIZADA:
+    - Tono recomendado: {customer_analysis.response_strategy.get('tone', 'neutral y servicial')}
+    - Enfoque principal: {customer_analysis.response_strategy.get('focus', 'proporcionar información')}
+    - Acción sugerida: {customer_analysis.response_strategy.get('action', 'responder directamente')}
+
+    FACTORES DE RIESGO DETECTADOS: {', '.join(customer_analysis.risk_factors) if customer_analysis.risk_factors else 'Ninguno'}
+
+    CATÁLOGO DE SERVICIOS E INFORMACIÓN DISPONIBLE:
+    {formatted_context if formatted_context else "SIN INFORMACIÓN ESPECÍFICA DISPONIBLE"}
+
+    INSTRUCCIONES CRÍTICAS:
+    - Usa SOLO la información del catálogo proporcionada
+    - NO inventes servicios, precios o disponibilidad
+    - Adapta tu respuesta a la persona y estrategia asignada
+    - Si hay factores de riesgo, prioriza gestión empática de la situación
+    - Mantén respuestas concisas pero completas (máximo 150 palabras)
+    - Guía hacia "CREAR PEDIDO" solo cuando tengas información completa del cliente
+
+    CONTEXTO DE CONVERSACIÓN PREVIA:
+    {conversation_context if conversation_context else "Nueva conversación"}
+
+    RESPONDE COMO IRIS SIGUIENDO LA ESTRATEGIA PERSONALIZADA:""" 
+        
+        human_content = f"Cliente dice: '{user_query}'"
+
+        try:
+            response = self.llm.invoke([
+                SystemMessage(content=system_content),
+                HumanMessage(content=human_content)
+            ])
+            
+            return response.content.strip()
+            
+        except Exception as e:
+            _logger.error(f"Error generando respuesta personalizada: {e}")
+            return "Disculpa, hubo un error procesando tu consulta. ¿Podrías intentar de nuevo?"
+        
+    def _format_context_documents(self, context_docs: List[Document]) -> str:
+        """Formatea documentos de contexto para el prompt de manera clara"""
+        if not context_docs:
+            return ""
+        
+        formatted_context = ""
+        
+        # Separar por tipos de documentos
+        product_docs = [doc for doc in context_docs if doc.metadata.get("type") == "product"]
+        knowledge_docs = [doc for doc in context_docs if doc.metadata.get("type") == "knowledge"]
+        business_docs = [doc for doc in context_docs if doc.metadata.get("type") == "business"]
+        
+        if product_docs:
+            formatted_context += "🛍️ SERVICIOS DISPONIBLES:\n"
+            for doc in product_docs[:3]:  # Máximo 3 servicios
+                formatted_context += f"• {doc.page_content}\n\n"
+        
+        if knowledge_docs:
+            if formatted_context:
+                formatted_context += "\n"
+            formatted_context += "📚 INFORMACIÓN ADICIONAL:\n"
+            for doc in knowledge_docs[:2]:  # Máximo 2 documentos de conocimiento
+                formatted_context += f"• {doc.page_content}\n\n"
+        
+        if business_docs:
+            if formatted_context:
+                formatted_context += "\n"
+            formatted_context += "🏪 INFORMACIÓN DEL NEGOCIO:\n"
+            formatted_context += f"• {business_docs[0].page_content}\n"
+        
+        return formatted_context.strip()
+        
+    async def _fallback_basic_pipeline(self, user_query: str, business_id: int, conversation_context: str) -> str:
+        """Pipeline básico de fallback en caso de error en el análisis"""
+        _logger.info("Usando pipeline RAG básico como fallback")
+        
+        if not self._should_retrieve_documents(user_query):
+            # Respuesta simple para saludos/despedidas
+            system_content = """Eres Iris, asistente virtual de ventas amigable.
+            
+    Responde de manera cordial y pregunta en qué puedes ayudar si es un saludo.
+    Si es una despedida, responde cordialmente.
+    Mantén respuestas cortas (máximo 50 palabras)."""
+
+            human_content = f"Cliente dice: '{user_query}'"
+
+            try:
+                if self.llm:
+                    response = self.llm.invoke([
+                        SystemMessage(content=system_content),
+                        HumanMessage(content=human_content)
+                    ])
+                    return response.content.strip()
+                else:
+                    return "¡Hola! Soy Iris, tu asistente de ventas. ¿En qué puedo ayudarte hoy?"
+            except Exception as e:
+                _logger.error(f"Error en fallback simple: {e}")
+                return "¡Hola! Soy Iris, tu asistente de ventas. ¿En qué puedo ayudarte hoy?"
+        
+        documents = await self.retrieve_from_vector_db(user_query, business_id)
+
+        if self.llm:
+            return await self.generate_response_with_llm(
+                user_query, self.llm, documents, conversation_context
+            )
+        else:
+            return await self._generate_fallback_response(documents)
 
 # Instancia global del servicio RAG
 rag_service = RAGService()
 
-async def query_rag_pipeline(query: str, business_id: int, conversation_context: str) -> str:
+async def query_rag_pipeline(query: str, business_id: int, conversation_context: str, chat_id: int) -> str:
     """
-    Orquesta el pipeline RAG completo: Recuperar, Aumentar, Generar.
-    """
-    # Recuperación (Retrieve)
-    relevant_documents = await rag_service.retrieve_from_vector_db(query, business_id)
-    
-    if rag_service.llm:
-        # Generacion con texto aumentado
-        final_response = await rag_service.generate_response_with_llm(query, rag_service.llm, relevant_documents, conversation_context)
+    Pipeline RAG optimizado con analisis previo del cliente
 
-        return final_response
+    Args:
+        user_query: Consulta del usuario
+        business_id: ID del negocio
+        conversation_context: Contexto de conversación formateado
+    
+    Returns:
+        Respuesta personalizada del asistente
+    """
+
+    start_time = time.time()
+
+    try:
+        _logger.info("Iniciando análisis del estado del cliente...")
+
+        business_context = await _get_business_context(business_id)
+
+        customer_analysis = await customer_analysis_service.analyze_customer_state(
+            user_message=query,
+            conversation_context=conversation_context,
+            chat_id=chat_id,
+            business_context=business_context,
+
+        )
+
+        _logger.info(f"Analisis completado - Etapa: {customer_analysis.stage.value}, Persona: {customer_analysis.recommended_persona.value}")
+
+        should_retrieve = rag_service._should_retrieve_documents_enhanced(query, customer_analysis)
+
+        if should_retrieve:
+            search_query = rag_service._optimize_search_query(query, customer_analysis)
+            documents = await rag_service.retrieve_from_vector_db(search_query, business_id)
+
+            _logger.info(f"Documentos recuperados: {len(documents)} para búsqueda optimizada: '{search_query}'")
+        else:
+            documents = []
+            _logger.info("No se requieren documentos adicionales según el análisis del cliente.")
+
+        response = await rag_service._generate_personalized_response(
+            user_query=query,
+            context_docs=documents,
+            conversation_context=conversation_context,
+            customer_analysis=customer_analysis            
+        )
+
+        elapsed_time = time.time() - start_time
+        _logger.info(f"Pipeline RAG completado en {elapsed_time:.2f} segundos.")
+
+        return response
+    except Exception as e:
+        _logger.error(f"Error en pipeline RAG optimizado: {e}")
+        return await rag_service._fallback_basic_pipeline(query, business_id, conversation_context)
+
+async def _get_business_context(business_id: int) -> str:
+    """Obtiene contexto del negocio para el análisis"""
+    try:
+        db = next(get_database())
+        business = db.query(Business).filter(Business.id == business_id).first()
+        
+        if business:
+            return f"Negocio: {business.name}, Descripción: {business.description}"
+        return ""
+    except Exception as e:
+        _logger.error(f"Error obteniendo contexto del negocio: {e}")
+        return ""
+    finally:
+        db.close()
     
 def initialize_vector_db_for_business(business_id: int):
     """Inicializa vector DB para un negocio (llamar al startup)"""

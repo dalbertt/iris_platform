@@ -179,7 +179,7 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
         return
 
     # Procesar con RAG pipeline
-    ai_response = await process_with_rag(user_message, bot_instance, context)
+    ai_response = await process_with_rag(user_message, bot_instance, context, chat_id)
     _logger.info(f"Respuesta AI para {chat_id}: {ai_response}")
     
     # Agregar respuesta al contexto
@@ -189,11 +189,11 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     await send_message(chat_id, ai_response, bot_instance.telegram_api_url)
 
 
-async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict]) -> str:
+async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict], chat_id: int) -> str:
     """Procesa mensaje con RAG pipeline"""
     # Usar método del servicio de contexto para formatear
     conversation_context = conversation_context_service.get_formatted_context(
-        chat_id=0,  # No necesario para formateo, usamos contexto directo
+        chat_id=chat_id,
         max_messages=5
     ) if context else ""
     
@@ -204,7 +204,7 @@ async def process_with_rag(user_message: str, bot_instance: BotInstance, context
             for msg in context[-5:]
         ])
 
-    return await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context)
+    return await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context, chat_id)
 
 
 # ==================== MULTIMEDIA HANDLERS ====================
