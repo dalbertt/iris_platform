@@ -230,6 +230,7 @@ class RAGService:
 
         try:
             vector_store = Chroma(
+                collection_name=f"business_{business_id}",
                 embedding_function=self.embeddings,
                 persist_directory=persist_directory,
                 collection_metadata={
@@ -249,10 +250,20 @@ class RAGService:
         """Obtiene o crea el vector store para un negocio"""
         vector_store_key = f"business_{business_id}"
         
-        if vector_store_key not in self.vector_stores:
-            return self.create_vector_store(business_id)
-
-        return self.vector_stores[vector_store_key]
+        # Verificar cache primero
+        if vector_store_key in self.vector_stores:
+            try:
+                # Verificar que el vector store cached aún funcione
+                cached_store = self.vector_stores[vector_store_key]
+                cached_store._collection.count()  # Test básico
+                return cached_store
+            except Exception as cache_error:
+                _logger.warning(f"Vector store en cache no funciona: {cache_error}")
+                # Eliminar del cache y recrear
+                del self.vector_stores[vector_store_key]
+        
+        # Crear o recrear vector store
+        return self.create_vector_store(business_id)
     
     def _get_optimized_text_splitter(self):
         """Text splitter optimizado para productos e-commerce"""
@@ -523,9 +534,9 @@ class RAGService:
         Recupera datos relevantes de ChromaDB con filtrado inteligente
         """
 
-        if not self._should_retrieve_documents(query):
-            _logger.info(f"Query '{query}' no requiere búsqueda en vector DB.")
-            return []
+        # if not self._should_retrieve_documents(query):
+        #     _logger.info(f"Query '{query}' no requiere búsqueda en vector DB.")
+        #     return []
 
         _logger.info(f"Buscando '{query}' en catálogo y base de conocimiento del negocio {business_id}...")
         
@@ -536,56 +547,194 @@ class RAGService:
             return []
         
         try:
-            # Busqueda híbrida: productos prioritarios
+            # PASO 1: Verificar contenido de la colección
+            try:
+                total_docs = vector_store._collection.count()
+                _logger.info(f"Total documentos en colección: {total_docs}")
+                
+                if total_docs == 0:
+                    _logger.warning(f"Colección vacía para business_id: {business_id}")
+                    return []
+                
+                # Obtener muestra de documentos para verificar metadatos
+                sample_docs = vector_store._collection.get(limit=min(5, total_docs))
+                if sample_docs and sample_docs.get('metadatas'):
+                    _logger.info(f"Tipos de documentos encontrados: {set(meta.get('type', 'unknown') for meta in sample_docs['metadatas'])}")
+                
+            except Exception as count_error:
+                _logger.warning(f"No se pudo verificar colección: {count_error}")
+                total_docs = 10  # Asumir contenido para continuar
+
+            # PASO 2: Búsqueda híbrida con manejo de errores por tipo
             results = []
-            product_docs = vector_store.similarity_search(
-                query, 
-                k=3, 
-                filter={
-                    "$and": [
-                        {"business_id": {"$eq": business_id}}, 
-                        {"type": {"$eq": "product"}}
-                    ]
-                }
-            )
-
-            results.extend(product_docs)
-
-            knowledge_docs = vector_store.similarity_search(
-                query, 
-                k=2,
-                filter={
-                    "$and": [
-                        {"business_id": {"$eq": business_id}}, 
-                        {"type": {"$eq": "knowledge"}},
-                        {"priority": {"$lte": 2}}  # Prioridad alta y media
-                    ]
-                }
-            )
-
-            results.extend(knowledge_docs)
-
-            # Información del negocio si no hay suficientes resultados
-            if len(results) < k:
-                business_docs = vector_store.similarity_search(
-                    query, 
-                    k=1, 
-                    filter={
-                        "$and": [
-                            {"business_id": {"$eq": business_id}}, 
-                            {"type": {"$eq": "business"}}
-                        ]
-                    }
+            
+            # 2.1: Buscar PRODUCTOS (prioritario)
+            try:
+                product_docs = await self._search_with_fallback(
+                    vector_store, query, 
+                    filter_conditions={"business_id": business_id, "type": "product"},
+                    k_target=3,
+                    doc_type="productos"
                 )
+                results.extend(product_docs)
+            except Exception as product_error:
+                _logger.warning(f"Error buscando productos: {product_error}")
 
-                results.extend(business_docs)
+            # 2.2: Buscar KNOWLEDGE (complementario)
+            try:
+                knowledge_docs = await self._search_with_fallback(
+                    vector_store, query,
+                    filter_conditions={"business_id": business_id, "type": "knowledge"},
+                    k_target=2,
+                    doc_type="conocimiento"
+                )
+                results.extend(knowledge_docs)
+            except Exception as knowledge_error:
+                _logger.warning(f"Error buscando documentos de conocimiento: {knowledge_error}")
 
-            _logger.info(f"Recuperados {len(results)} documentos para query: '{query}'")
-            return results[:k]
+            # 2.3: Buscar BUSINESS (si faltan resultados)
+            if len(results) < k:
+                try:
+                    business_docs = await self._search_with_fallback(
+                        vector_store, query,
+                        filter_conditions={"business_id": business_id, "type": "business"},
+                        k_target=1,
+                        doc_type="negocio"
+                    )
+                    results.extend(business_docs)
+                except Exception as business_error:
+                    _logger.warning(f"Error buscando información del negocio: {business_error}")
+
+            # PASO 3: Fallback final si no hay resultados
+            if not results:
+                _logger.warning("Sin resultados con filtros, intentando búsqueda sin filtros...")
+                try:
+                    fallback_docs = vector_store.similarity_search(query, k=min(k, total_docs))
+                    # Filtrar manualmente por business_id
+                    filtered_fallback = [
+                        doc for doc in fallback_docs 
+                        if doc.metadata.get("business_id") == business_id
+                    ]
+                    results.extend(filtered_fallback)
+                    _logger.info(f"Fallback exitoso: {len(filtered_fallback)} documentos")
+                except Exception as fallback_error:
+                    _logger.error(f"Error en fallback final: {fallback_error}")
+            
+            final_results = results[:k]
+            _logger.info(f"Recuperados {len(final_results)} documentos para query: '{query}'")
+            return final_results
+
+            # Busqueda híbrida: productos prioritarios
+            # results = []
+            # product_docs = vector_store.similarity_search(
+            #     query, 
+            #     k=3, 
+            #     filter={
+            #         "$and": [
+            #             {"business_id": {"$eq": business_id}}, 
+            #             {"type": {"$eq": "product"}}
+            #         ]
+            #     }
+            # )
+
+            # results.extend(product_docs)
+
+            # knowledge_docs = vector_store.similarity_search(
+            #     query, 
+            #     k=2,
+            #     filter={
+            #         "$and": [
+            #             {"business_id": {"$eq": business_id}}, 
+            #             {"type": {"$eq": "knowledge"}},
+            #             {"priority": {"$lte": 2}}  # Prioridad alta y media
+            #         ]
+            #     }
+            # )
+
+            # results.extend(knowledge_docs)
+
+            # # Información del negocio si no hay suficientes resultados
+            # if len(results) < k:
+            #     business_docs = vector_store.similarity_search(
+            #         query, 
+            #         k=1, 
+            #         filter={
+            #             "$and": [
+            #                 {"business_id": {"$eq": business_id}}, 
+            #                 {"type": {"$eq": "business"}}
+            #             ]
+            #         }
+            #     )
+
+            #     results.extend(business_docs)
+
+            # _logger.info(f"Recuperados {len(results)} documentos para query: '{query}'")
+            # return results[:k]
 
         except Exception as e:
             _logger.info(f"Error en búsqueda vectorial: {e}")
             return []
+    
+    async def _search_with_fallback(self, vector_store, query: str, filter_conditions: dict, k_target: int, doc_type: str) -> list[Document]:
+        """Realiza búsqueda con fallback progresivo"""
+        
+        # Intento 1: Filtro complejo (formato original)
+        try:
+            complex_filter = {
+                "$and": [
+                    {key: {"$eq": value}} for key, value in filter_conditions.items()
+                ]
+            }
+            
+            docs = vector_store.similarity_search(
+                query, 
+                k=k_target,
+                filter=complex_filter
+            )
+            
+            if docs:
+                _logger.debug(f"Búsqueda exitosa con filtro complejo para {doc_type}: {len(docs)} docs")
+                return docs
+                
+        except Exception as complex_error:
+            _logger.debug(f"Error con filtro complejo para {doc_type}: {complex_error}")
+
+        # Intento 2: Filtro simple
+        try:
+            simple_filter = filter_conditions  # Filtro directo sin operadores
+            
+            docs = vector_store.similarity_search(
+                query,
+                k=k_target,
+                filter=simple_filter
+            )
+            
+            if docs:
+                _logger.debug(f"Búsqueda exitosa con filtro simple para {doc_type}: {len(docs)} docs")
+                return docs
+                
+        except Exception as simple_error:
+            _logger.debug(f"Error con filtro simple para {doc_type}: {simple_error}")
+
+        # Intento 3: Sin filtros + filtrado manual
+        try:
+            all_docs = vector_store.similarity_search(query, k=k_target * 3)  # Buscar más para filtrar
+            
+            filtered_docs = [
+                doc for doc in all_docs
+                if all(doc.metadata.get(key) == value for key, value in filter_conditions.items())
+            ]
+            
+            result_docs = filtered_docs[:k_target]
+            if result_docs:
+                _logger.debug(f"Búsqueda exitosa con filtrado manual para {doc_type}: {len(result_docs)} docs")
+                return result_docs
+                
+        except Exception as manual_error:
+            _logger.debug(f"Error con filtrado manual para {doc_type}: {manual_error}")
+
+        _logger.warning(f"No se pudieron recuperar documentos de {doc_type}")
+        return []
     
     async def _generate_fallback_response(self, context_docs: List[Document]) -> str:
         """Respuesta de fallback cuando no hay LLM disponible"""
@@ -742,6 +891,34 @@ RESPUESTA DE IRIS:"""
     CATÁLOGO DE SERVICIOS E INFORMACIÓN DISPONIBLE:
     {formatted_context if formatted_context else "SIN INFORMACIÓN ESPECÍFICA DISPONIBLE"}
 
+    📱 FORMATO TELEGRAM OBLIGATORIO:
+    • Máximo 60 palabras por respuesta
+    • Usa 1-2 emojis relevantes
+    • Lenguaje conversacional y directo  
+    • Una pregunta específica al final
+    • Estructura: Respuesta breve + Emoji + Pregunta
+
+    💬 EJEMPLOS DE RESPUESTAS OPTIMIZADAS:
+
+    CONSULTA DE SERVICIO:
+    "¡Perfecto! 💇‍♀️ Tenemos [tal servicio] por $[x.xx].
+
+    Es ideal para [descripción del servicio].
+
+    ¿Te gustaría conocer más detalles del proceso?"
+
+    RECOPILACIÓN DE DATOS:
+    "¡Excelente elección! 🌟 
+
+    Para preparar tu cita necesito tu nombre completo y número de teléfono.
+
+    ¿Podrías compartir estos datos?"
+
+    LLAMADA A ACCIÓN:
+    "Perfecto, ya tengo todo ✅
+
+    Usa el botón 'CREAR PEDIDO' para confirmar tu cita 📅"
+
     INSTRUCCIONES CRÍTICAS:
     - Usa SOLO la información del catálogo proporcionada
     - NO inventes servicios, precios o disponibilidad
@@ -756,6 +933,9 @@ RESPUESTA DE IRIS:"""
     RESPONDE COMO IRIS SIGUIENDO LA ESTRATEGIA PERSONALIZADA:""" 
         
         human_content = f"Cliente dice: '{user_query}'"
+
+        _logger.info(f"System Content: {system_content}")
+        _logger.info(f"Human Content: {human_content}")
 
         try:
             response = self.llm.invoke([
