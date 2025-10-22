@@ -10,16 +10,15 @@ Responsabilidades:
 import asyncio
 import logging
 import re
+from app.services.customer_analysis_service import CustomerAnalysis
 import httpx
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
-
 from ..database import get_database
 from ..config import settings
 from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
 from app.services.conversation_context_service import conversation_context_service
 from app.services.order_interaction_handler import OrderInteractionHandler
-from .rag_service import query_rag_pipeline
 from .product_management_service import handle_product_management
 from .order_service import order_service
 from app.services.audio_service import audio_service
@@ -199,6 +198,49 @@ async def send_typing_action(chat_id: int, telegram_api_url: str):
 
 
 # ==================== MESSAGE PROCESSORS ====================
+async def send_structured_conversational_messages(chat_id: int, structured_response: dict, telegram_api_url: str):
+    """Envía mensajes estructurados del AI simulando conversación natural"""
+    try:
+        messages = structured_response.get("messages", [])
+        suggested_actions = structured_response.get("suggested_actions", [])
+        
+        if not messages:
+            _logger.warning(f"No hay mensajes en respuesta estructurada para chat {chat_id}")
+            return
+            
+        _logger.info(f"Enviando {len(messages)} mensajes estructurados a chat {chat_id}")
+        
+        # Procesar cada mensaje según su configuración
+        for i, message in enumerate(messages):
+            content = message.get("content", "")
+            message_type = message.get("type", "information")
+            delay_seconds = float(message.get("delay_seconds", 1.0))
+            
+            if not content.strip():
+                continue
+                
+            # Simular indicador de "escribiendo" antes de cada mensaje
+            await send_typing_action(chat_id, telegram_api_url)
+            
+            # Aplicar delay personalizado del mensaje
+            if delay_seconds > 0:
+                await asyncio.sleep(delay_seconds)
+
+            # Enviar mensaje
+            await send_message(chat_id, content, telegram_api_url)
+            
+            _logger.debug(f"Mensaje {i+1}/{len(messages)} enviado - Tipo: {message_type}, Delay: {delay_seconds}s")
+            
+    except Exception as e:
+        _logger.error(f"Error enviando mensajes estructurados a {chat_id}: {e}")
+        # Fallback: enviar mensaje de error simple
+        await send_message(
+            chat_id, 
+            "Disculpa, hubo un problema procesando tu consulta. ¿Podrías intentar de nuevo?", 
+            telegram_api_url
+        )
+
+
 async def send_conversational_messages(chat_id: int, text: str, telegram_api_url: str, 
                                      reply_markup: Optional[Dict] = None, 
                                      typing_delay: float = 0.8):
@@ -277,32 +319,68 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
         return
 
     # Procesar con RAG pipeline
-    ai_response = await process_with_rag(user_message, bot_instance, context, chat_id)
-    _logger.info(f"Respuesta AI para {chat_id}: {ai_response}")
+    structured_response, customer_analysis = await process_with_rag(user_message, bot_instance, context, chat_id)
+    _logger.info(f"Respuesta AI para {chat_id}: {structured_response}")
+    _logger.info(f"Persona: {customer_analysis.recommended_persona.value}, "
+                f"Botón: {customer_analysis.show_order_button}, "
+                f"Razón: {customer_analysis.order_button_reasoning}")
     
     # Agregar respuesta al contexto
-    context.append({"role": "assistant", "content": ai_response})
-
-    # await send_message(chat_id, ai_response, bot_instance.telegram_api_url)
-    # Enviar respuesta como mensajes conversacionales
-    # Determinar si necesita botones (solo si menciona "CREAR PEDIDO")
-    needs_order_button = any(phrase in ai_response.lower() for phrase in [
-        "crear pedido", "confirmar", "botón", "listo para", "pedido"
-    ])
+    # context.append({"role": "assistant", "content": ai_response})
+     # Extraer contenido completo para el contexto (concatenar todos los mensajes)
+    full_response_content = ""
+    if isinstance(structured_response, dict) and "messages" in structured_response:
+        full_response_content = " ".join([
+            msg.get("content", "") for msg in structured_response["messages"]
+        ])
+    else:
+        # Fallback si no es estructura válida
+        full_response_content = str(structured_response)
     
-    order_button = OrderInteractionHandler.create_order_button() if needs_order_button else None
+    # Agregar respuesta completa al contexto
+    context.append({"role": "assistant", "content": full_response_content})
+
+    # LÓGICA SIMPLE: MOSTRAR BOTÓN SOLO CUANDO PERSONA = SOCIO
+    order_button = None
+    # if customer_analysis.show_order_button:  # True solo cuando persona == SOCIO
+    #     order_button = OrderInteractionHandler.create_order_button()
+    #     _logger.info(f"Mostrando botón CREAR PEDIDO para {chat_id} - Cliente en etapa ACCION")
     
     # Enviar mensajes divididos con timing natural
-    await send_conversational_messages(
-        chat_id=chat_id, 
-        text=ai_response, 
-        telegram_api_url=bot_instance.telegram_api_url,
-        reply_markup=order_button,
-        typing_delay=0.6  # Más rápido para negocio ágil
-    )
+    try:
+        if isinstance(structured_response, dict) and "messages" in structured_response:
+            await send_structured_conversational_messages(
+                chat_id=chat_id,
+                structured_response=structured_response,
+                telegram_api_url=bot_instance.telegram_api_url
+            )
+        else:
+            # Fallback a método legacy si la respuesta no está estructurada
+            _logger.warning(f"Respuesta no estructurada para {chat_id}, usando método legacy")
+            await send_conversational_messages(
+                chat_id=chat_id,
+                text=str(structured_response),
+                telegram_api_url=bot_instance.telegram_api_url,
+                typing_delay=0.6
+            )
+    except Exception as e:
+        _logger.error(f"Error enviando respuesta estructurada a {chat_id}: {e}")
+        # Fallback de emergencia
+        await send_message(
+            chat_id, 
+            "Disculpa, hubo un problema procesando tu consulta. ¿Podrías intentar de nuevo?", 
+            bot_instance.telegram_api_url
+        )
+    # await send_conversational_messages(
+    #     chat_id=chat_id, 
+    #     text=ai_response, 
+    #     telegram_api_url=bot_instance.telegram_api_url,
+    #     reply_markup=order_button,
+    #     typing_delay=0.6  # Más rápido para negocio ágil
+    # )
 
 
-async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict], chat_id: int) -> str:
+async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict], chat_id: int) -> tuple[dict, CustomerAnalysis]:
     """Procesa mensaje con RAG pipeline"""
     # Usar método del servicio de contexto para formatear
     conversation_context = conversation_context_service.get_formatted_context(
@@ -316,6 +394,9 @@ async def process_with_rag(user_message: str, bot_instance: BotInstance, context
             f"{msg['role'].capitalize()}: {msg['content']}" 
             for msg in context[-5:]
         ])
+
+    # IMPORTAR AQUÍ PARA EVITAR CIRCULAR IMPORT
+    from app.services.rag_service import query_rag_pipeline
 
     return await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context, chat_id)
 

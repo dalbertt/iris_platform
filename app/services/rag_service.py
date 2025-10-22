@@ -1,3 +1,4 @@
+import json
 from app.models.business import Business
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_core.documents import Document
@@ -35,7 +36,7 @@ class RAGService:
                 max_retries=2
                 )
             self.llm = ChatOpenAI(
-                temperature=0.3, openai_api_key=openai_key,
+                temperature=0.2, openai_api_key=openai_key,
                 model="gpt-4o-mini",
                 max_tokens=2500,
                 timeout=30,
@@ -891,41 +892,46 @@ RESPUESTA DE IRIS:"""
     CATÁLOGO DE SERVICIOS E INFORMACIÓN DISPONIBLE:
     {formatted_context if formatted_context else "SIN INFORMACIÓN ESPECÍFICA DISPONIBLE"}
 
-    📱 FORMATO TELEGRAM OBLIGATORIO:
-    • Máximo 60 palabras por respuesta
-    • Usa 1-2 emojis relevantes
-    • Lenguaje conversacional y directo  
-    • Una pregunta específica al final
-    • Estructura: Respuesta breve + Emoji + Pregunta
-
-    💬 EJEMPLOS DE RESPUESTAS OPTIMIZADAS:
-
-    CONSULTA DE SERVICIO:
-    "¡Perfecto! 💇‍♀️ Tenemos [tal servicio] por $[x.xx].
-
-    Es ideal para [descripción del servicio].
-
-    ¿Te gustaría conocer más detalles del proceso?"
-
-    RECOPILACIÓN DE DATOS:
-    "¡Excelente elección! 🌟 
-
-    Para preparar tu cita necesito tu nombre completo y número de teléfono.
-
-    ¿Podrías compartir estos datos?"
-
-    LLAMADA A ACCIÓN:
-    "Perfecto, ya tengo todo ✅
-
-    Usa el botón 'CREAR PEDIDO' para confirmar tu cita 📅"
-
     INSTRUCCIONES CRÍTICAS:
     - Usa SOLO la información del catálogo proporcionada
     - NO inventes servicios, precios o disponibilidad
     - Adapta tu respuesta a la persona y estrategia asignada
     - Si hay factores de riesgo, prioriza gestión empática de la situación
-    - Mantén respuestas concisas pero completas (máximo 150 palabras)
+    - Mantén respuestas concisas pero completas (máximo 80 palabras)
     - Guía hacia "CREAR PEDIDO" solo cuando tengas información completa del cliente
+
+    FORMATO DE RESPUESTA REQUERIDO:
+    Debes responder EXCLUSIVAMENTE con un JSON válido siguiendo esta estructura:
+
+    {{
+    "messages": [
+        {{
+        "content": "Texto del primer mensaje (máximo 40 palabras)",
+        "type": "greeting|information|question|call_to_action|clarification",
+        "delay_seconds": 1.0
+        }},
+        {{
+        "content": "Texto del segundo mensaje si es necesario (máximo 40 palabras)",
+        "type": "information|question|call_to_action",
+        "delay_seconds": 1.5
+        }}
+    ],
+    "requires_user_input": true|false,
+    "suggested_actions": ["CREAR PEDIDO", "Ver más productos", etc.],
+    "context_summary": "Resumen breve para próxima interacción"
+    }}
+
+    REGLAS PARA DIVISIÓN DE MENSAJES:
+    1. MENSAJE ÚNICO (1): Saludos simples, respuestas cortas, despedidas
+    2. DOS MENSAJES (2): Información + pregunta/acción, explicación + clarificación
+    3. TRES MENSAJES (3): Saludo + información detallada + llamada a acción
+
+    TIPOS DE MENSAJE:
+    - "greeting": Saludos iniciales, presentaciones
+    - "information": Datos de productos, precios, especificaciones
+    - "question": Preguntas para recopilar información del cliente
+    - "call_to_action": Invitaciones a crear pedido o siguiente paso
+    - "clarification": Aclaraciones o confirmaciones
 
     CONTEXTO DE CONVERSACIÓN PREVIA:
     {conversation_context if conversation_context else "Nueva conversación"}
@@ -943,7 +949,7 @@ RESPUESTA DE IRIS:"""
                 HumanMessage(content=human_content)
             ])
             
-            return response.content.strip()
+            return json.loads(response.content.strip())
             
         except Exception as e:
             _logger.error(f"Error generando respuesta personalizada: {e}")
@@ -1020,7 +1026,7 @@ RESPUESTA DE IRIS:"""
 # Instancia global del servicio RAG
 rag_service = RAGService()
 
-async def query_rag_pipeline(query: str, business_id: int, conversation_context: str, chat_id: int) -> str:
+async def query_rag_pipeline(query: str, business_id: int, conversation_context: str, chat_id: int) -> tuple[dict, CustomerAnalysis]:
     """
     Pipeline RAG optimizado con analisis previo del cliente
 
@@ -1071,7 +1077,7 @@ async def query_rag_pipeline(query: str, business_id: int, conversation_context:
         elapsed_time = time.time() - start_time
         _logger.info(f"Pipeline RAG completado en {elapsed_time:.2f} segundos.")
 
-        return response
+        return response, customer_analysis
     except Exception as e:
         _logger.error(f"Error en pipeline RAG optimizado: {e}")
         return await rag_service._fallback_basic_pipeline(query, business_id, conversation_context)
