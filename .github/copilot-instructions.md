@@ -1,7 +1,7 @@
 # Telegram SaaS Platform - AI Coding Agent Instructions
 
 ## Project Overview
-Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product queries, automatic order detection, and catalog management.
+Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product queries, automatic order detection, catalog management, and multi-channel support (Telegram + Instagram via Manychat).
 
 ## Architecture
 
@@ -9,16 +9,18 @@ Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (R
 - **Backend**: FastAPI 0.115.0 (async) + Python 3.11
 - **Database**: PostgreSQL 15 + SQLAlchemy 2.0.36 (ORM) + Alembic (migrations)
 - **Cache/Sessions**: Redis 7 (conversation context, user sessions)
-- **Vector DB**: ChromaDB 0.5.23 (per-business product embeddings)
-- **AI**: LangChain 0.3.26 + OpenAI (GPT-4o-mini for chat, text-embedding-3-small)
-- **Telegram**: python-telegram-bot 21.9
+- **Vector DB**: ChromaDB 0.5.23 (per-business product + knowledge embeddings)
+- **AI**: LangChain 0.3.26 + OpenAI (GPT-4o-mini for chat, Whisper for audio, text-embedding-3-small)
+- **Multi-channel**: python-telegram-bot 21.9 + Manychat (Instagram integration)
 - **Deploy**: Docker Compose with health checks
 
 ### Key Architecture Decisions
 1. **Multi-tenancy via Business Model**: Each `Business` has isolated ChromaDB collections (`chroma_db/business_<id>/`), separate bot tokens, and independent product catalogs
 2. **Dual Bot Modes**: Webhooks (production) or long polling (dev) - controlled by `USE_WEBHOOKS` env var
-3. **RAG Pipeline**: User query → Redis context retrieval → ChromaDB semantic search → OpenAI response generation → Redis context update
-4. **Auto-sync Pattern**: Product CRUD operations automatically sync to ChromaDB via `_sync_product_to_vector_db()` in `product_management_service.py`
+3. **Hybrid RAG Pipeline**: Products + knowledge documents → Redis context retrieval → ChromaDB semantic search → Customer analysis → OpenAI response generation → Redis context update
+4. **Auto-sync Pattern**: Product/Knowledge CRUD operations automatically sync to ChromaDB via service layer methods
+5. **Multi-channel Support**: Shared RAG pipeline between Telegram and Instagram (via Manychat webhooks)
+6. **Audio Processing**: Whisper integration for voice message transcription with file size/duration limits
 
 ## Critical Developer Workflows
 
@@ -64,13 +66,19 @@ poetry config virtualenvs.create false  # Docker pattern
   - `BotInstance` dataclass holds per-business bot config
   - `active_bots: Dict[int, BotInstance]` global cache
   - `handle_update()` routes to RAG or command handlers
-- **rag_service.py**: RAG pipeline orchestration
+- **rag_service.py**: RAG pipeline orchestration for products + knowledge documents
   - `RAGService._should_retrieve_documents()` filters greetings/farewells to avoid unnecessary vector searches
   - `query_rag_pipeline()` main entry point for conversational queries
 - **product_management_service.py**: CRUD + ChromaDB auto-sync
   - Always call `_sync_product_to_vector_db()` after product changes
+- **knowledge_service.py**: Knowledge document CRUD + ChromaDB auto-sync
+  - `create_knowledge_document()` and `update_knowledge_document()` auto-sync to RAG
 - **order_service.py**: Intent detection for orders using LLM
   - `OrderDetectionService.detect_order_intent()` analyzes user messages
+- **customer_analysis_service.py**: Customer stage and intent analysis
+  - `CustomerAnalysisService.analyze_customer()` returns sales funnel stage and persona recommendations
+- **audio_service.py**: Whisper integration for voice transcription
+  - `download_telegram_file()` and `transcribe_audio()` handle voice messages
 
 ### Redis Context Management Pattern
 ```python
@@ -81,10 +89,10 @@ context = json.loads(redis_client.get(f"conversation_context:{chat_id}") or "[]"
 
 ### ChromaDB Multi-tenancy Pattern
 ```python
-# Each business gets isolated vector store
+# Each business gets isolated vector store for both products AND knowledge documents
 persist_directory = f"./chroma_db/business_{business_id}"
 vector_store = Chroma(
-    collection_name=f"products_{business_id}",
+    collection_name=f"products_{business_id}",  # or f"knowledge_{business_id}"
     embedding_function=self.embeddings,
     persist_directory=persist_directory
 )
@@ -97,10 +105,12 @@ vector_store = Chroma(
   - `telegram_bot_token` (unique)
   - `sales_notification_chat_id` for order alerts
   - `chatbot_enabled`, `auto_order_detection` feature flags
+  - `manychat_enabled` for Instagram integration
 - **Product**: JSONB columns for flexibility:
   - `attributes`: {"color": "red", "size": "M"}
   - `variants`: [{"price": 29.99, "stock_quantity": 10}]
   - `tags`, `keywords`: Arrays for RAG search optimization
+- **KnowledgeDocument**: FAQ/policies/services documents with categorization and auto-sync to RAG
 - **Order**: Links User + Business, stores `order_items` as JSONB
 - **User**: Telegram users with `telegram_chat_id` (NOT unique - users can exist in multiple businesses)
 
@@ -127,6 +137,11 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_datab
 - Looks up bot config from `active_bots` cache
 - Always returns 200 (Telegram requirement)
 
+### Manychat Integration (`manychat.py`)
+- Instagram webhook endpoint: `/manychat/webhook/{business_id}`
+- Shares RAG pipeline with Telegram for consistent responses
+- Requires `manychat_enabled=True` on Business model
+
 ## Configuration & Environment
 
 ### Required Env Vars (.env)
@@ -136,6 +151,11 @@ DATABASE_URL=postgresql://...       # PostgreSQL connection
 REDIS_HOST=redis                   # Container name or localhost
 USE_WEBHOOKS=false                 # true for production
 WEBHOOK_BASE_URL=https://...       # Required if USE_WEBHOOKS=true
+
+# Audio processing (Whisper)
+MAX_AUDIO_DURATION_SECONDS=120     # Voice message limit
+MAX_AUDIO_FILE_SIZE_MB=25          # File size limit
+TEMP_AUDIO_DIR=./temp_audio        # Temp directory for audio files
 ```
 
 ### Settings Pattern (`app/config.py`)
@@ -150,6 +170,9 @@ Simple class with `os.getenv()`. No Pydantic BaseSettings (kept lightweight).
 5. **RAG optimization**: `_should_retrieve_documents()` filters prevent expensive vector searches for greetings
 6. **JSONB queries**: Use `.cast(JSONB)` for filtering JSONB columns in SQLAlchemy
 7. **Docker volumes**: `chroma_db/` is mounted - persists between restarts
+8. **Audio file handling**: Use `AudioService` for Whisper transcription, auto-cleanup after 24h
+9. **Knowledge documents**: Always sync to RAG after CRUD operations via `KnowledgeService`
+10. **Customer analysis**: Use `CustomerAnalysisService.analyze_customer()` for persona-based responses
 
 ## Testing & Debugging
 
@@ -203,6 +226,8 @@ Use `/api/v1/products/` POST to create test products, then chat with bot. Check 
 3. **Product CRUD ↔ ChromaDB**: Auto-sync via `_sync_product_to_vector_db()`
 4. **Redis ↔ Conversation**: Context stored/retrieved with 24h TTL
 5. **LangChain ↔ OpenAI**: Configured in `RAGService.__init__()` with retry logic
+6. **Manychat ↔ Instagram**: Shared RAG pipeline via `/manychat/webhook/{business_id}`
+7. **Whisper ↔ Audio**: Voice transcription via `AudioService.transcribe_audio()`
 
 ## When Modifying RAG Pipeline
 
@@ -210,6 +235,8 @@ Use `/api/v1/products/` POST to create test products, then chat with bot. Check 
 2. **Changing retrieval logic**: Modify `_should_retrieve_documents()` pattern matching
 3. **Tuning responses**: Adjust `ChatOpenAI` temperature (default 0.3) or prompts in `query_rag_pipeline()`
 4. **Optimizing performance**: ChromaDB collection size grows with products - consider archiving inactive products
+5. **Customer analysis integration**: Use `CustomerAnalysisService.analyze_customer()` for persona-based prompts
+6. **Adding knowledge document types**: Update category enums and sync logic in `KnowledgeService`
 
 ## Production Deployment Notes
 
