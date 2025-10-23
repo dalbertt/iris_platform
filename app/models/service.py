@@ -77,12 +77,17 @@ class Service(Base):
     price_range_min = Column(Numeric(10, 2))  # Precio mínimo (si tiene precio variable)
     price_range_max = Column(Numeric(10, 2))  # Precio máximo (si tiene precio variable)
     
+    # Configuración de horarios (nuevo)
+    use_business_schedule = Column(Boolean, default=True)  # True = hereda horarios del negocio, False = horarios custom
+    
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     
     # Relaciones
     business = relationship("Business", back_populates="services")
+    appointments = relationship("Appointment", back_populates="service")
+    custom_schedules = relationship("ServiceSchedule", back_populates="service")
     
     def __repr__(self):
         return f"<Service(id={self.id}, name='{self.name}', duration={self.duration_minutes}min, price={self.price})>"

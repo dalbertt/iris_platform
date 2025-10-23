@@ -36,6 +36,7 @@ class CustomerIntention(Enum):
     PEDIR_PRECIOS = "pedir_precios"
     COMPARAR_OPCIONES = "comparar_opciones"
     AGENDAR_CONSULTA = "agendar_consulta"
+    AGENDAR_CITA = "agendar_cita"              # Nueva intención para servicios específicos
     EXPRESAR_OBJECION = "expresar_objecion"
     SOLICITAR_DEMO = "solicitar_demo"
     CONFIRMAR_COMPRA = "confirmar_compra"
@@ -169,6 +170,7 @@ INTENCIONES POSIBLES:
 - pedir_precios
 - comparar_opciones
 - agendar_consulta
+- agendar_cita
 - expresar_objecion
 - solicitar_demo
 - confirmar_compra
@@ -207,6 +209,11 @@ INSTRUCCIONES ESPECÍFICAS:
 - confidence_score: 0.0 a 1.0 (confianza en el análisis)
 - suggested_search_terms: términos optimizados para búsqueda vectorial
 - reasoning: máximo 100 caracteres
+
+DETECCIÓN DE CITAS:
+Si el cliente menciona palabras como "cita", "agendar", "cuando pueden", "disponibilidad", 
+"horarios", "reservar", "apartar", clasifica la intención como "agendar_cita".
+Mantén el mismo análisis de etapa y persona - esto NO afecta el embudo de ventas.
 """
     
     def _build_human_prompt(self, user_message: str, conversation_context: str) -> str:
