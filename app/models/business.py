@@ -60,6 +60,9 @@ class Business(Base):
     orders = relationship("Order", back_populates="business", cascade="all, delete-orphan")
     knowledge_documents = relationship("KnowledgeDocument", back_populates="business", cascade="all, delete-orphan")
     appointments = relationship("Appointment", back_populates="business", cascade="all, delete-orphan")
+    
+    # Relación con roles de usuarios OAuth
+    user_roles = relationship("UserBusinessRole", back_populates="business", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Business(id={self.id}, name='{self.name}', type='{self.business_type}')>"
