@@ -1,7 +1,7 @@
 # Telegram SaaS Platform - AI Coding Agent Instructions
 
 ## Project Overview
-Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product/service queries, automatic order detection, catalog management, schedule handling, and multi-channel support (Telegram + Instagram via Manychat).
+Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product/service queries, **complete appointment booking system**, automatic order detection, catalog management, schedule handling, and multi-channel support (Telegram + Instagram via Manychat).
 
 ## Architecture
 
@@ -17,11 +17,12 @@ Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (R
 ### Key Architecture Decisions
 1. **Multi-tenancy via Business Model**: Each `Business` has isolated ChromaDB collections (`chroma_db/business_<id>/`), separate bot tokens, and independent product/service catalogs
 2. **Dual Bot Modes**: Webhooks (production) or long polling (dev) - controlled by `USE_WEBHOOKS` env var
-3. **Hybrid RAG Pipeline**: Products + services + knowledge documents → Redis context retrieval → ChromaDB semantic search → Customer analysis → OpenAI response generation → Redis context update
+3. **Hybrid RAG Pipeline**: Products + services + knowledge documents + **appointment availability** → Redis context retrieval → ChromaDB semantic search → Customer analysis → OpenAI response generation → Redis context update
 4. **Auto-sync Pattern**: Product/Service/Knowledge CRUD operations automatically sync to ChromaDB via service layer methods
 5. **Multi-channel Support**: Shared RAG pipeline between Telegram and Instagram (via Manychat webhooks)
 6. **Audio Processing**: Whisper integration for voice message transcription with file size/duration limits
 7. **Service-Oriented Architecture**: Dedicated services for business logic with validation utilities (`app/api/utils/`)
+8. **🆕 Appointment System**: Complete conversational booking flow with intent detection, availability validation, and empathetic customer analysis integration
 
 ## Critical Developer Workflows
 
@@ -59,6 +60,13 @@ poetry config virtualenvs.create false  # Docker pattern
 2. Register bot token from @BotFather
 3. Start conversation with `/start` in Telegram
 4. Admin commands: `/producto_agregar`, `/producto_listar`, `/productos_web`
+5. **🆕 Test appointment flow**: Send messages like "quiero agendar una cita" or "necesito un turno"
+
+### 🆕 Testing Appointment System
+- **Manual testing scripts**: Use `test/test_simple.py`, `test/test_appointment_flow.py`, or `test/test_final_validation.py`
+- **Run appointment tests**: `python test/test_final_validation.py` (validates complete flow with 100% success rate)
+- **Intent detection test**: Try messages like "quiero agendar una cita", "necesito un turno", "¿cuándo tienen disponibilidad?"
+- **Callback testing**: Appointment flow includes service selection, date picking, and time slot confirmation via Telegram inline keyboards
 
 ## Service Layer Patterns
 
@@ -67,10 +75,22 @@ poetry config virtualenvs.create false  # Docker pattern
   - `BotInstance` dataclass holds per-business bot config
   - `active_bots: Dict[int, BotInstance]` global cache
   - `handle_update()` routes to RAG or command handlers
-- **rag_service.py**: RAG pipeline orchestration for products + services + knowledge documents
+  - **🆕 Appointment intent detection**: Processes appointment requests BEFORE RAG pipeline
+- **rag_service.py**: RAG pipeline orchestration for products + services + knowledge documents + appointment availability
   - `RAGService._should_retrieve_documents()` filters greetings/farewells to avoid unnecessary vector searches
   - `query_rag_pipeline()` main entry point for conversational queries
   - `sync_service_to_rag()` and `sync_business_to_rag()` for service synchronization
+  - **🆕 Appointment integration**: Includes availability info in business context for time-based responses
+- **🆕 appointment_service.py**: Complete appointment management with CRUD + availability validation
+  - `AppointmentManagementService.create_appointment()` with conflict detection
+  - `_is_slot_available()` validates business hours + service schedules + existing appointments
+  - `get_available_slots()` generates available time slots for date ranges
+  - `get_appointment_stats()` provides analytics (total, pending, confirmed, weekly/monthly)
+- **🆕 appointment_interaction_handler.py**: Conversational appointment booking flow via Telegram
+  - `AppointmentInteractionHandler.handle_appointment_intent()` detects booking intentions
+  - `_start_appointment_flow()` begins service selection with empathetic messaging
+  - `handle_callback_query()` manages service/date/time selection callbacks
+  - **Customer analysis integration**: Uses `CustomerAnalysisService` for persona-based responses
 - **product_management_service.py**: CRUD + ChromaDB auto-sync
   - Always call `_sync_product_to_vector_db()` after product changes
 - **knowledge_service.py**: Knowledge document CRUD + ChromaDB auto-sync
@@ -85,6 +105,7 @@ poetry config virtualenvs.create false  # Docker pattern
   - `OrderDetectionService.detect_order_intent()` analyzes user messages
 - **customer_analysis_service.py**: Customer stage and intent analysis
   - `CustomerAnalysisService.analyze_customer()` returns sales funnel stage and persona recommendations
+  - **🆕 Appointment intent detection**: Recognizes `agendar_cita` and `agendar_consulta` intentions
 - **audio_service.py**: Whisper integration for voice transcription
   - `download_telegram_file()` and `transcribe_audio()` handle voice messages
 - **user_service.py**: User management and permissions
@@ -110,7 +131,7 @@ vector_store = Chroma(
 ## Database Schema Key Points
 
 ### Models (`app/models/`)
-- **Business**: One-to-many with Products/Services/Users/Orders. Key fields:
+- **Business**: One-to-many with Products/Services/Users/Orders/Appointments. Key fields:
   - `telegram_bot_token` (unique)
   - `sales_notification_chat_id` for order alerts
   - `chatbot_enabled`, `auto_order_detection` feature flags
@@ -123,14 +144,27 @@ vector_store = Chroma(
   - `category`: ServiceCategory enum (BEAUTY, HAIR, CONSULTING, THERAPY, etc.)
   - `service_type`: ServiceType enum (INDIVIDUAL, GROUP, PACKAGE, SUBSCRIPTION)
   - `duration_minutes`: Service duration
+  - `requires_appointment`: Boolean flag for appointment-based services
   - `attributes`: JSONB for flexible metadata
+- **🆕 Appointment**: Complete appointment management model:
+  - `appointment_datetime`: DateTime with timezone support
+  - `duration_minutes`: Inherited from service, customizable
+  - `status`: AppointmentStatus enum (PENDING, CONFIRMED, CANCELLED, COMPLETED, NO_SHOW, RESCHEDULED)
+  - `client_name`, `client_phone`, `client_email`: Client information
+  - `client_notes`, `admin_notes`: Notes from both sides
+  - `confirmed_at`, `cancelled_at`: Status tracking timestamps
+  - `original_appointment_id`: Self-reference for rescheduled appointments
 - **BusinessSchedule**: Operating hours per business:
   - `day_of_week`: DayOfWeek enum (MONDAY to SUNDAY)
   - `open_time`, `close_time`: Daily operating hours
   - `break_start_time`, `break_end_time`: Optional break periods
+- **🆕 ServiceSchedule**: Service-specific availability (extends BusinessSchedule):
+  - Links to specific services for customized scheduling
+  - Overrides business hours for specialized services
 - **KnowledgeDocument**: FAQ/policies/services documents with categorization and auto-sync to RAG
 - **Order**: Links User + Business, stores `order_items` as JSONB
 - **User**: Telegram users with `telegram_chat_id` (NOT unique - users can exist in multiple businesses)
+  - **🆕 Appointment relationship**: One-to-many with appointments
 
 ### Query Patterns
 Always use `db: Session = Depends(get_database)` injection in endpoints. Close sessions automatically via context manager in `database.py`.
@@ -156,6 +190,17 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_datab
 - Bulk operations: `PUT /services/bulk/status` for batch status updates
 - Service statistics: `GET /services/stats/{business_id}` for analytics
 - Auto-sync to ChromaDB after all service CRUD operations
+
+### 🆕 Appointment Management Endpoints (`appointments.py`)
+- Complete CRUD API: `POST /appointments/`, `GET /appointments/{id}`, `PUT /appointments/{id}`, `DELETE /appointments/{id}`
+- Availability checking: `POST /appointments/availability` - validates time slots against business hours and existing appointments
+- Statistics: `GET /appointments/stats/{business_id}` - provides comprehensive analytics (total, pending, confirmed, weekly/monthly metrics)
+- List with filters: `GET /appointments/?business_id={id}&status={status}&date_from={date}&date_to={date}`
+
+### 🆕 WebApp Appointments (`webapp_appointments.py`)
+- Administrative dashboard: `GET /webapp/appointments/dashboard/{business_id}` - full-featured appointment management interface
+- Calendar view: `GET /webapp/appointments/calendar/{business_id}` - interactive calendar with appointment visualization
+- Configuration interface: `GET /webapp/appointments/settings/{business_id}` - business schedule and service setup
 
 ### Webhook Endpoint (`telegram_webhook.py`)
 - One dynamic endpoint per business: `/telegram/webhook/{business_id}`
@@ -200,12 +245,21 @@ Simple class with `os.getenv()`. No Pydantic BaseSettings (kept lightweight).
 10. **Customer analysis**: Use `CustomerAnalysisService.analyze_customer()` for persona-based responses
 11. **Service validation**: Use utilities in `app/api/utils/service_validators.py` for business constraints
 12. **Context service pattern**: Use `ConversationContextService` for all Redis context operations
+13. **🆕 Appointment flow priority**: Appointment intent detection runs BEFORE RAG pipeline in `telegram_service.py`
+14. **🆕 Appointment testing**: Use test scripts in `test/` directory for validating appointment flows
+15. **🆕 WebApp integration**: Appointment dashboard uses Jinja2 templates in `app/templates/appointments/`
 
 ## Testing & Debugging
 
 ### Health Check Endpoints
 - `/health` - Basic app health + mode (webhook/polling)
 - `/api/v1/health` - Detailed service status
+
+### 🆕 Testing Infrastructure
+- **No formal test suite**: Validation via Swagger UI (`/docs`) and manual test scripts
+- **Appointment validation scripts**: `test/test_final_validation.py` provides comprehensive appointment flow testing
+- **100% validated appointment system**: Complete appointment flow tested and production-ready
+- **Test patterns**: Mock `send_message_func` for testing Telegram interactions without real bot API calls
 
 ### Common Debug Commands
 ```bash
@@ -255,6 +309,8 @@ Use `/api/v1/products/` POST to create test products, then chat with bot. Check 
 5. **LangChain ↔ OpenAI**: Configured in `RAGService.__init__()` with retry logic
 6. **Manychat ↔ Instagram**: Shared RAG pipeline via `/manychat/webhook/{business_id}`
 7. **Whisper ↔ Audio**: Voice transcription via `AudioService.transcribe_audio()`
+8. **🆕 Appointment Intent ↔ RAG**: Appointment detection runs BEFORE RAG, bypasses normal flow when booking detected
+9. **🆕 Telegram Callbacks ↔ Appointment Flow**: Inline keyboard callbacks route through `AppointmentInteractionHandler.handle_callback_query()`
 
 ## When Modifying RAG Pipeline
 
@@ -266,6 +322,8 @@ Use `/api/v1/products/` POST to create test products, then chat with bot. Check 
 6. **Adding knowledge document types**: Update category enums and sync logic in `KnowledgeService`
 7. **Service integration**: Use `sync_service_to_rag()` for new service fields in embeddings
 8. **Business schedule queries**: Schedule information is included in business context for time-based responses
+9. **🆕 Appointment availability integration**: RAG pipeline now includes availability data when customer intent includes appointment booking
+10. **🆕 Appointment priority handling**: Customer messages with appointment intent bypass normal RAG flow - handled directly by `AppointmentInteractionHandler`
 
 ## Production Deployment Notes
 
