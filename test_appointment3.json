@@ -1,0 +1,11 @@
+{
+  "business_id": 1,
+  "user_id": 1,
+  "client_name": "Ana López",
+  "client_phone": "+5555555555",
+  "client_email": "ana.lopez@email.com",
+  "service_id": 1,
+  "appointment_datetime": "2025-10-25T09:00:00Z",
+  "duration_minutes": 45,
+  "notes": "Consulta inicial - primera vez"
+}

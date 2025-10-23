@@ -128,10 +128,10 @@ class AppointmentManagementService:
             query = query.filter(Appointment.status == filters.status)
         
         if filters.date_from:
-            query = query.filter(Appointment.appointment_date >= filters.date_from)
+            query = query.filter(func.date(Appointment.appointment_datetime) >= filters.date_from)
         
         if filters.date_to:
-            query = query.filter(Appointment.appointment_date <= filters.date_to)
+            query = query.filter(func.date(Appointment.appointment_datetime) <= filters.date_to)
         
         if filters.client_name:
             query = query.filter(Appointment.client_name.ilike(f"%{filters.client_name}%"))
@@ -140,7 +140,7 @@ class AppointmentManagementService:
         total = query.count()
         
         # Aplicar ordenamiento y paginación
-        query = query.order_by(desc(Appointment.appointment_date), desc(Appointment.appointment_time))
+        query = query.order_by(desc(Appointment.appointment_datetime))
         offset = (filters.page - 1) * filters.per_page
         appointments = query.offset(offset).limit(filters.per_page).all()
         

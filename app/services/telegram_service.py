@@ -19,6 +19,7 @@ from ..config import settings
 from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
 from app.services.conversation_context_service import conversation_context_service
 from app.services.order_interaction_handler import OrderInteractionHandler
+from app.services.appointment_interaction_handler import AppointmentInteractionHandler
 from .product_management_service import handle_product_management
 from .order_service import order_service
 from app.services.audio_service import audio_service
@@ -318,6 +319,21 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
         context.append({"role": "assistant", "content": response})
         return
 
+    # Detección de intenciones de citas ANTES del RAG pipeline
+    appointment_intent_detected = await AppointmentInteractionHandler.handle_appointment_intent(
+        user_message, 
+        chat_id, 
+        bot_instance.business_id,
+        lambda chat_id, text, reply_markup=None: send_message(
+            chat_id, text, bot_instance.telegram_api_url, reply_markup
+        )
+    )
+    
+    # Si se detectó intención de cita, no procesar con RAG
+    if appointment_intent_detected:
+        # El handler ya envió su respuesta
+        return
+
     # Procesar con RAG pipeline
     structured_response, customer_analysis = await process_with_rag(user_message, bot_instance, context, chat_id)
     _logger.info(f"Respuesta AI para {chat_id}: {structured_response}")
@@ -489,8 +505,18 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
         send_immediate_message_func=send_immediate_message
     )
     
-    # Si OrderInteractionHandler no procesó el callback, manejar otros tipos aquí
+    # Si no fue procesado por OrderInteractionHandler, intentar con AppointmentInteractionHandler
+    appointment_callback_handled = False
     if not order_callback_handled:
+        appointment_callback_handled = await AppointmentInteractionHandler.handle_callback_query(
+            callback_data=callback_data,
+            chat_id=chat_id,
+            business_id=bot_instance.business_id,
+            send_message_func=lambda chat_id, text, reply_markup=None: send_message(chat_id, text, bot_instance.telegram_api_url, reply_markup)
+        )
+    
+    # Si ningún handler procesó el callback, mostrar error
+    if not order_callback_handled and not appointment_callback_handled:
         _logger.warning(f"Callback no reconocido: {callback_data}")
         await send_message(
             chat_id,
