@@ -53,6 +53,7 @@ class User(Base):
 
     # Relaciones
     business = relationship("Business", back_populates="users")
+    appointments = relationship("Appointment", back_populates="user")
     
     def has_permission(self, permission: str) -> bool:
         """Verifica si el usuario tiene un permiso específico"""
@@ -65,6 +66,10 @@ class User(Base):
         """Verifica si puede gestionar productos"""
         _logger.info(f"Verificando permisos de gestión de productos para usuario {self.telegram_user_id} con rol {self.role}")
         return self.role in [UserRole.ADMIN, UserRole.MANAGER] or self.has_permission("manage_products")
+    
+    def can_manage_appointments(self) -> bool:
+        """Verifica si puede gestionar citas"""
+        return self.role in [UserRole.ADMIN, UserRole.MANAGER] or self.has_permission("manage_appointments")
     
     def __repr__(self):
         return f"<User(id={self.id}, telegram_id={self.telegram_user_id}, business_id={self.business_id}, role='{self.role}')>"
