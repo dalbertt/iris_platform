@@ -1,7 +1,9 @@
 from .business import Business
 from .product import Product, ProductCategory
+from .service import Service
+from .business_schedule import BusinessSchedule
 from .user import User
 from .order import Order
 from .knowledge import KnowledgeDocument
 
-__all__ = ["Business", "Product", "ProductCategory", "User", "Order", "KnowledgeDocument"]
+__all__ = ["Business", "Product", "ProductCategory", "Service", "BusinessSchedule", "User", "Order", "KnowledgeDocument"]
