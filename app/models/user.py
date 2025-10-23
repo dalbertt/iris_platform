@@ -13,21 +13,33 @@ class UserRole(enum.Enum):
     MANAGER = "manager"
     EMPLOYEE = "employee"
 
+class BusinessRole(enum.Enum):
+    """Roles para usuarios OAuth en la gestión de negocios"""
+    OWNER = "owner"        # Dueño del negocio - acceso total
+    ADMIN = "admin"        # Administrador - gestión completa
+    EMPLOYEE = "employee"  # Empleado - acceso limitado
+
 class User(Base):
     __tablename__ = "users"
     
     id = Column(Integer, primary_key=True, index=True)
     
-    # Información de Telegram
-    telegram_user_id = Column(BigInteger, nullable=False, index=True)
+    # Información de Telegram (para usuarios del bot)
+    telegram_user_id = Column(BigInteger, nullable=True, index=True)  # Ahora nullable para OAuth users
     telegram_username = Column(String(255))
     first_name = Column(String(255))
     last_name = Column(String(255))
     
-    # Información del negocio al que pertenece
-    business_id = Column(Integer, ForeignKey("businesses.id"), nullable=False)
+    # Información OAuth (para administradores de webapp)
+    google_id = Column(String(255), unique=True, nullable=True, index=True)
+    email = Column(String(255), unique=True, nullable=True, index=True)
+    name = Column(String(255))  # Nombre completo desde Google
+    avatar_url = Column(String(500))  # URL del avatar de Google
     
-    # Sistema de roles y permisos
+    # Información del negocio al que pertenece (para usuarios Telegram)
+    business_id = Column(Integer, ForeignKey("businesses.id"), nullable=True)  # Nullable para OAuth users
+    
+    # Sistema de roles y permisos (para usuarios Telegram)
     role = Column(Enum(UserRole), default=UserRole.CUSTOMER)
     permissions = Column(JSONB, default=[])  # Array de permisos específicos
     
@@ -35,6 +47,7 @@ class User(Base):
     is_blocked = Column(Boolean, default=False)
     is_premium = Column(Boolean, default=False)
     is_verified = Column(Boolean, default=False)  # Para validar identidad
+    is_oauth_user = Column(Boolean, default=False)  # Distingue usuarios OAuth vs Telegram
     
     # Configuración de chat
     language_code = Column(String(10), default="es")
@@ -54,6 +67,9 @@ class User(Base):
     # Relaciones
     business = relationship("Business", back_populates="users")
     appointments = relationship("Appointment", back_populates="user")
+    
+    # Relación con los roles de negocio (para usuarios OAuth)
+    business_roles = relationship("UserBusinessRole", back_populates="user", cascade="all, delete-orphan")
     
     def has_permission(self, permission: str) -> bool:
         """Verifica si el usuario tiene un permiso específico"""
