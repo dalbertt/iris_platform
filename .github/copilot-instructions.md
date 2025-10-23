@@ -110,7 +110,7 @@ vector_store = Chroma(
 ## Database Schema Key Points
 
 ### Models (`app/models/`)
-- **Business**: One-to-many with Products/Users/Orders. Key fields:
+- **Business**: One-to-many with Products/Services/Users/Orders. Key fields:
   - `telegram_bot_token` (unique)
   - `sales_notification_chat_id` for order alerts
   - `chatbot_enabled`, `auto_order_detection` feature flags
@@ -119,6 +119,15 @@ vector_store = Chroma(
   - `attributes`: {"color": "red", "size": "M"}
   - `variants`: [{"price": 29.99, "stock_quantity": 10}]
   - `tags`, `keywords`: Arrays for RAG search optimization
+- **Service**: Professional services with categories (BEAUTY, HEALTH, CONSULTING, etc.):
+  - `category`: ServiceCategory enum (BEAUTY, HAIR, CONSULTING, THERAPY, etc.)
+  - `service_type`: ServiceType enum (INDIVIDUAL, GROUP, PACKAGE, SUBSCRIPTION)
+  - `duration_minutes`: Service duration
+  - `attributes`: JSONB for flexible metadata
+- **BusinessSchedule**: Operating hours per business:
+  - `day_of_week`: DayOfWeek enum (MONDAY to SUNDAY)
+  - `open_time`, `close_time`: Daily operating hours
+  - `break_start_time`, `break_end_time`: Optional break periods
 - **KnowledgeDocument**: FAQ/policies/services documents with categorization and auto-sync to RAG
 - **Order**: Links User + Business, stores `order_items` as JSONB
 - **User**: Telegram users with `telegram_chat_id` (NOT unique - users can exist in multiple businesses)
@@ -131,6 +140,7 @@ Always use `db: Session = Depends(get_database)` injection in endpoints. Close s
 ### Structure (`app/api/endpoints/`)
 - All routers use prefix `/api/v1`
 - Pydantic schemas in `app/schemas/` for request/response validation
+- Validation utilities in `app/api/utils/` for business logic constraints
 - Example pattern:
 ```python
 @router.post("/products/", response_model=ProductResponse)
@@ -140,6 +150,12 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_datab
     # 3. Sync to ChromaDB (product_management_service)
     # 4. Return response
 ```
+
+### Service Management Endpoints (`service_management.py`)
+- Full CRUD for services with categories (beauty, health, consulting, etc.)
+- Bulk operations: `PUT /services/bulk/status` for batch status updates
+- Service statistics: `GET /services/stats/{business_id}` for analytics
+- Auto-sync to ChromaDB after all service CRUD operations
 
 ### Webhook Endpoint (`telegram_webhook.py`)
 - One dynamic endpoint per business: `/telegram/webhook/{business_id}`
@@ -182,6 +198,8 @@ Simple class with `os.getenv()`. No Pydantic BaseSettings (kept lightweight).
 8. **Audio file handling**: Use `AudioService` for Whisper transcription, auto-cleanup after 24h
 9. **Knowledge documents**: Always sync to RAG after CRUD operations via `KnowledgeService`
 10. **Customer analysis**: Use `CustomerAnalysisService.analyze_customer()` for persona-based responses
+11. **Service validation**: Use utilities in `app/api/utils/service_validators.py` for business constraints
+12. **Context service pattern**: Use `ConversationContextService` for all Redis context operations
 
 ## Testing & Debugging
 
@@ -246,6 +264,8 @@ Use `/api/v1/products/` POST to create test products, then chat with bot. Check 
 4. **Optimizing performance**: ChromaDB collection size grows with products - consider archiving inactive products
 5. **Customer analysis integration**: Use `CustomerAnalysisService.analyze_customer()` for persona-based prompts
 6. **Adding knowledge document types**: Update category enums and sync logic in `KnowledgeService`
+7. **Service integration**: Use `sync_service_to_rag()` for new service fields in embeddings
+8. **Business schedule queries**: Schedule information is included in business context for time-based responses
 
 ## Production Deployment Notes
 
