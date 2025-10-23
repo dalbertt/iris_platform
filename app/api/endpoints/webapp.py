@@ -148,3 +148,33 @@ async def webapp_health():
     Endpoint de salud para la webapp
     """
     return {"status": "ok", "app": "Business Manager TWA"}
+
+@router.get("/webapp/services", response_class=HTMLResponse)
+async def get_services_webapp(
+    request: Request,
+    business_id: int = Query(default=1, description="ID del negocio"),
+    db: Session = Depends(get_database)
+):
+    """
+    Sirve la página de gestión de servicios
+    """
+    logger.info(f"Accediendo a gestión de servicios del negocio ID: {business_id}")
+    try:
+        # Obtener información del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            # Si no encuentra el negocio, usar datos de ejemplo
+            business = type('Business', (), {
+                'name': 'Mi Negocio',
+                'description': 'Gestión de servicios',
+                'id': business_id
+            })()
+        
+        return templates.TemplateResponse("services/manage.html", {
+            "request": request,
+            "business": business
+        })
+        
+    except Exception as e:
+        logger.error(f"Error sirviendo webapp de servicios: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")

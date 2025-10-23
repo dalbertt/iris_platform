@@ -1,17 +1,26 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func
-from typing import List
+from sqlalchemy import func, and_, or_
+from typing import List, Optional
 from app.database import get_database
-from app.models.service import Service
+from app.models.service import Service, ServiceStatus, ServiceCategory, ServiceType
 from app.models.business import Business
 from app.schemas.service import ServiceCreate, ServiceResponse, ServiceListResponse, ServiceUpdate
+from app.schemas.service_bulk import BulkStatusUpdate, BulkServiceResponse, ServiceStatsResponse
 from app.services.rag_service import sync_service_to_rag, remove_service_from_rag
+from app.api.utils.service_validators import (
+    validate_business_exists_and_active,
+    validate_service_ownership,
+    validate_service_business_constraints,
+    validate_service_name_uniqueness,
+    validate_bulk_operation_limits,
+    ServiceValidationError
+)
 import logging
 
 _logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/services", tags=["Services"])
+router = APIRouter(prefix="/services", tags=["Service Management"])
 
 @router.post("/", response_model=ServiceResponse, status_code=status.HTTP_201_CREATED)
 def create_service(
@@ -19,17 +28,24 @@ def create_service(
     db: Session = Depends(get_database)
 ):
     """
-    Crear un nuevo servicio para un negocio.
-    Incluye validación de business_id y multi-tenancy.
+    Crear un nuevo servicio para un negocio con validaciones avanzadas.
+    
+    - Valida que el business existe y está activo
+    - Valida que el nombre del servicio es único
+    - Valida constraints de negocio
+    - Sincroniza automáticamente con RAG
     """
     try:
-        # Validar que el business_id existe
-        business = db.query(Business).filter(Business.id == service_in.business_id).first()
-        if not business:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Business con ID {service_in.business_id} no encontrado"
-            )
+        _logger.info(f"Creando servicio '{service_in.name}' para business {service_in.business_id}")
+        
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(service_in.business_id, db)
+        
+        # Validar constraints específicos del negocio
+        validate_service_business_constraints(service_in.dict(), business)
+        
+        # Validar unicidad del nombre
+        validate_service_name_uniqueness(service_in.name, service_in.business_id, db)
         
         # Crear el servicio
         service = Service(
@@ -63,7 +79,7 @@ def create_service(
         
         _logger.info(f"Servicio creado exitosamente: ID={service.id}, Business={service.business_id}, Name='{service.name}'")
         
-        # Auto-sync con RAG (Fase 2)
+        # Auto-sync con RAG
         try:
             sync_service_to_rag(service)
             _logger.info(f"Servicio {service.id} sincronizado con RAG exitosamente")
@@ -73,41 +89,79 @@ def create_service(
         
         return service
         
+    except ServiceValidationError as e:
+        _logger.warning(f"Error de validación creando servicio: {e.message}")
+        raise HTTPException(status_code=e.status_code, detail=e.message)
     except Exception as e:
         db.rollback()
-        _logger.error(f"Error creando servicio: {str(e)}")
+        _logger.error(f"Error inesperado creando servicio: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error interno del servidor: {str(e)}"
+            detail="Error interno del servidor al crear el servicio"
         )
 
 @router.get("/", response_model=ServiceListResponse)
 def list_services(
     business_id: int,
-    page: int = 1,
-    per_page: int = 10,
+    page: int = Query(1, ge=1, description="Número de página"),
+    per_page: int = Query(10, ge=1, le=100, description="Servicios por página"),
+    status: Optional[ServiceStatus] = Query(None, description="Filtrar por estado"),
+    category: Optional[ServiceCategory] = Query(None, description="Filtrar por categoría"),
+    service_type: Optional[ServiceType] = Query(None, description="Filtrar por tipo"),
+    search: Optional[str] = Query(None, description="Búsqueda en nombre y descripción"),
+    featured_only: bool = Query(False, description="Solo servicios destacados"),
+    available_online: Optional[bool] = Query(None, description="Filtrar por disponibilidad online"),
     db: Session = Depends(get_database)
 ):
     """
-    Listar servicios de un negocio específico.
-    Implementa paginación y aislamiento multi-tenant.
+    Listar servicios de un negocio con filtros avanzados y paginación.
+    
+    - Valida que el business existe y está activo
+    - Múltiples filtros: estado, categoría, tipo, búsqueda de texto
+    - Paginación con límites razonables
+    - Aislamiento multi-tenant garantizado
     """
     try:
-        # Validar que el business_id existe
-        business = db.query(Business).filter(Business.id == business_id).first()
-        if not business:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Business con ID {business_id} no encontrado"
-            )
+        _logger.info(f"Listando servicios para business {business_id} con filtros")
+        
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
         
         # Calcular offset para paginación
         offset = (page - 1) * per_page
         
-        # Query con filtro por business_id (multi-tenancy)
+        # Query base con filtro por business_id (multi-tenancy)
         query = db.query(Service).filter(Service.business_id == business_id)
         
-        # Obtener total de registros
+        # Aplicar filtros opcionales
+        if status:
+            query = query.filter(Service.status == status)
+        
+        if category:
+            query = query.filter(Service.category == category)
+            
+        if service_type:
+            query = query.filter(Service.service_type == service_type)
+            
+        if featured_only:
+            query = query.filter(Service.is_featured == True)
+            
+        if available_online is not None:
+            query = query.filter(Service.is_available_online == available_online)
+            
+        if search:
+            search_term = f"%{search}%"
+            query = query.filter(
+                or_(
+                    Service.name.ilike(search_term),
+                    Service.description.ilike(search_term)
+                )
+            )
+        
+        # Ordenar por featured primero, luego por nombre
+        query = query.order_by(Service.is_featured.desc(), Service.name)
+        
+        # Obtener total de registros con filtros aplicados
         total = query.count()
         
         # Obtener servicios paginados
@@ -116,7 +170,7 @@ def list_services(
         # Calcular páginas totales
         total_pages = (total + per_page - 1) // per_page
         
-        _logger.info(f"Servicios listados: Business={business_id}, Total={total}, Page={page}")
+        _logger.info(f"Servicios listados exitosamente: Business={business_id}, Total={total}, Page={page}, Filters applied")
         
         return ServiceListResponse(
             services=services,
@@ -126,13 +180,11 @@ def list_services(
             total_pages=total_pages
         )
         
-    except HTTPException:
-        raise
     except Exception as e:
-        _logger.error(f"Error listando servicios: {str(e)}")
+        _logger.error(f"Error listando servicios para business {business_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error interno del servidor: {str(e)}"
+            detail="Error interno del servidor al listar servicios"
         )
 
 @router.get("/{service_id}", response_model=ServiceResponse)
@@ -142,31 +194,30 @@ def get_service(
     db: Session = Depends(get_database)
 ):
     """
-    Obtener un servicio específico.
-    Incluye validación de multi-tenancy via business_id.
+    Obtener un servicio específico con validaciones avanzadas.
+    
+    - Valida que el business existe y está activo
+    - Valida ownership del servicio (multi-tenancy)
+    - Manejo de errores específico
     """
     try:
-        # Query con filtro por business_id para asegurar multi-tenancy
-        service = db.query(Service).filter(
-            Service.id == service_id,
-            Service.business_id == business_id
-        ).first()
+        _logger.info(f"Obteniendo servicio {service_id} para business {business_id}")
         
-        if not service:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Servicio con ID {service_id} no encontrado para el business {business_id}"
-            )
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Validar ownership del servicio
+        service = validate_service_ownership(service_id, business_id, db)
         
         return service
         
     except HTTPException:
         raise
     except Exception as e:
-        _logger.error(f"Error obteniendo servicio: {str(e)}")
+        _logger.error(f"Error inesperado obteniendo servicio {service_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error interno del servidor: {str(e)}"
+            detail="Error interno del servidor al obtener el servicio"
         )
 
 @router.put("/{service_id}", response_model=ServiceResponse)
@@ -177,24 +228,49 @@ def update_service(
     db: Session = Depends(get_database)
 ):
     """
-    Actualizar un servicio específico.
-    Incluye auto-sync con RAG y validación de multi-tenancy.
+    Actualizar un servicio específico con validaciones avanzadas.
+    
+    - Valida que el business existe y está activo
+    - Valida ownership del servicio (multi-tenancy)
+    - Valida constraints de negocio para los nuevos datos
+    - Valida unicidad de nombre si se actualiza
+    - Sincroniza automáticamente con RAG
     """
     try:
-        # Buscar servicio con validación de multi-tenancy
-        service = db.query(Service).filter(
-            Service.id == service_id,
-            Service.business_id == business_id
-        ).first()
+        _logger.info(f"Actualizando servicio {service_id} para business {business_id}")
         
-        if not service:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Servicio con ID {service_id} no encontrado para el business {business_id}"
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Validar ownership del servicio
+        service = validate_service_ownership(service_id, business_id, db)
+        
+        # Preparar datos de actualización
+        update_data = service_update.dict(exclude_unset=True)
+        
+        # Validar constraints de negocio para los nuevos datos
+        if update_data:
+            # Combinar datos actuales con actualizaciones para validación completa
+            full_data = {
+                "duration_minutes": getattr(service, "duration_minutes", 0),
+                "price": getattr(service, "price", 0),
+                "has_variable_pricing": getattr(service, "has_variable_pricing", False),
+                "price_range_min": getattr(service, "price_range_min", None),
+                "price_range_max": getattr(service, "price_range_max", None),
+                **update_data
+            }
+            validate_service_business_constraints(full_data, business)
+        
+        # Validar unicidad de nombre si se está actualizando
+        if "name" in update_data:
+            validate_service_name_uniqueness(
+                update_data["name"], 
+                business_id, 
+                db, 
+                exclude_service_id=service_id
             )
         
-        # Actualizar campos proporcionados
-        update_data = service_update.dict(exclude_unset=True)
+        # Aplicar actualizaciones
         for field, value in update_data.items():
             setattr(service, field, value)
         
@@ -209,17 +285,21 @@ def update_service(
             _logger.info(f"Servicio {service.id} re-sincronizado con RAG exitosamente")
         except Exception as e:
             _logger.warning(f"Error re-sincronizando servicio {service.id} con RAG: {e}")
+            # No fallar la actualización por errores de RAG
         
         return service
         
+    except ServiceValidationError as e:
+        _logger.warning(f"Error de validación actualizando servicio {service_id}: {e.message}")
+        raise HTTPException(status_code=e.status_code, detail=e.message)
     except HTTPException:
         raise
     except Exception as e:
         db.rollback()
-        _logger.error(f"Error actualizando servicio: {str(e)}")
+        _logger.error(f"Error inesperado actualizando servicio {service_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error interno del servidor: {str(e)}"
+            detail="Error interno del servidor al actualizar el servicio"
         )
 
 @router.delete("/{service_id}")
@@ -229,21 +309,21 @@ def delete_service(
     db: Session = Depends(get_database)
 ):
     """
-    Eliminar un servicio específico.
-    Incluye remoción automática del RAG y validación de multi-tenancy.
+    Eliminar un servicio específico con validaciones avanzadas.
+    
+    - Valida que el business existe y está activo
+    - Valida ownership del servicio (multi-tenancy)
+    - Remueve automáticamente del RAG
+    - Manejo de errores específico
     """
     try:
-        # Buscar servicio con validación de multi-tenancy
-        service = db.query(Service).filter(
-            Service.id == service_id,
-            Service.business_id == business_id
-        ).first()
+        _logger.info(f"Eliminando servicio {service_id} para business {business_id}")
         
-        if not service:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Servicio con ID {service_id} no encontrado para el business {business_id}"
-            )
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Validar ownership del servicio
+        service = validate_service_ownership(service_id, business_id, db)
         
         # Eliminar de la base de datos
         db.delete(service)
@@ -257,6 +337,7 @@ def delete_service(
             _logger.info(f"Servicio {service_id} removido del RAG exitosamente")
         except Exception as e:
             _logger.warning(f"Error removiendo servicio {service_id} del RAG: {e}")
+            # No fallar la eliminación por errores de RAG
         
         return {"message": f"Servicio {service_id} eliminado exitosamente"}
         
@@ -264,8 +345,214 @@ def delete_service(
         raise
     except Exception as e:
         db.rollback()
-        _logger.error(f"Error eliminando servicio: {str(e)}")
+        _logger.error(f"Error inesperado eliminando servicio {service_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error interno del servidor: {str(e)}"
+            detail="Error interno del servidor al eliminar el servicio"
+        )
+
+# ===============================
+# ENDPOINTS DE OPERACIONES EN LOTE
+# ===============================
+# ===============================
+# ENDPOINTS DE OPERACIONES EN LOTE
+# ===============================
+
+@router.put("/bulk/status", response_model=BulkServiceResponse)
+def bulk_update_status(
+    bulk_update: BulkStatusUpdate,
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Actualizar el estado de múltiples servicios en lote.
+    
+    - Valida que el business existe y está activo
+    - Valida ownership de todos los servicios
+    - Límite de 50 servicios por operación
+    - Sincroniza cambios con RAG automáticamente
+    """
+    try:
+        _logger.info(f"Actualizando estado en lote para {len(bulk_update.service_ids)} servicios")
+        
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Validar límites y ownership de los servicios
+        services = validate_bulk_operation_limits(bulk_update.service_ids, business_id, db)
+        
+        success_ids = []
+        failed_operations = []
+        
+        for service in services:
+            try:
+                old_status = service.status
+                service.status = bulk_update.new_status
+                
+                # Sincronizar con RAG si hay cambios de estado significativos
+                if old_status != bulk_update.new_status:
+                    if bulk_update.new_status == ServiceStatus.SUSPENDED:
+                        # Remover del RAG si se suspende
+                        remove_service_from_rag(service.id, business_id)
+                    else:
+                        # Sincronizar/actualizar en RAG
+                        sync_service_to_rag(service)
+                
+                success_ids.append(service.id)
+                
+            except Exception as e:
+                failed_operations.append({
+                    "service_id": service.id,
+                    "error": str(e)
+                })
+                _logger.warning(f"Error actualizando servicio {service.id}: {e}")
+        
+        # Commit solo si hubo al menos un éxito
+        if success_ids:
+            db.commit()
+            _logger.info(f"Actualización en lote exitosa: {len(success_ids)} servicios actualizados")
+        else:
+            db.rollback()
+        
+        return BulkServiceResponse(
+            success=success_ids,
+            failed=failed_operations,
+            message=f"Operación completada. {len(success_ids)} exitosos, {len(failed_operations)} fallidos"
+        )
+        
+    except Exception as e:
+        db.rollback()
+        _logger.error(f"Error en operación bulk: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error interno del servidor en operación en lote"
+        )
+
+@router.delete("/bulk", response_model=BulkServiceResponse)
+def bulk_delete_services(
+    service_ids: List[int],
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Eliminar múltiples servicios en lote.
+    
+    - Valida que el business existe y está activo
+    - Valida ownership de todos los servicios
+    - Límite de 50 servicios por operación
+    - Remueve automáticamente del RAG
+    """
+    try:
+        _logger.info(f"Eliminando en lote {len(service_ids)} servicios")
+        
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Validar límites y ownership de los servicios
+        services = validate_bulk_operation_limits(service_ids, business_id, db)
+        
+        success_ids = []
+        failed_operations = []
+        
+        for service in services:
+            try:
+                # Eliminar de la base de datos
+                db.delete(service)
+                
+                # Remover del RAG
+                remove_service_from_rag(service.id, business_id)
+                
+                success_ids.append(service.id)
+                
+            except Exception as e:
+                failed_operations.append({
+                    "service_id": service.id,
+                    "error": str(e)
+                })
+                _logger.warning(f"Error eliminando servicio {service.id}: {e}")
+        
+        # Commit solo si hubo al menos un éxito
+        if success_ids:
+            db.commit()
+            _logger.info(f"Eliminación en lote exitosa: {len(success_ids)} servicios eliminados")
+        else:
+            db.rollback()
+        
+        return BulkServiceResponse(
+            success=success_ids,
+            failed=failed_operations,
+            message=f"Eliminación completada. {len(success_ids)} exitosos, {len(failed_operations)} fallidos"
+        )
+        
+    except Exception as e:
+        db.rollback()
+        _logger.error(f"Error en eliminación bulk: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error interno del servidor en eliminación en lote"
+        )
+
+# ===============================
+# ENDPOINTS DE ESTADÍSTICAS
+# ===============================
+
+@router.get("/stats", response_model=ServiceStatsResponse)
+def get_service_stats(
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Obtener estadísticas detalladas de servicios para un business.
+    
+    - Conteos por estado, categoría y tipo
+    - Información de servicios destacados
+    - Útil para dashboards y reportes
+    """
+    try:
+        _logger.info(f"Obteniendo estadísticas de servicios para business {business_id}")
+        
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Query base para servicios del business
+        base_query = db.query(Service).filter(Service.business_id == business_id)
+        
+        # Conteos por estado
+        total_services = base_query.count()
+        active_services = base_query.filter(Service.status == ServiceStatus.ACTIVE).count()
+        inactive_services = base_query.filter(Service.status == ServiceStatus.INACTIVE).count()
+        suspended_services = base_query.filter(Service.status == ServiceStatus.SUSPENDED).count()
+        
+        # Conteos por categoría
+        category_counts = {}
+        for category in ServiceCategory:
+            count = base_query.filter(Service.category == category).count()
+            if count > 0:
+                category_counts[category.value] = count
+        
+        # Conteos por tipo
+        type_counts = {}
+        for service_type in ServiceType:
+            count = base_query.filter(Service.service_type == service_type).count()
+            if count > 0:
+                type_counts[service_type.value] = count
+        
+        # Servicios destacados
+        featured_services = base_query.filter(Service.is_featured == True).count()
+        
+        return ServiceStatsResponse(
+            total_services=total_services,
+            active_services=active_services,
+            inactive_services=inactive_services,
+            suspended_services=suspended_services,
+            by_category=category_counts,
+            by_type=type_counts,
+            featured_services=featured_services
+        )
+        
+    except Exception as e:
+        _logger.error(f"Error obteniendo estadísticas para business {business_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error interno del servidor al obtener estadísticas"
         )
