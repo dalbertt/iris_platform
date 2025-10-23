@@ -54,6 +54,8 @@ class Business(Base):
     
     # Relaciones
     products = relationship("Product", back_populates="business", cascade="all, delete-orphan")
+    services = relationship("Service", back_populates="business", cascade="all, delete-orphan")
+    schedules = relationship("BusinessSchedule", back_populates="business", cascade="all, delete-orphan")
     users = relationship("User", back_populates="business", cascade="all, delete-orphan")
     orders = relationship("Order", back_populates="business", cascade="all, delete-orphan")
     knowledge_documents = relationship("KnowledgeDocument", back_populates="business", cascade="all, delete-orphan")
