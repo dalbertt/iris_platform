@@ -215,6 +215,92 @@ class RAGService:
         
         return "\n".join(doc_sections)
     
+    def _create_service_document(self, service) -> str:
+        """Convierte un servicio de SQL a texto para embeddings optimizado para RAG"""
+        doc_sections = [
+            f"🔧 SERVICIO: {service.name}",
+            f"💰 Precio: ${service.price}",
+            f"⏱️ Duración: {service.duration_formatted}",
+            f"📂 Categoría: {service.category.value.title()}",
+            f"👥 Tipo: {service.service_type.value.title()}",
+            f"📊 Estado: {service.status.value.title()}"
+        ]
+        
+        if service.description:
+            doc_sections.append(f"📝 Descripción: {service.description}")
+        
+        # Información de disponibilidad y configuración
+        availability_info = []
+        if service.is_available_online:
+            availability_info.append("disponible online")
+        else:
+            availability_info.append("presencial únicamente")
+            
+        if service.requires_appointment:
+            availability_info.append("requiere cita previa")
+        else:
+            availability_info.append("sin cita previa")
+            
+        if service.max_participants > 1:
+            availability_info.append(f"hasta {service.max_participants} participantes")
+        else:
+            availability_info.append("servicio individual")
+            
+        doc_sections.append(f"🎯 Modalidad: {', '.join(availability_info)}")
+        
+        # Información de precios variables
+        if service.has_variable_pricing and service.price_range_min and service.price_range_max:
+            doc_sections.append(f"💵 Rango de precios: ${service.price_range_min} - ${service.price_range_max}")
+        
+        # Requisitos y preparación
+        if service.requirements:
+            doc_sections.append(f"📋 Requisitos: {service.requirements}")
+            
+        if service.preparation_instructions:
+            doc_sections.append(f"⚠️ Preparación previa: {service.preparation_instructions}")
+        
+        # Atributos adicionales del servicio
+        if service.attributes:
+            attributes_text = "🔧 Características: " + ", ".join([
+                f"{key}: {value}" for key, value in service.attributes.items()
+            ])
+            doc_sections.append(attributes_text)
+        
+        # Variantes del servicio (diferentes niveles de servicio)
+        if service.variants and len(service.variants) > 0:
+            doc_sections.append("🎨 Variantes del servicio:")
+            for i, variant in enumerate(service.variants, start=1):
+                variant_info = f"  Opción {i}:"
+                
+                if variant.get("name"):
+                    variant_info += f" {variant['name']};"
+                
+                if variant.get("duration"):
+                    variant_info += f" Duración: {variant['duration']} min;"
+                
+                if variant.get("price"):
+                    variant_info += f" Precio: ${variant['price']};"
+                
+                if variant.get("description"):
+                    variant_info += f" {variant['description']};"
+                
+                # Limpiar punto y coma final
+                variant_info = variant_info.rstrip(";")
+                doc_sections.append(variant_info)
+        
+        # Tags y palabras clave para mejorar búsqueda
+        if service.tags:
+            doc_sections.append(f"🏷️ Categorías: {', '.join(service.tags)}")
+            
+        if service.keywords:
+            doc_sections.append(f"🔍 Palabras clave: {', '.join(service.keywords)}")
+        
+        # Indicador de servicio destacado
+        if service.is_featured:
+            doc_sections.append("⭐ SERVICIO DESTACADO")
+        
+        return "\n".join(doc_sections)
+    
     def create_vector_store(self, business_id: int):
         vector_store_key = f"business_{business_id}"
         persist_directory = f"./chroma_db/business_{business_id}"
@@ -435,6 +521,110 @@ class RAGService:
         except Exception as e:
             _logger.error(f"Error sincronizando documento de conocimiento {knowledge_doc.id}: {e}")
 
+    def sync_service_to_vector_db(self, service):
+        """Sincroniza un servicio individual al vector DB"""
+        _logger.info(f"Sincronizando servicio '{service.name}' al vector DB...")
+        vector_store = self.get_vector_store(service.business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró vector store para negocio {service.business_id}. No se puede sincronizar el servicio.")
+            return None
+
+        try:
+            # Eliminar versión anterior si existe
+            existing_docs = vector_store.get(
+                where={"$and": [{"service_id": {"$eq": service.id}}, {"type": {"$eq": "service"}}]}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del servicio {service.id}")
+
+            # Solo sincronizar servicios activos
+            if service.status.value != "ACTIVE":
+                _logger.info(f"Servicio {service.id} no está activo (estado: {service.status.value}), no se sincronizará")
+                return
+
+            # Crear documento para el servicio
+            doc_text = self._create_service_document(service)
+
+            metadata = {
+                "type": "service",
+                "service_id": service.id,
+                "business_id": service.business_id,
+                "name": service.name,
+                "price": float(service.price),
+                "duration_minutes": service.duration_minutes,
+                "category": service.category.value,
+                "service_type": service.service_type.value,
+                "status": service.status.value,
+                "is_available_online": service.is_available_online,
+                "requires_appointment": service.requires_appointment,
+                "max_participants": service.max_participants,
+            }
+
+            # Información de precios variables
+            if service.has_variable_pricing:
+                metadata["has_variable_pricing"] = True
+                if service.price_range_min:
+                    metadata["price_range_min"] = float(service.price_range_min)
+                if service.price_range_max:
+                    metadata["price_range_max"] = float(service.price_range_max)
+            else:
+                metadata["has_variable_pricing"] = False
+
+            # Información de variantes
+            if service.variants and len(service.variants) > 0:
+                metadata["has_variants"] = True
+                metadata["variant_count"] = len(service.variants)
+                
+                # Extraer precios de variantes si existen
+                variant_prices = [float(v.get("price", 0)) for v in service.variants if v.get("price") is not None]
+                if variant_prices:
+                    metadata["min_variant_price"] = min(variant_prices)
+                    metadata["max_variant_price"] = max(variant_prices)
+                    
+                # Extraer duraciones de variantes si existen
+                variant_durations = [int(v.get("duration", 0)) for v in service.variants if v.get("duration") is not None]
+                if variant_durations:
+                    metadata["min_variant_duration"] = min(variant_durations)
+                    metadata["max_variant_duration"] = max(variant_durations)
+            else:
+                metadata["has_variants"] = False
+                metadata["variant_count"] = 0
+
+            # Tags y keywords para mejorar búsqueda
+            if service.tags:
+                metadata["tags"] = ", ".join(service.tags)
+            else:
+                metadata["tags"] = ""
+                
+            if service.keywords:
+                metadata["keywords"] = ", ".join(service.keywords)
+            else:
+                metadata["keywords"] = ""
+
+            # Servicio destacado
+            metadata["is_featured"] = service.is_featured
+
+            document = Document(
+                page_content=doc_text,
+                metadata=metadata
+            )
+
+            filtered_documents = filter_complex_metadata([document])
+            
+            # Crear chunks si es necesario
+            text_splitter = self._get_optimized_text_splitter()
+            split_documents = text_splitter.split_documents(filtered_documents)
+
+            # Agregar al vector store
+            vector_store.add_documents(split_documents)
+            _logger.info(f"Servicio {service.id} sincronizado exitosamente al vector DB")
+            
+        except Exception as e:
+            _logger.error(f"Error sincronizando servicio {service.id}: {e}")
+
     def remove_product_from_vector_db(self, product_id: int, business_id: int):
         """Elimina un producto del vector DB"""
         vector_store = self.get_vector_store(business_id)
@@ -497,6 +687,28 @@ class RAGService:
                 
         except Exception as e:
             _logger.error(f"Error eliminando documento de conocimiento {knowledge_id}: {e}")
+
+    def remove_service_from_vector_db(self, service_id: int, business_id: int):
+        """Elimina un servicio del vector DB"""
+        vector_store = self.get_vector_store(business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró vector store para negocio {business_id}")
+            return None
+
+        try:
+            existing_docs = vector_store.get(
+                where={"$and": [{"service_id": {"$eq": service_id}}, {"type": {"$eq": "service"}}]}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Servicio {service_id} eliminado del vector DB")
+            else:
+                _logger.info(f"No se encontraron documentos para eliminar del servicio {service_id}")
+                
+        except Exception as e:
+            _logger.error(f"Error eliminando servicio {service_id}: {e}")
 
     async def retrieve_for_order_extraction(self, query: str, business_id: int, k: int = 20) -> list[Document]:
         """
@@ -1127,6 +1339,10 @@ def sync_product_to_rag(product: Product):
     """Sincroniza producto individual al RAG (llamar al crear/actualizar)"""
     rag_service.sync_product_to_vector_db(product)
 
+def sync_service_to_rag(service):
+    """Sincroniza servicio individual al RAG (llamar al crear/actualizar)"""
+    rag_service.sync_service_to_vector_db(service)
+
 def sync_business_to_rag(business: Business):
     """Sincroniza negocio al RAG (llamar al crear/actualizar)"""
     rag_service.sync_business_to_vector_db(business)
@@ -1134,6 +1350,10 @@ def sync_business_to_rag(business: Business):
 def remove_product_from_rag(product_id: int, business_id: int):
     """Elimina producto del RAG (llamar al eliminar)"""
     rag_service.remove_product_from_vector_db(product_id, business_id)
+
+def remove_service_from_rag(service_id: int, business_id: int):
+    """Elimina servicio del RAG (llamar al eliminar)"""
+    rag_service.remove_service_from_vector_db(service_id, business_id)
 
 def remove_business_from_rag(business_id: int):
     """Elimina negocio del RAG (llamar al eliminar)"""

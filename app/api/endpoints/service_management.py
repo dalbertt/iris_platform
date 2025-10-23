@@ -5,7 +5,8 @@ from typing import List
 from app.database import get_database
 from app.models.service import Service
 from app.models.business import Business
-from app.schemas.service import ServiceCreate, ServiceResponse, ServiceListResponse
+from app.schemas.service import ServiceCreate, ServiceResponse, ServiceListResponse, ServiceUpdate
+from app.services.rag_service import sync_service_to_rag, remove_service_from_rag
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -62,8 +63,13 @@ def create_service(
         
         _logger.info(f"Servicio creado exitosamente: ID={service.id}, Business={service.business_id}, Name='{service.name}'")
         
-        # TODO: En Fase 2 - Sincronizar con RAG
-        # sync_service_to_rag(service)
+        # Auto-sync con RAG (Fase 2)
+        try:
+            sync_service_to_rag(service)
+            _logger.info(f"Servicio {service.id} sincronizado con RAG exitosamente")
+        except Exception as e:
+            _logger.warning(f"Error sincronizando servicio {service.id} con RAG: {e}")
+            # No fallar la creación por error de sincronización RAG
         
         return service
         
@@ -158,6 +164,107 @@ def get_service(
         raise
     except Exception as e:
         _logger.error(f"Error obteniendo servicio: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error interno del servidor: {str(e)}"
+        )
+
+@router.put("/{service_id}", response_model=ServiceResponse)
+def update_service(
+    service_id: int,
+    service_update: ServiceUpdate,
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Actualizar un servicio específico.
+    Incluye auto-sync con RAG y validación de multi-tenancy.
+    """
+    try:
+        # Buscar servicio con validación de multi-tenancy
+        service = db.query(Service).filter(
+            Service.id == service_id,
+            Service.business_id == business_id
+        ).first()
+        
+        if not service:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Servicio con ID {service_id} no encontrado para el business {business_id}"
+            )
+        
+        # Actualizar campos proporcionados
+        update_data = service_update.dict(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(service, field, value)
+        
+        db.commit()
+        db.refresh(service)
+        
+        _logger.info(f"Servicio actualizado exitosamente: ID={service.id}, Business={service.business_id}")
+        
+        # Auto-sync con RAG
+        try:
+            sync_service_to_rag(service)
+            _logger.info(f"Servicio {service.id} re-sincronizado con RAG exitosamente")
+        except Exception as e:
+            _logger.warning(f"Error re-sincronizando servicio {service.id} con RAG: {e}")
+        
+        return service
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        _logger.error(f"Error actualizando servicio: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error interno del servidor: {str(e)}"
+        )
+
+@router.delete("/{service_id}")
+def delete_service(
+    service_id: int,
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Eliminar un servicio específico.
+    Incluye remoción automática del RAG y validación de multi-tenancy.
+    """
+    try:
+        # Buscar servicio con validación de multi-tenancy
+        service = db.query(Service).filter(
+            Service.id == service_id,
+            Service.business_id == business_id
+        ).first()
+        
+        if not service:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Servicio con ID {service_id} no encontrado para el business {business_id}"
+            )
+        
+        # Eliminar de la base de datos
+        db.delete(service)
+        db.commit()
+        
+        _logger.info(f"Servicio eliminado exitosamente: ID={service_id}, Business={business_id}")
+        
+        # Remover del RAG
+        try:
+            remove_service_from_rag(service_id, business_id)
+            _logger.info(f"Servicio {service_id} removido del RAG exitosamente")
+        except Exception as e:
+            _logger.warning(f"Error removiendo servicio {service_id} del RAG: {e}")
+        
+        return {"message": f"Servicio {service_id} eliminado exitosamente"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        _logger.error(f"Error eliminando servicio: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error interno del servidor: {str(e)}"
