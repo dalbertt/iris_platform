@@ -92,12 +92,15 @@ class Appointment(Base):
     @property
     def is_upcoming(self) -> bool:
         """Verifica si la cita es futura"""
-        return self.appointment_datetime > datetime.now()
+        from datetime import timezone
+        now = datetime.now(timezone.utc)
+        return self.appointment_datetime > now
     
     @property
     def is_today(self) -> bool:
         """Verifica si la cita es hoy"""
-        today = datetime.now().date()
+        from datetime import timezone
+        today = datetime.now(timezone.utc).date()
         return self.appointment_datetime.date() == today
     
     @property
