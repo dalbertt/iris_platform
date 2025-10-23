@@ -1,7 +1,7 @@
 # Telegram SaaS Platform - AI Coding Agent Instructions
 
 ## Project Overview
-Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product queries, automatic order detection, catalog management, and multi-channel support (Telegram + Instagram via Manychat).
+Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product/service queries, automatic order detection, catalog management, schedule handling, and multi-channel support (Telegram + Instagram via Manychat).
 
 ## Architecture
 
@@ -9,18 +9,19 @@ Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (R
 - **Backend**: FastAPI 0.115.0 (async) + Python 3.11
 - **Database**: PostgreSQL 15 + SQLAlchemy 2.0.36 (ORM) + Alembic (migrations)
 - **Cache/Sessions**: Redis 7 (conversation context, user sessions)
-- **Vector DB**: ChromaDB 0.5.23 (per-business product + knowledge embeddings)
+- **Vector DB**: ChromaDB 0.5.23 (per-business product + service + knowledge embeddings)
 - **AI**: LangChain 0.3.26 + OpenAI (GPT-4o-mini for chat, Whisper for audio, text-embedding-3-small)
 - **Multi-channel**: python-telegram-bot 21.9 + Manychat (Instagram integration)
 - **Deploy**: Docker Compose with health checks
 
 ### Key Architecture Decisions
-1. **Multi-tenancy via Business Model**: Each `Business` has isolated ChromaDB collections (`chroma_db/business_<id>/`), separate bot tokens, and independent product catalogs
+1. **Multi-tenancy via Business Model**: Each `Business` has isolated ChromaDB collections (`chroma_db/business_<id>/`), separate bot tokens, and independent product/service catalogs
 2. **Dual Bot Modes**: Webhooks (production) or long polling (dev) - controlled by `USE_WEBHOOKS` env var
-3. **Hybrid RAG Pipeline**: Products + knowledge documents → Redis context retrieval → ChromaDB semantic search → Customer analysis → OpenAI response generation → Redis context update
-4. **Auto-sync Pattern**: Product/Knowledge CRUD operations automatically sync to ChromaDB via service layer methods
+3. **Hybrid RAG Pipeline**: Products + services + knowledge documents → Redis context retrieval → ChromaDB semantic search → Customer analysis → OpenAI response generation → Redis context update
+4. **Auto-sync Pattern**: Product/Service/Knowledge CRUD operations automatically sync to ChromaDB via service layer methods
 5. **Multi-channel Support**: Shared RAG pipeline between Telegram and Instagram (via Manychat webhooks)
 6. **Audio Processing**: Whisper integration for voice message transcription with file size/duration limits
+7. **Service-Oriented Architecture**: Dedicated services for business logic with validation utilities (`app/api/utils/`)
 
 ## Critical Developer Workflows
 
@@ -66,19 +67,27 @@ poetry config virtualenvs.create false  # Docker pattern
   - `BotInstance` dataclass holds per-business bot config
   - `active_bots: Dict[int, BotInstance]` global cache
   - `handle_update()` routes to RAG or command handlers
-- **rag_service.py**: RAG pipeline orchestration for products + knowledge documents
+- **rag_service.py**: RAG pipeline orchestration for products + services + knowledge documents
   - `RAGService._should_retrieve_documents()` filters greetings/farewells to avoid unnecessary vector searches
   - `query_rag_pipeline()` main entry point for conversational queries
+  - `sync_service_to_rag()` and `sync_business_to_rag()` for service synchronization
 - **product_management_service.py**: CRUD + ChromaDB auto-sync
   - Always call `_sync_product_to_vector_db()` after product changes
 - **knowledge_service.py**: Knowledge document CRUD + ChromaDB auto-sync
   - `create_knowledge_document()` and `update_knowledge_document()` auto-sync to RAG
+- **business_service.py**: Business management with bot lifecycle integration
+  - `create_business()` handles bot config and RAG sync automatically
+  - Manages business status and bot reloading
+- **conversation_context_service.py**: Dedicated Redis context management
+  - `ConversationContextService` handles context TTL, size limits (10 messages)
+  - Special modes: order mode, pending orders with separate TTLs
 - **order_service.py**: Intent detection for orders using LLM
   - `OrderDetectionService.detect_order_intent()` analyzes user messages
 - **customer_analysis_service.py**: Customer stage and intent analysis
   - `CustomerAnalysisService.analyze_customer()` returns sales funnel stage and persona recommendations
 - **audio_service.py**: Whisper integration for voice transcription
   - `download_telegram_file()` and `transcribe_audio()` handle voice messages
+- **user_service.py**: User management and permissions
 
 ### Redis Context Management Pattern
 ```python
@@ -89,10 +98,10 @@ context = json.loads(redis_client.get(f"conversation_context:{chat_id}") or "[]"
 
 ### ChromaDB Multi-tenancy Pattern
 ```python
-# Each business gets isolated vector store for both products AND knowledge documents
+# Each business gets isolated vector store for products, services AND knowledge documents
 persist_directory = f"./chroma_db/business_{business_id}"
 vector_store = Chroma(
-    collection_name=f"products_{business_id}",  # or f"knowledge_{business_id}"
+    collection_name=f"products_{business_id}",  # or f"services_{business_id}", f"knowledge_{business_id}"
     embedding_function=self.embeddings,
     persist_directory=persist_directory
 )
