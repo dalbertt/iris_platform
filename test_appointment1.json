@@ -1,0 +1,11 @@
+{
+  "business_id": 1,
+  "user_id": 1,
+  "client_name": "María García",
+  "client_phone": "+1234567890",
+  "client_email": "maria.garcia@email.com",
+  "service_id": 1,
+  "appointment_datetime": "2025-10-24T10:00:00Z",
+  "duration_minutes": 60,
+  "notes": "Primera cita para consulta de servicios"
+}

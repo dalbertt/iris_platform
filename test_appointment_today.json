@@ -1,0 +1,11 @@
+{
+  "business_id": 1,
+  "user_id": 1,
+  "client_name": "Cliente Mañana",
+  "client_phone": "+1111111111",
+  "client_email": "manana@test.com",
+  "service_id": 1,
+  "appointment_datetime": "2025-10-24T15:00:00Z",
+  "duration_minutes": 60,
+  "notes": "Cita para mañana - test calendario"
+}

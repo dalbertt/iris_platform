@@ -61,7 +61,7 @@ class AppointmentResponse(AppointmentBase):
     id: int
     status: AppointmentStatus
     created_at: datetime
-    updated_at: datetime
+    updated_at: Optional[datetime] = None
     
     # Campos calculados
     duration_formatted: str

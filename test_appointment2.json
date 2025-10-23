@@ -1,0 +1,11 @@
+{
+  "business_id": 1,
+  "user_id": 1,
+  "client_name": "Juan Pérez",
+  "client_phone": "+9876543210",
+  "client_email": "juan.perez@email.com",
+  "service_id": 2,
+  "appointment_datetime": "2025-10-24T14:30:00Z",
+  "duration_minutes": 90,
+  "notes": "Cita de seguimiento - segunda sesión"
+}
