@@ -121,6 +121,10 @@ class RAGService:
         if 'objecion_en_etapa_final' in analysis.risk_factors:
             return True
         
+        # NUEVA: Si cliente quiere agendar cita, SIEMPRE buscar documentos (incluye disponibilidad)
+        if analysis.intention.value in ['agendar_cita', 'agendar_consulta']:
+            return True
+        
         # Usar lógica original para otros casos
         return self._should_retrieve_documents(user_query)
 
@@ -299,7 +303,121 @@ class RAGService:
         if service.is_featured:
             doc_sections.append("⭐ SERVICIO DESTACADO")
         
+        # NUEVA SECCIÓN: Información de disponibilidad de horarios
+        if service.requires_appointment:
+            availability_text = self._create_availability_text(service)
+            if availability_text:
+                doc_sections.append(availability_text)
+        
         return "\n".join(doc_sections)
+
+    def _create_availability_text(self, service) -> str:
+        """Crea texto de disponibilidad para incluir en el documento del servicio"""
+        try:
+            from datetime import datetime, timedelta
+            from sqlalchemy.orm import Session
+            from ..database import get_database
+            from ..models import BusinessSchedule, ServiceSchedule, Appointment
+            from ..models.business_schedule import DayOfWeek
+            
+            availability_sections = []
+            
+            # Obtener horarios (business o custom)
+            if service.use_business_schedule:
+                # Usar horarios del negocio
+                availability_sections.append("📅 HORARIOS DISPONIBLES (Horarios del negocio):")
+                schedules = self._get_business_schedules(service.business_id)
+            else:
+                # Usar horarios custom del servicio
+                availability_sections.append("📅 HORARIOS DISPONIBLES (Horarios específicos):")
+                schedules = self._get_service_schedules(service.id)
+            
+            # Formatear horarios por día
+            if schedules:
+                for schedule in schedules:
+                    day_name = self._get_day_name_spanish(schedule.day_of_week)
+                    if hasattr(schedule, 'is_available') and not schedule.is_available:
+                        availability_sections.append(f"   {day_name}: CERRADO")
+                    elif hasattr(schedule, 'is_open') and not schedule.is_open:
+                        availability_sections.append(f"   {day_name}: CERRADO")
+                    else:
+                        opening_time = schedule.opening_time.strftime('%H:%M')
+                        closing_time = schedule.closing_time.strftime('%H:%M')
+                        availability_sections.append(f"   {day_name}: {opening_time} - {closing_time}")
+                        
+                        # Agregar break si existe
+                        if hasattr(schedule, 'break_start') and schedule.break_start:
+                            break_start = schedule.break_start.strftime('%H:%M')
+                            break_end = schedule.break_end.strftime('%H:%M')
+                            availability_sections.append(f"      (Pausa: {break_start} - {break_end})")
+            else:
+                availability_sections.append("   ⚠️ Horarios no configurados - Contactar para disponibilidad")
+            
+            # Información adicional sobre citas
+            if service.requires_appointment:
+                availability_sections.append(f"⏰ Duración estimada: {service.duration_formatted}")
+                availability_sections.append("📞 IMPORTANTE: Requiere cita previa - Contacta para agendar")
+                
+                # Agregar texto contextual para RAG
+                availability_sections.append("🗓️ Para agendar una cita menciona: 'quiero agendar', 'disponibilidad', 'horarios libres'")
+            
+            return "\n".join(availability_sections)
+            
+        except Exception as e:
+            _logger.error(f"Error creando texto de disponibilidad: {e}")
+            return "📅 Para consultar horarios disponibles, contacta directamente"
+
+    def _get_business_schedules(self, business_id: int):
+        """Obtiene horarios del negocio"""
+        try:
+            from ..database import get_database
+            from ..models import BusinessSchedule
+            
+            db = next(get_database())
+            try:
+                schedules = db.query(BusinessSchedule).filter(
+                    BusinessSchedule.business_id == business_id
+                ).order_by(BusinessSchedule.day_of_week).all()
+                return schedules
+            finally:
+                db.close()
+        except Exception as e:
+            _logger.error(f"Error obteniendo horarios del negocio: {e}")
+            return []
+
+    def _get_service_schedules(self, service_id: int):
+        """Obtiene horarios custom del servicio"""
+        try:
+            from ..database import get_database
+            from ..models import ServiceSchedule
+            
+            db = next(get_database())
+            try:
+                schedules = db.query(ServiceSchedule).filter(
+                    ServiceSchedule.service_id == service_id
+                ).order_by(ServiceSchedule.day_of_week).all()
+                return schedules
+            finally:
+                db.close()
+        except Exception as e:
+            _logger.error(f"Error obteniendo horarios del servicio: {e}")
+            return []
+
+    def _get_day_name_spanish(self, day_of_week):
+        """Convierte el enum de día a nombre en español"""
+        day_names = {
+            'MONDAY': 'Lunes',
+            'TUESDAY': 'Martes', 
+            'WEDNESDAY': 'Miércoles',
+            'THURSDAY': 'Jueves',
+            'FRIDAY': 'Viernes',
+            'SATURDAY': 'Sábado',
+            'SUNDAY': 'Domingo'
+        }
+        
+        # Manejar tanto enum como string
+        day_value = day_of_week.value if hasattr(day_of_week, 'value') else str(day_of_week)
+        return day_names.get(day_value.upper(), str(day_of_week))
     
     def create_vector_store(self, business_id: int):
         vector_store_key = f"business_{business_id}"
@@ -709,6 +827,33 @@ class RAGService:
                 
         except Exception as e:
             _logger.error(f"Error eliminando servicio {service_id}: {e}")
+
+    def sync_appointment_availability_to_rag(self, service_id: int, business_id: int):
+        """
+        Sincroniza disponibilidad de citas cuando se crean/cancelan appointments.
+        Re-sincroniza el servicio para actualizar información de disponibilidad.
+        """
+        _logger.info(f"Actualizando disponibilidad de citas para servicio {service_id}...")
+        
+        try:
+            from ..database import get_database
+            from ..models import Service
+            
+            # Obtener el servicio actualizado
+            db = next(get_database())
+            try:
+                service = db.query(Service).filter(Service.id == service_id).first()
+                if service and service.business_id == business_id:
+                    # Re-sincronizar el servicio completo para actualizar disponibilidad
+                    self.sync_service_to_vector_db(service)
+                    _logger.info(f"Disponibilidad actualizada para servicio {service_id}")
+                else:
+                    _logger.warning(f"Servicio {service_id} no encontrado o no pertenece al negocio {business_id}")
+            finally:
+                db.close()
+                
+        except Exception as e:
+            _logger.error(f"Error actualizando disponibilidad para servicio {service_id}: {e}")
 
     async def retrieve_for_order_extraction(self, query: str, business_id: int, k: int = 20) -> list[Document]:
         """
@@ -1358,3 +1503,7 @@ def remove_service_from_rag(service_id: int, business_id: int):
 def remove_business_from_rag(business_id: int):
     """Elimina negocio del RAG (llamar al eliminar)"""
     rag_service.remove_business_from_vector_db(business_id)
+
+def sync_appointment_availability_to_rag(service_id: int, business_id: int):
+    """Sincroniza disponibilidad de citas al RAG (llamar al crear/cancelar citas)"""
+    rag_service.sync_appointment_availability_to_rag(service_id, business_id)
