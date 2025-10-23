@@ -1,0 +1,10 @@
+{
+  "name": "Manicure francesa",
+  "description": "Manicure profesional con técnica francesa",
+  "duration_minutes": 60,
+  "price": 35.00,
+  "category": "BEAUTY",
+  "business_id": 1,
+  "keywords": ["manicure", "uñas", "francesa"],
+  "tags": ["manicure", "uñas", "beauty"]
+}

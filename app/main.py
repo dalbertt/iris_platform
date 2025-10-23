@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 
-from app.api.endpoints import business, product_management, service_management, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents
+from app.api.endpoints import business, product_management, service_management, rag_testing, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
 from app.services.rag_service import initialize_vector_db_for_business
@@ -29,6 +29,7 @@ app = FastAPI(
 app.include_router(business.router, prefix="/api/v1")
 app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(service_management.router, prefix="/api/v1")
+app.include_router(rag_testing.router, prefix="/api/v1")
 app.include_router(user_management.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
 app.include_router(telegram_bot.router, prefix="/api/v1")
