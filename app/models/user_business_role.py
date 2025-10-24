@@ -39,7 +39,7 @@ class UserBusinessRole(Base):
     # Relaciones
     user = relationship("User", back_populates="business_roles", foreign_keys=[user_id])
     business = relationship("Business", back_populates="user_roles")
-    created_by_user = relationship("User", foreign_keys=[created_by])
+    created_by_user = relationship("User", foreign_keys=[created_by], post_update=True)
     
     def can_manage_services(self) -> bool:
         """Verifica si puede gestionar servicios"""

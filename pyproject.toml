@@ -53,6 +53,7 @@ cryptography = "^44.0.0"                      # Actualizado de 41.0.7
 authlib = "^1.2.1"                            # OAuth client para Google
 python-jose = {extras = ["cryptography"], version = "^3.3.0"}  # JWT handling
 passlib = {extras = ["bcrypt"], version = "^1.7.4"}  # Mantener
+itsdangerous = "^2.1.2"                       # Para SessionMiddleware y JWT secrets
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.0"                             # Actualizado de 7.4.3
