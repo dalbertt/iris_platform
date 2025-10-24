@@ -69,7 +69,13 @@ class User(Base):
     appointments = relationship("Appointment", back_populates="user")
     
     # Relación con los roles de negocio (para usuarios OAuth)
-    business_roles = relationship("UserBusinessRole", back_populates="user", cascade="all, delete-orphan")
+    # Especificar foreign_keys explícitamente para evitar ambigüedad
+    business_roles = relationship(
+        "UserBusinessRole", 
+        back_populates="user", 
+        cascade="all, delete-orphan",
+        foreign_keys="UserBusinessRole.user_id"
+    )
     
     def has_permission(self, permission: str) -> bool:
         """Verifica si el usuario tiene un permiso específico"""

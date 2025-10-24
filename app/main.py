@@ -5,8 +5,9 @@ import asyncio
 from fastapi import FastAPI
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.endpoints import business, product_management, service_management, rag_testing, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents, appointments, webapp_appointments, auth
+from app.api.endpoints import business, product_management, service_management, rag_testing, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents, appointments, webapp_appointments, auth, admin
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
 from app.services.rag_service import initialize_vector_db_for_business
@@ -25,8 +26,16 @@ app = FastAPI(
     version="0.1.0"
 )
 
+# Agregar SessionMiddleware para OAuth
+app.add_middleware(
+    SessionMiddleware, 
+    secret_key=settings.JWT_SECRET_KEY,  # Usar la misma clave secreta que JWT
+    max_age=86400  # 24 horas
+)
+
 # Incluye los endpoints de la API definidos en otros módulos.
 app.include_router(auth.router, prefix="/api/v1", tags=["authentication"])
+app.include_router(admin.router, prefix="/api/v1", tags=["admin"])
 app.include_router(business.router, prefix="/api/v1")
 app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(service_management.router, prefix="/api/v1")

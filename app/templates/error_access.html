@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Acceso Denegado{% endblock %}
+
+{% block head %}
+<style>
+    .error-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 80vh;
+        text-align: center;
+        padding: 20px;
+    }
+    
+    .error-icon {
+        font-size: 4rem;
+        margin-bottom: 20px;
+    }
+    
+    .error-title {
+        font-size: 2rem;
+        color: #e74c3c;
+        margin-bottom: 10px;
+    }
+    
+    .error-message {
+        font-size: 1.2rem;
+        color: #666;
+        margin-bottom: 30px;
+        max-width: 600px;
+        line-height: 1.5;
+    }
+    
+    .error-actions {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    
+    .btn {
+        padding: 12px 24px;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 500;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-primary {
+        background: #3498db;
+        color: white;
+    }
+    
+    .btn-secondary {
+        background: #95a5a6;
+        color: white;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        text-decoration: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="error-container">
+    <div class="error-icon">🚫</div>
+    <h1 class="error-title">Acceso Denegado</h1>
+    
+    {% if error_code == 403 %}
+        <p class="error-message">
+            No tienes permisos suficientes para acceder a este recurso. 
+            Si crees que esto es un error, contacta al administrador de tu negocio.
+        </p>
+    {% elif error_code == 401 %}
+        <p class="error-message">
+            Necesitas iniciar sesión para acceder a este recurso.
+        </p>
+    {% else %}
+        <p class="error-message">
+            {{ error or "No tienes acceso a este recurso." }}
+        </p>
+    {% endif %}
+    
+    <div class="error-actions">
+        {% if error_code == 401 %}
+            <a href="/api/v1/auth/login" class="btn btn-primary">Iniciar Sesión</a>
+        {% endif %}
+        
+        <a href="javascript:history.back()" class="btn btn-secondary">Regresar</a>
+        
+        {% if user and user.business_roles %}
+            <a href="/api/v1/webapp?business_id={{ user.business_roles[0].business_id }}" class="btn btn-primary">
+                Ir al Dashboard
+            </a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

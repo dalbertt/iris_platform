@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.database import get_database
 from app.models.business import Business
+from app.models.user import User
+from app.api.dependencies.auth import verify_business_access, BusinessRole
 
 router = APIRouter(
     prefix="/webapp/appointments",
@@ -24,17 +26,45 @@ async def appointments_dashboard(
     db: Session = Depends(get_database)
 ):
     """
-    Dashboard principal para la gestión de citas de un negocio
+    Dashboard principal para la gestión de citas de un negocio (requiere acceso EMPLOYEE)
     """
+    # Verificar autenticación y acceso al negocio manualmente
+    from app.api.dependencies.auth import get_current_user_webapp, require_webapp_auth
+    from app.services.user_business_service import UserBusinessService
+    
+    user = await get_current_user_webapp(request, db)
+    if not user:
+        from fastapi.responses import RedirectResponse
+        login_url = f"/api/v1/auth/login?next={request.url}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    # Verificar acceso al negocio
+    user_business_service = UserBusinessService()
+    has_access = user_business_service.user_has_access_to_business(
+        db, user.id, business_id
+    )
+    
+    if not has_access:
+        return templates.TemplateResponse(
+            "error_access.html",
+            {
+                "request": request,
+                "error": "No tienes acceso a este negocio",
+                "error_code": 403,
+                "user": user
+            }
+        )
+    
     # Obtener información del negocio
     business = db.query(Business).filter(Business.id == business_id).first()
     if not business:
         return templates.TemplateResponse(
-            "error.html",
+            "error_access.html",
             {
                 "request": request,
                 "error": "Negocio no encontrado",
-                "error_code": 404
+                "error_code": 404,
+                "user": user
             }
         )
     
@@ -43,7 +73,8 @@ async def appointments_dashboard(
         {
             "request": request,
             "business_id": business_id,
-            "business_name": business.name
+            "business_name": business.name,
+            "user": user
         }
     )
 
@@ -54,16 +85,44 @@ async def appointments_calendar(
     db: Session = Depends(get_database)
 ):
     """
-    Vista de calendario para gestión visual de citas
+    Vista de calendario para gestión visual de citas (requiere acceso EMPLOYEE)
     """
+    # Verificar autenticación y acceso
+    from app.api.dependencies.auth import get_current_user_webapp
+    from app.services.user_business_service import UserBusinessService
+    from fastapi.responses import RedirectResponse
+    
+    user = await get_current_user_webapp(request, db)
+    if not user:
+        login_url = f"/api/v1/auth/login?next={request.url}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    # Verificar acceso al negocio
+    user_business_service = UserBusinessService()
+    has_access = user_business_service.user_has_access_to_business(
+        db, user.id, business_id
+    )
+    
+    if not has_access:
+        return templates.TemplateResponse(
+            "error_access.html",
+            {
+                "request": request,
+                "error": "No tienes acceso a este negocio",
+                "error_code": 403,
+                "user": user
+            }
+        )
+    
     business = db.query(Business).filter(Business.id == business_id).first()
     if not business:
         return templates.TemplateResponse(
-            "error.html",
+            "error_access.html",
             {
                 "request": request,
                 "error": "Negocio no encontrado",
-                "error_code": 404
+                "error_code": 404,
+                "user": user
             }
         )
     
@@ -72,7 +131,8 @@ async def appointments_calendar(
         {
             "request": request,
             "business_id": business_id,
-            "business_name": business.name
+            "business_name": business.name,
+            "user": user
         }
     )
 
@@ -83,16 +143,45 @@ async def appointments_settings(
     db: Session = Depends(get_database)
 ):
     """
-    Configuración de horarios y disponibilidad para citas
+    Configuración de horarios y disponibilidad para citas (requiere acceso ADMIN)
     """
+    # Verificar autenticación y acceso ADMIN
+    from app.api.dependencies.auth import get_current_user_webapp
+    from app.services.user_business_service import UserBusinessService
+    from app.models.user import BusinessRole
+    from fastapi.responses import RedirectResponse
+    
+    user = await get_current_user_webapp(request, db)
+    if not user:
+        login_url = f"/api/v1/auth/login?next={request.url}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    # Verificar acceso ADMIN al negocio
+    user_business_service = UserBusinessService()
+    has_admin_access = user_business_service.user_has_role_in_business(
+        db, user.id, business_id, BusinessRole.ADMIN
+    )
+    
+    if not has_admin_access:
+        return templates.TemplateResponse(
+            "error_access.html",
+            {
+                "request": request,
+                "error": "Necesitas permisos de administrador para acceder a configuración",
+                "error_code": 403,
+                "user": user
+            }
+        )
+    
     business = db.query(Business).filter(Business.id == business_id).first()
     if not business:
         return templates.TemplateResponse(
-            "error.html",
+            "error_access.html",
             {
                 "request": request,
                 "error": "Negocio no encontrado",
-                "error_code": 404
+                "error_code": 404,
+                "user": user
             }
         )
     
@@ -101,6 +190,7 @@ async def appointments_settings(
         {
             "request": request,
             "business_id": business_id,
-            "business_name": business.name
+            "business_name": business.name,
+            "user": user
         }
     )

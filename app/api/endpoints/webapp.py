@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Request, HTTPException, Depends, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.database import get_database
-from app.models import Business, Product
+from app.models import Business, Product, User
+from app.api.dependencies.auth import get_current_user_webapp, BusinessAccessDep
 import os
 import logging
 
@@ -20,16 +21,71 @@ TEMPLATES_DIR = os.path.join(APP_DIR, "templates")
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
+
+def check_auth_or_redirect(request: Request, user: User = None) -> RedirectResponse | None:
+    """
+    Helper para verificar autenticación y redirigir si es necesario
+    """
+    if user is None:
+        # Usuario no autenticado, redirigir a login con next parameter
+        current_url = str(request.url)
+        login_url = f"/api/v1/auth/login?next={current_url}"
+        return RedirectResponse(url=login_url, status_code=302)
+    return None
+
+
+@router.get("/webapp/dashboard", response_class=HTMLResponse)
+async def get_dashboard(
+    request: Request,
+    current_user: User = Depends(get_current_user_webapp),
+    db: Session = Depends(get_database)
+):
+    """
+    Dashboard principal que muestra los negocios disponibles para el usuario
+    """
+    logger.info(f"Usuario {current_user.email} accediendo al dashboard principal")
+    
+    try:
+        # Obtener todos los negocios donde el usuario tiene acceso
+        from app.models.user_business_role import UserBusinessRole
+        
+        user_businesses = db.query(UserBusinessRole).filter(
+            UserBusinessRole.user_id == current_user.id
+        ).all()
+        
+        businesses_data = []
+        for ubr in user_businesses:
+            business = db.query(Business).filter(Business.id == ubr.business_id).first()
+            if business:
+                businesses_data.append({
+                    'business': business,
+                    'role': ubr.role,
+                    'product_count': db.query(Product).filter(Product.business_id == business.id).count()
+                })
+        
+        return templates.TemplateResponse("webapp/dashboard.html", {
+            "request": request,
+            "user": current_user,
+            "businesses": businesses_data,
+            "total_businesses": len(businesses_data)
+        })
+        
+    except Exception as e:
+        logger.error(f"Error en dashboard: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
 @router.get("/webapp", response_class=HTMLResponse)
 async def get_webapp(
     request: Request,
-    business_id: int = Query(default=1, description="ID del negocio"),
+    auth_data: tuple[User, int] = Depends(BusinessAccessDep.employee_access()),
     db: Session = Depends(get_database)
 ):
     """
     Sirve la pagina principal de bienvenida con productos destacados
     """
-    logger.info(f"Accediendo a la webapp del negocio ID: {business_id}")
+    user, business_id = auth_data
+    logger.info(f"Usuario {user.email} accediendo a la webapp del negocio ID: {business_id}")
     try:
         # Obtener información del negocio
         business = db.query(Business).filter(Business.id == business_id).first()
@@ -58,7 +114,8 @@ async def get_webapp(
             "request": request,
             "business": business,
             "featured_products": featured_products,
-            "business_id": business_id
+            "business_id": business_id,
+            "user": user  # Agregar contexto de usuario
         })
     except Exception as e:
         logger.error(f"Error en webapp: {e}")
@@ -67,12 +124,14 @@ async def get_webapp(
 @router.get("/products", response_class=HTMLResponse)
 async def get_products(
     request: Request,
-    business_id: int = Query(default=1, description="ID del negocio"),
+    auth_data: tuple[User, int] = Depends(BusinessAccessDep.employee_access()),
     db: Session = Depends(get_database)
 ):
     """
     Sirve la página de catalogo completo de productos
     """
+    user, business_id = auth_data
+    logger.info(f"Usuario {user.email} accediendo al catálogo del negocio ID: {business_id}")
     try:
         # Obtener información del negocio
         business = db.query(Business).filter(Business.id == business_id).first()
@@ -100,7 +159,8 @@ async def get_products(
             "business": business,
             "products": products,
             "all_tags": sorted(list(all_tags)),
-            "business_id": business_id
+            "business_id": business_id,
+            "user": user  # Agregar contexto de usuario
         })
     except Exception as e:
         logger.error(f"Error en products: {e}")
@@ -152,13 +212,14 @@ async def webapp_health():
 @router.get("/webapp/services", response_class=HTMLResponse)
 async def get_services_webapp(
     request: Request,
-    business_id: int = Query(default=1, description="ID del negocio"),
+    auth_data: tuple[User, int] = Depends(BusinessAccessDep.admin_access()),
     db: Session = Depends(get_database)
 ):
     """
-    Sirve la página de gestión de servicios
+    Sirve la página de gestión de servicios (requiere acceso ADMIN)
     """
-    logger.info(f"Accediendo a gestión de servicios del negocio ID: {business_id}")
+    user, business_id = auth_data
+    logger.info(f"Usuario {user.email} accediendo a gestión de servicios del negocio ID: {business_id}")
     try:
         # Obtener información del negocio
         business = db.query(Business).filter(Business.id == business_id).first()
@@ -172,7 +233,9 @@ async def get_services_webapp(
         
         return templates.TemplateResponse("services/manage.html", {
             "request": request,
-            "business": business
+            "business": business,
+            "business_id": business_id,
+            "user": user  # Agregar contexto de usuario
         })
         
     except Exception as e:

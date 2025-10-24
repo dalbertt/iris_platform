@@ -1,12 +1,14 @@
 """
 Endpoints de autenticación OAuth con Google
 """
-from fastapi import APIRouter, Request, HTTPException, Depends, status
-from fastapi.responses import RedirectResponse, JSONResponse
+from typing import Optional
+from fastapi import APIRouter, Request, HTTPException, Depends, status, Query
+from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.core.oauth import get_authorization_url, exchange_code_for_token, get_oauth_client
 from app.services.auth_service import AuthService
+from app.services.invitation_service import InvitationService
 from app.schemas.auth import TokenResponse, GoogleOAuthCallback
 from app.api.dependencies.auth import get_current_user
 from app.models.user import User
@@ -43,7 +45,7 @@ async def login_with_google(request: Request):
             detail="Error initiating OAuth login"
         )
 
-@router.get("/google/callback")
+@router.get("/callback/google")
 async def google_oauth_callback(
     request: Request,
     code: str = None,
@@ -81,7 +83,7 @@ async def google_oauth_callback(
     
     try:
         # Intercambiar código por token y obtener info del usuario
-        oauth_data = await exchange_code_for_token(request, code)
+        oauth_data = await exchange_code_for_token(request, code, state)
         user_info = oauth_data["user_info"]
         
         # Validar que el email esté verificado
@@ -100,32 +102,62 @@ async def google_oauth_callback(
         
         _logger.info(f"Login OAuth exitoso para: {user.email}")
         
-        # En desarrollo, retornar JSON directo
-        # En producción, considerar redireccionar a frontend con tokens
-        return JSONResponse(
-            status_code=status.HTTP_200_OK,
-            content={
-                "message": "Login successful",
-                "access_token": token_response.access_token,
-                "refresh_token": token_response.refresh_token,
-                "token_type": token_response.token_type,
-                "expires_in": token_response.expires_in,
-                "user": {
-                    "id": token_response.user.id,
-                    "email": token_response.user.email,
-                    "name": token_response.user.name,
-                    "avatar_url": token_response.user.avatar_url,
-                    "business_roles": [
-                        {
-                            "business_id": role.business_id,
-                            "business_name": role.business_name,
-                            "role": role.role.value
-                        }
-                        for role in token_response.user.business_roles
-                    ]
-                }
-            }
+        # Procesar invitación pendiente si existe
+        next_url = request.query_params.get("next", "/api/v1/webapp/dashboard")
+        
+        # Verificar si hay una invitación pendiente en la sesión
+        if hasattr(request, 'session'):
+            pending_token = request.session.get('pending_invitation_token')
+            if pending_token:
+                try:
+                    # Procesar la invitación
+                    success, message, assignment = InvitationService.accept_invitation(
+                        db, pending_token, user.id
+                    )
+                    
+                    if success:
+                        _logger.info(f"Invitación procesada automáticamente tras OAuth: {message}")
+                        # Redirigir al dashboard del negocio específico
+                        business_id = assignment.business_id
+                        next_url = f"/webapp/dashboard?business_id={business_id}&success={message}"
+                        # Limpiar token de sesión
+                        del request.session['pending_invitation_token']
+                    else:
+                        _logger.warning(f"Error procesando invitación tras OAuth: {message}")
+                        next_url = f"/webapp/dashboard?error={message}"
+                        # Limpiar token de sesión incluso si falla
+                        del request.session['pending_invitation_token']
+                        
+                except Exception as e:
+                    _logger.error(f"Error procesando invitación pendiente: {str(e)}")
+                    next_url = "/webapp/dashboard?error=Error procesando invitación"
+                    # Limpiar token de sesión
+                    if 'pending_invitation_token' in request.session:
+                        del request.session['pending_invitation_token']
+        
+        # Crear respuesta de redirección
+        response = RedirectResponse(url=next_url, status_code=302)
+        
+        # Configurar cookies seguras para tokens
+        response.set_cookie(
+            key="access_token",
+            value=token_response.access_token,
+            max_age=token_response.expires_in,  # 30 minutos
+            httponly=True,
+            secure=False,  # True en producción con HTTPS
+            samesite="lax"
         )
+        
+        response.set_cookie(
+            key="refresh_token", 
+            value=token_response.refresh_token,
+            max_age=604800,  # 7 días
+            httponly=True,
+            secure=False,  # True en producción con HTTPS
+            samesite="lax"
+        )
+        
+        return response
     
     except HTTPException:
         raise
@@ -270,3 +302,127 @@ async def check_auth_status(
         "email": current_user.email,
         "name": current_user.name
     }
+
+
+@router.get("/login", response_class=HTMLResponse)
+async def login_page(
+    request: Request,
+    next: Optional[str] = Query(None, description="URL de redirección después del login")
+):
+    """
+    Página de login con Google OAuth
+    """
+    from fastapi.templating import Jinja2Templates
+    templates = Jinja2Templates(directory="app/templates")
+    
+    return templates.TemplateResponse(
+        "auth/login.html",
+        {
+            "request": request,
+            "next_url": next
+        }
+    )
+
+
+@router.get("/logout")
+async def logout(request: Request):
+    """
+    Logout del usuario - elimina cookies y redirige
+    """
+    response = RedirectResponse(url="/api/v1/auth/login", status_code=302)
+    
+    # Eliminar cookies de autenticación
+    response.delete_cookie("access_token")
+    response.delete_cookie("refresh_token")
+    
+    return response
+
+
+@router.get("/invite/accept")
+async def accept_invitation(
+    request: Request,
+    token: str = Query(..., description="Token de invitación"),
+    db: Session = Depends(get_database)
+):
+    """
+    Acepta una invitación a un negocio
+    
+    Flujo:
+    1. Si el usuario no está autenticado → redirige a login con el token en sesión
+    2. Si está autenticado → procesa la invitación y redirige al dashboard
+    
+    Args:
+        request: Request con sesión
+        token: Token de invitación (query parameter)
+        db: Sesión de base de datos
+    
+    Returns:
+        RedirectResponse: A login OAuth o al dashboard del negocio
+    """
+    try:
+        # Validar que la invitación existe y es válida
+        is_valid, message, invitation = InvitationService.validate_invitation(db, token)
+        
+        if not is_valid:
+            # Redirigir a página de error o login con mensaje
+            _logger.warning(f"Invitación inválida: {message}")
+            return RedirectResponse(
+                url=f"/api/v1/auth/login?error=invalid_invitation&message={message}",
+                status_code=302
+            )
+        
+        # Verificar si el usuario está autenticado mediante sesión
+        user = None
+        if hasattr(request, 'session'):
+            # Intentar obtener JWT de sesión
+            session_token = request.session.get('access_token')
+            if session_token:
+                try:
+                    from app.core.security import JWTManager
+                    payload = JWTManager.verify_token(session_token)
+                    if payload:
+                        user_id = payload.get("sub")
+                        if user_id:
+                            user = AuthService.get_user_by_id(db, int(user_id))
+                except Exception:
+                    pass
+        
+        if not user:
+            # Usuario no autenticado - guardar token en sesión y redirigir a login
+            if hasattr(request, 'session'):
+                request.session['pending_invitation_token'] = token
+                _logger.info(f"Invitación guardada en sesión para procesar después del login: {token[:8]}...")
+            
+            return RedirectResponse(
+                url="/api/v1/auth/login",
+                status_code=302
+            )
+        
+        # Usuario autenticado - procesar invitación
+        success, message, assignment = InvitationService.accept_invitation(
+            db, token, user.id
+        )
+        
+        if not success:
+            _logger.warning(f"Error aceptando invitación: {message}")
+            return RedirectResponse(
+                url=f"/webapp/dashboard?error={message}",
+                status_code=302
+            )
+        
+        # Invitación aceptada exitosamente
+        _logger.info(f"Invitación aceptada exitosamente por {user.email}: {message}")
+        
+        # Redirigir al dashboard del negocio específico
+        business_id = invitation.business_id
+        return RedirectResponse(
+            url=f"/api/v1/webapp/dashboard?business_id={business_id}&success={message}",
+            status_code=302
+        )
+        
+    except Exception as e:
+        _logger.error(f"Error procesando invitación: {str(e)}")
+        return RedirectResponse(
+            url=f"/api/v1/auth/login?error=server_error&message=Error procesando invitación",
+            status_code=302
+        )

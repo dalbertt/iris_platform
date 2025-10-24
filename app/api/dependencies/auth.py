@@ -1,9 +1,10 @@
 """
 Dependencies de autenticación para FastAPI
 """
-from typing import Optional
-from fastapi import Depends, HTTPException, status, Request
+from typing import Optional, Callable
+from fastapi import Depends, HTTPException, status, Request, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.core.security import JWTManager
@@ -16,6 +17,92 @@ _logger = logging.getLogger(__name__)
 
 # Esquema de seguridad Bearer Token
 security = HTTPBearer()
+
+async def get_current_user_from_session(
+    request: Request,
+    db: Session = Depends(get_database)
+) -> Optional[User]:
+    """
+    Dependency alternativo para obtener usuario desde sesión OAuth (cookies)
+    
+    Args:
+        request: Request con sesión
+        db: Sesión de base de datos
+        
+    Returns:
+        Optional[User]: Usuario autenticado o None
+    """
+    try:
+        # Verificar si hay sesión OAuth
+        if not hasattr(request, 'session'):
+            return None
+        
+        # Buscar JWT en la sesión
+        session_token = request.session.get('access_token')
+        if not session_token:
+            return None
+        
+        # Verificar token JWT
+        payload = JWTManager.verify_token(session_token)
+        if payload is None:
+            return None
+        
+        user_id = payload.get("sub")
+        if user_id is None:
+            return None
+        
+        # Buscar usuario en base de datos
+        user = AuthService.get_user_by_id(db, int(user_id))
+        return user
+    
+    except Exception as e:
+        _logger.error(f"Error obteniendo usuario desde sesión: {str(e)}")
+        return None
+
+async def get_current_user_flexible(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    db: Session = Depends(get_database)
+) -> User:
+    """
+    Dependency flexible que acepta tanto Bearer token como sesión OAuth
+    
+    Args:
+        request: Request con posible sesión
+        credentials: Token Bearer opcional
+        db: Sesión de base de datos
+        
+    Returns:
+        User: Usuario autenticado
+        
+    Raises:
+        HTTPException: Si no está autenticado
+    """
+    user = None
+    
+    # Primero intentar con Bearer token
+    if credentials:
+        try:
+            payload = JWTManager.verify_token(credentials.credentials)
+            if payload:
+                user_id = payload.get("sub")
+                if user_id:
+                    user = AuthService.get_user_by_id(db, int(user_id))
+        except Exception:
+            pass
+    
+    # Si no hay Bearer token, intentar con sesión
+    if not user:
+        user = await get_current_user_from_session(request, db)
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    return user
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
@@ -213,3 +300,165 @@ async def get_optional_current_user(
     
     except Exception:
         return None
+
+
+# Dependencies específicas para webapp
+async def get_current_user_webapp(
+    request: Request,
+    db: Session = Depends(get_database)
+) -> Optional[User]:
+    """
+    Dependency para obtener usuario actual en webapp.
+    Si no está autenticado, redirige a login.
+    """
+    try:
+        # Primero intentar obtener token de cookie
+        access_token = request.cookies.get("access_token")
+        
+        if not access_token:
+            # Si no hay cookie, intentar Authorization header
+            authorization = request.headers.get("Authorization")
+            if authorization and authorization.startswith("Bearer "):
+                access_token = authorization.split(" ")[1]
+        
+        if not access_token:
+            # No hay token, redirigir a login
+            return None
+        
+        # Verificar token
+        payload = JWTManager.verify_token(access_token)
+        if payload is None:
+            return None
+        
+        user_id = payload.get("sub")
+        if user_id is None:
+            return None
+        
+        user = AuthService.get_user_by_id(db, int(user_id))
+        return user if user and not user.is_blocked else None
+    
+    except Exception as e:
+        _logger.error(f"Error obteniendo usuario webapp: {e}")
+        return None
+
+
+def require_webapp_auth(
+    user: Optional[User] = Depends(get_current_user_webapp)
+) -> User:
+    """
+    Dependency que requiere autenticación para webapp.
+    Lanza HTTPException si no está autenticado.
+    """
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    return user
+
+
+def verify_business_access(
+    business_id: int,
+    min_role: BusinessRole = BusinessRole.EMPLOYEE
+):
+    """
+    Factory function que retorna dependency para verificar acceso a negocio específico.
+    """
+    def _verify_access(
+        user: User = Depends(require_webapp_auth),
+        db: Session = Depends(get_database)
+    ) -> User:
+        """
+        Verifica que el usuario tenga acceso al negocio con el rol mínimo requerido.
+        """
+        user_business_service = UserBusinessService()
+        
+        # Verificar si el usuario tiene acceso al negocio
+        has_access = user_business_service.user_has_access_to_business(
+            db, user.id, business_id
+        )
+        
+        if not has_access:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access denied to business {business_id}"
+            )
+        
+        # Verificar rol si se especifica
+        if min_role != BusinessRole.EMPLOYEE:
+            has_role = user_business_service.user_has_role_in_business(
+                db, user.id, business_id, min_role
+            )
+            
+            if not has_role:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Insufficient permissions for business {business_id}. Required: {min_role.value}"
+                )
+        
+        return user
+    
+    return _verify_access
+
+
+class BusinessAccessDep:
+    """
+    Clase helper para crear dependencies de acceso a negocio desde query params.
+    """
+    
+    @staticmethod
+    def employee_access():
+        """Dependency para acceso nivel EMPLOYEE (lectura básica)"""
+        return BusinessAccessDep._create_business_access_dependency(BusinessRole.EMPLOYEE)
+    
+    @staticmethod
+    def admin_access():
+        """Dependency para acceso nivel ADMIN (gestión operativa)"""
+        return BusinessAccessDep._create_business_access_dependency(BusinessRole.ADMIN)
+    
+    @staticmethod
+    def owner_access():
+        """Dependency para acceso nivel OWNER (control total)"""
+        return BusinessAccessDep._create_business_access_dependency(BusinessRole.OWNER)
+    
+    @staticmethod
+    def _create_business_access_dependency(min_role: BusinessRole):
+        """
+        Crea dependency que extrae business_id de query params y verifica acceso.
+        """
+        def _dependency(
+            business_id: int = Query(..., description="ID del negocio"),
+            user: User = Depends(require_webapp_auth),
+            db: Session = Depends(get_database)
+        ) -> tuple[User, int]:
+            """
+            Retorna tupla (user, business_id) si el acceso es válido.
+            """
+            user_business_service = UserBusinessService()
+            
+            # Verificar acceso básico al negocio
+            has_access = user_business_service.user_has_access_to_business(
+                db, user.id, business_id
+            )
+            
+            if not has_access:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Access denied to business {business_id}"
+                )
+            
+            # Verificar rol mínimo requerido
+            has_role = user_business_service.user_has_role_in_business(
+                db, user.id, business_id, min_role
+            )
+            
+            if not has_role:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Insufficient permissions for business {business_id}. Required: {min_role.value}"
+                )
+            
+            return user, business_id
+        
+        return _dependency

@@ -17,6 +17,20 @@
     {% block head %}{% endblock %}
 </head>
 <body>
+    <!-- User Header (solo si hay usuario autenticado) -->
+    {% if user %}
+    <header class="user-header">
+        <div class="user-info">
+            <img src="{{ user.avatar_url or '/static/images/default-avatar.png' }}" 
+                 alt="Avatar" class="user-avatar">
+            <span class="user-name">{{ user.name }}</span>
+            <div class="user-actions">
+                <a href="/api/v1/auth/logout" class="logout-btn">Cerrar Sesión</a>
+            </div>
+        </div>
+    </header>
+    {% endif %}
+    
     <div id="app">
         {% block content %}{% endblock %}
     </div>
