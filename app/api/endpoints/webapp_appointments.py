@@ -40,7 +40,7 @@ async def appointments_dashboard(
     
     # Verificar acceso al negocio
     user_business_service = UserBusinessService()
-    has_access = user_business_service.user_has_access_to_business(
+    has_access = user_business_service.user_has_role_in_business(
         db, user.id, business_id
     )
     
@@ -99,7 +99,7 @@ async def appointments_calendar(
     
     # Verificar acceso al negocio
     user_business_service = UserBusinessService()
-    has_access = user_business_service.user_has_access_to_business(
+    has_access = user_business_service.user_has_role_in_business(
         db, user.id, business_id
     )
     

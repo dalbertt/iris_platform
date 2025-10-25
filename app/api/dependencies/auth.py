@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.core.security import JWTManager
-from app.models.user import User, BusinessRole
+from app.models.user import User, BusinessRole, PlatformRole
 from app.services.auth_service import AuthService
 from app.services.user_business_service import UserBusinessService
 import logging
@@ -311,6 +311,7 @@ async def get_current_user_webapp(
     Dependency para obtener usuario actual en webapp.
     Si no está autenticado, redirige a login.
     """
+    _logger.info("Obteniendo usuario actual para webapp")
     try:
         # Primero intentar obtener token de cookie
         access_token = request.cookies.get("access_token")
@@ -357,6 +358,24 @@ def require_webapp_auth(
         )
     return user
 
+async def require_webapp_auth_or_redirect(
+    request: Request,
+    user: Optional[User] = Depends(get_current_user_webapp)
+) -> User:
+    """
+    Dependency que requiere autenticación y redirige al login si no está autenticado
+    """
+    if user is None:
+        # Construir URL de redirección
+        current_url = str(request.url)
+        login_url = f"/api/v1/auth/login?next={current_url}"
+        raise HTTPException(
+            status_code=status.HTTP_302_FOUND,
+            detail="Redirecting to login",
+            headers={"Location": login_url}
+        )
+    return user
+
 
 def verify_business_access(
     business_id: int,
@@ -375,7 +394,7 @@ def verify_business_access(
         user_business_service = UserBusinessService()
         
         # Verificar si el usuario tiene acceso al negocio
-        has_access = user_business_service.user_has_access_to_business(
+        has_access = user_business_service.user_has_role_in_business(
             db, user.id, business_id
         )
         
@@ -423,9 +442,25 @@ class BusinessAccessDep:
         return BusinessAccessDep._create_business_access_dependency(BusinessRole.OWNER)
     
     @staticmethod
+    def employee_access_with_redirect():
+        """Dependency para acceso nivel EMPLOYEE que redirige al login si no está autenticado"""
+        return BusinessAccessDep._create_business_access_dependency_with_redirect(BusinessRole.EMPLOYEE)
+    
+    @staticmethod
+    def admin_access_with_redirect():
+        """Dependency para acceso nivel ADMIN que redirige al login si no está autenticado"""
+        return BusinessAccessDep._create_business_access_dependency_with_redirect(BusinessRole.ADMIN)
+    
+    @staticmethod
+    def owner_access_with_redirect():
+        """Dependency para acceso nivel OWNER que redirige al login si no está autenticado"""
+        return BusinessAccessDep._create_business_access_dependency_with_redirect(BusinessRole.OWNER)
+    
+    @staticmethod
     def _create_business_access_dependency(min_role: BusinessRole):
         """
         Crea dependency que extrae business_id de query params y verifica acceso.
+        Considera roles de plataforma para acceso especial.
         """
         def _dependency(
             business_id: int = Query(..., description="ID del negocio"),
@@ -435,6 +470,11 @@ class BusinessAccessDep:
             """
             Retorna tupla (user, business_id) si el acceso es válido.
             """
+            # Si es usuario de plataforma (PLATFORM_OWNER/ADMIN), dar acceso automático
+            if user.can_access_any_business():
+                _logger.info(f"Usuario {user.email} accediendo como {user.platform_role.value} a negocio {business_id}")
+                return user, business_id
+            
             user_business_service = UserBusinessService()
             
             # Verificar acceso básico al negocio
@@ -446,6 +486,66 @@ class BusinessAccessDep:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=f"Access denied to business {business_id}"
+                )
+            
+            # Verificar rol mínimo requerido
+            has_role = user_business_service.user_has_role_in_business(
+                db, user.id, business_id, min_role
+            )
+            
+            if not has_role:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Insufficient permissions for business {business_id}. Required: {min_role.value}"
+                )
+            
+            return user, business_id
+        
+        return _dependency
+    
+    @staticmethod
+    def _create_business_access_dependency_with_redirect(min_role: BusinessRole):
+        """
+        Crea dependency que redirige al login si no está autenticado.
+        """
+        def _dependency(
+            request: Request,
+            business_id: int = Query(..., description="ID del negocio"),
+            user: Optional[User] = Depends(get_current_user_webapp),
+            db: Session = Depends(get_database)
+        ) -> tuple[User, int]:
+            """
+            Retorna tupla (user, business_id) si el acceso es válido.
+            Redirige al login si no está autenticado.
+            """
+            # Si no hay usuario, redirigir al login
+            if not user:
+                current_url = str(request.url)
+                login_url = f"/api/v1/auth/login?next={current_url}"
+                raise HTTPException(
+                    status_code=status.HTTP_302_FOUND,
+                    detail="Redirecting to login",
+                    headers={"Location": login_url}
+                )
+            
+            # Si es usuario de plataforma (PLATFORM_OWNER/ADMIN), dar acceso automático
+            if user.can_access_any_business():
+                _logger.info(f"Usuario {user.email} accediendo como {user.platform_role.value} a negocio {business_id}")
+                return user, business_id
+            
+            user_business_service = UserBusinessService()
+            
+            # Verificar acceso básico al negocio
+            has_access = user_business_service.user_has_access_to_business(
+                db, user.id, business_id
+            )
+            
+            if not has_access:
+                # Redirigir al dashboard para seleccionar negocio válido
+                raise HTTPException(
+                    status_code=status.HTTP_302_FOUND,
+                    detail="Redirecting to business selector",
+                    headers={"Location": "/api/v1/webapp/dashboard"}
                 )
             
             # Verificar rol mínimo requerido
