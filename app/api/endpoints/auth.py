@@ -327,9 +327,9 @@ async def login_page(
 @router.get("/logout")
 async def logout(request: Request):
     """
-    Logout del usuario - elimina cookies y redirige
+    Logout del usuario - elimina cookies y redirige a la página de bienvenida de Lab406
     """
-    response = RedirectResponse(url="/api/v1/auth/login", status_code=302)
+    response = RedirectResponse(url="/api/v1/welcome", status_code=302)
     
     # Eliminar cookies de autenticación
     response.delete_cookie("access_token")
