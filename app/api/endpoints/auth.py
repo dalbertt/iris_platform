@@ -170,20 +170,33 @@ async def google_oauth_callback(
 
 @router.post("/refresh")
 async def refresh_access_token(
-    refresh_token: str,
-    db: Session = Depends(get_database)
+    request: Request,
+    db: Session = Depends(get_database),
+    refresh_token: Optional[str] = None
 ):
     """
     Renueva un access token usando un refresh token
     
     Args:
-        refresh_token: Refresh token válido
+        request: Request de FastAPI (para leer cookies)
         db: Sesión de base de datos
+        refresh_token: Refresh token válido (opcional, se puede leer de cookies)
         
     Returns:
-        TokenResponse: Nuevos tokens
+        JSONResponse: Nuevos tokens con cookies actualizadas
     """
     try:
+        # Obtener refresh token - primero del parámetro, luego de cookies
+        if not refresh_token:
+            refresh_token = request.cookies.get("refresh_token")
+        
+        if not refresh_token:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="No refresh token provided"
+            )
+        
+        # Usar AuthService para refrescar el token
         token_response = AuthService.refresh_user_token(db, refresh_token)
         
         if not token_response:
@@ -192,8 +205,35 @@ async def refresh_access_token(
                 detail="Invalid refresh token"
             )
         
-        _logger.info("Token renovado exitosamente")
-        return token_response
+        # Crear respuesta JSON con los nuevos tokens
+        response = JSONResponse({
+            "access_token": token_response.access_token,
+            "refresh_token": token_response.refresh_token,
+            "token_type": "bearer",
+            "expires_in": token_response.expires_in
+        })
+        
+        # Actualizar cookies con los nuevos tokens
+        response.set_cookie(
+            key="access_token",
+            value=token_response.access_token,
+            max_age=token_response.expires_in,  # 30 minutos
+            httponly=True,
+            secure=False,  # True en producción con HTTPS
+            samesite="lax"
+        )
+        
+        response.set_cookie(
+            key="refresh_token", 
+            value=token_response.refresh_token,
+            max_age=604800,  # 7 días
+            httponly=True,
+            secure=False,  # True en producción con HTTPS
+            samesite="lax"
+        )
+        
+        _logger.info("Access token refrescado exitosamente")
+        return response
     
     except HTTPException:
         raise
@@ -426,3 +466,4 @@ async def accept_invitation(
             url=f"/api/v1/auth/login?error=server_error&message=Error procesando invitación",
             status_code=302
         )
+

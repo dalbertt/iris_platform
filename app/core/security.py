@@ -138,6 +138,41 @@ class JWTManager:
         if payload:
             return payload.get("sub")
         return None
+    
+    @staticmethod
+    def is_token_near_expiry(token: str, threshold_minutes: int = 5) -> bool:
+        """
+        Verifica si un token está próximo a expirar
+        
+        Args:
+            token: Token JWT a verificar
+            threshold_minutes: Minutos antes de expiración para considerar "próximo"
+            
+        Returns:
+            True si el token expira en menos de threshold_minutes
+        """
+        try:
+            payload = jwt.decode(
+                token,
+                SecurityConfig.JWT_SECRET_KEY,
+                algorithms=[SecurityConfig.JWT_ALGORITHM],
+                options={"verify_exp": False}  # No verificar expiración automáticamente
+            )
+            
+            exp = payload.get("exp")
+            if not exp:
+                return True  # Si no tiene exp, considerar como próximo a expirar
+            
+            expiry_time = datetime.fromtimestamp(exp)
+            threshold_time = datetime.utcnow() + timedelta(minutes=threshold_minutes)
+            
+            return expiry_time <= threshold_time
+            
+        except JWTError:
+            return True  # Token inválido, considerar como expirado
+        except Exception as e:
+            _logger.error(f"Error verificando proximidad de expiración: {e}")
+            return True
 
 def generate_state_token() -> str:
     """

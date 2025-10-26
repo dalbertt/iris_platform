@@ -16,6 +16,9 @@ from ...schemas.appointment import (
 )
 from ...services.appointment_service import appointment_service
 from ...models.appointment import AppointmentStatus
+import logging
+
+_logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -122,6 +125,7 @@ async def list_appointments(
     )
     
     appointments, total = appointment_service.list_appointments(filters, db)
+    _logger.info(f"Citas cargadas: {appointments}")
     
     # Construir respuestas
     appointment_responses = []

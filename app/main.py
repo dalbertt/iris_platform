@@ -2,7 +2,8 @@
 # Este es el punto de entrada principal de tu aplicación FastAPI.
 
 import asyncio
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -58,6 +59,44 @@ TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
+
+@app.exception_handler(HTTPException)
+async def webapp_exception_handler(request: Request, exc: HTTPException):
+    """
+    Convierte HTTPExceptions en paginas HTML para rutas webapp
+    """
+    if not request.url.path.startswith("/api/v1/webapp"):
+        raise exc
+    
+    if exc.status_code == 302:
+        location = exc.headers.get("Location", "/")
+        return RedirectResponse(url=location, status_code=302)
+    
+    if exc.status_code == 403:
+        return templates.TemplateResponse(
+            "error_access.html",
+            {
+                "request": request,
+                "error": exc.detail,
+                "error_code": 403
+            },
+            status_code=403
+        )
+    
+    if exc.status_code == 401:
+        current_url = str(request.url)
+        login_url = f"/api/v1/auth/login?next={current_url}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    return templates.TemplateResponse(
+        "error.html",
+        {
+            "request": request,
+            "error": exc.detail or "Ha ocurrido un error",
+            "error_code": exc.status_code
+        },
+        status_code=exc.status_code
+    )
 
 @app.on_event("startup")
 async def startup_event():

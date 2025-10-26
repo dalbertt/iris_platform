@@ -308,10 +308,9 @@ async def get_current_user_webapp(
     db: Session = Depends(get_database)
 ) -> Optional[User]:
     """
-    Dependency para obtener usuario actual en webapp.
-    Si no está autenticado, redirige a login.
+    Dependency simplificada para webapp - solo valida tokens, NO refresca automáticamente.
+    El TokenManager de frontend maneja todos los refreshes vía 401 responses.
     """
-    _logger.info("Obteniendo usuario actual para webapp")
     try:
         # Primero intentar obtener token de cookie
         access_token = request.cookies.get("access_token")
@@ -323,24 +322,44 @@ async def get_current_user_webapp(
                 access_token = authorization.split(" ")[1]
         
         if not access_token:
-            # No hay token, redirigir a login
+            # No hay access token - retornar None (causará 401 → TokenManager se activa)
+            _logger.info("🔒 No hay access token - será manejado por TokenManager frontend")
             return None
         
-        # Verificar token
+        # Verificar access token directamente (sin refresh proactivo)
         payload = JWTManager.verify_token(access_token)
+        
         if payload is None:
+            # Token inválido/expirado - retornar None (causará 401 → TokenManager refresca)
+            _logger.info("🔒 Access token expirado/inválido - TokenManager frontend se activará")
             return None
         
+        # Token válido, obtener usuario
         user_id = payload.get("sub")
         if user_id is None:
+            _logger.warning("Token válido pero sin user ID")
             return None
         
         user = AuthService.get_user_by_id(db, int(user_id))
-        return user if user and not user.is_blocked else None
+        if user and not user.is_blocked:
+            return user
+        
+        return None
     
     except Exception as e:
         _logger.error(f"Error obteniendo usuario webapp: {e}")
         return None
+
+# NOTA: Función _try_refresh_token ya NO se usa en el enfoque Frontend Puro
+# El TokenManager de JavaScript maneja todos los refreshes vía endpoint /auth/refresh
+# Mantenemos la función comentada por si se necesita en el futuro
+
+# async def _try_refresh_token(request: Request, db: Session, refresh_token: str) -> Optional[User]:
+#     """
+#     [DEPRECATED] Función de refresh automático movida al frontend (TokenManager)
+#     El refresh ahora se maneja vía JavaScript interceptando respuestas 401
+#     """
+#     pass
 
 
 def require_webapp_auth(
@@ -477,17 +496,6 @@ class BusinessAccessDep:
             
             user_business_service = UserBusinessService()
             
-            # Verificar acceso básico al negocio
-            has_access = user_business_service.user_has_access_to_business(
-                db, user.id, business_id
-            )
-            
-            if not has_access:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail=f"Access denied to business {business_id}"
-                )
-            
             # Verificar rol mínimo requerido
             has_role = user_business_service.user_has_role_in_business(
                 db, user.id, business_id, min_role
@@ -535,19 +543,6 @@ class BusinessAccessDep:
             
             user_business_service = UserBusinessService()
             
-            # Verificar acceso básico al negocio
-            has_access = user_business_service.user_has_access_to_business(
-                db, user.id, business_id
-            )
-            
-            if not has_access:
-                # Redirigir al dashboard para seleccionar negocio válido
-                raise HTTPException(
-                    status_code=status.HTTP_302_FOUND,
-                    detail="Redirecting to business selector",
-                    headers={"Location": "/api/v1/webapp/dashboard"}
-                )
-            
             # Verificar rol mínimo requerido
             has_role = user_business_service.user_has_role_in_business(
                 db, user.id, business_id, min_role
@@ -562,3 +557,25 @@ class BusinessAccessDep:
             return user, business_id
         
         return _dependency
+    
+def verify_business_access_or_raise(
+    user: User, 
+    business_id: int, 
+    db: Session, 
+    min_role: BusinessRole = BusinessRole.EMPLOYEE
+):
+    """Verifica acceso a negocio y lanza HTTPException si no autorizado"""
+    if user.can_access_any_business():
+        _logger.info(f"Platform user {user.email} accessing business {business_id}")
+        return
+    
+    user_business_service = UserBusinessService()
+    has_access = user_business_service.user_has_role_in_business(
+        db, user.id, business_id, min_role
+    )
+    
+    if not has_access:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Insufficient permissions for business {business_id}. Required: {min_role.value}"
+        )
