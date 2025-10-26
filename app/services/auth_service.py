@@ -280,3 +280,4 @@ class AuthService:
         except Exception as e:
             _logger.error(f"Error validando acceso de usuario {user_id} a negocio {business_id}: {str(e)}")
             return False
+    

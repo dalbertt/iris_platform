@@ -22,6 +22,10 @@ class AppointmentBase(BaseModel):
     client_name: str = Field(..., max_length=255, description="Nombre del cliente")
     client_phone: Optional[str] = Field(None, max_length=50, description="Teléfono del cliente")
     client_email: Optional[str] = Field(None, max_length=255, description="Email del cliente")
+
+
+class AppointmentCreate(AppointmentBase):
+    """Esquema para crear nueva cita"""
     
     @validator('appointment_datetime')
     def validate_future_datetime(cls, v):
@@ -31,11 +35,6 @@ class AppointmentBase(BaseModel):
         if v < now:
             raise ValueError('La fecha y hora de la cita debe ser futura')
         return v
-
-
-class AppointmentCreate(AppointmentBase):
-    """Esquema para crear nueva cita"""
-    pass
 
 
 class AppointmentUpdate(BaseModel):
