@@ -1,11 +1,26 @@
 /* Estilos base para Telegram Web App */
 :root {
-    --tg-theme-bg-color: var(--tg-theme-bg-color, #ffffff);
-    --tg-theme-text-color: var(--tg-theme-text-color, #000000);
-    --tg-theme-hint-color: var(--tg-theme-hint-color, #999999);
-    --tg-theme-link-color: var(--tg-theme-link-color, #2481cc);
-    --tg-theme-button-color: var(--tg-theme-button-color, #2481cc);
-    --tg-theme-button-text-color: var(--tg-theme-button-text-color, #ffffff);
+    /* Fallbacks para variables de Telegram Web App */
+    --tg-theme-bg-color: #ffffff;
+    --tg-theme-text-color: #000000;
+    --tg-theme-hint-color: #999999;
+    --tg-theme-link-color: #2481cc;
+    --tg-theme-button-color: #2481cc;
+    --tg-theme-button-text-color: #ffffff;
+    --tg-theme-secondary-bg-color: #f1f1f1;
+    --tg-theme-destructive-text-color: #ff3b30;
+}
+
+/* Telegram Web App detectará estos valores y los sobrescribirá si están disponibles */
+html[data-telegram-theme] {
+    --tg-theme-bg-color: var(--tg-color-scheme-bg-color, #ffffff);
+    --tg-theme-text-color: var(--tg-color-scheme-text-color, #000000);
+    --tg-theme-hint-color: var(--tg-color-scheme-hint-color, #999999);
+    --tg-theme-link-color: var(--tg-color-scheme-link-color, #2481cc);
+    --tg-theme-button-color: var(--tg-color-scheme-button-color, #2481cc);
+    --tg-theme-button-text-color: var(--tg-color-scheme-button-text-color, #ffffff);
+    --tg-theme-secondary-bg-color: var(--tg-color-scheme-secondary-bg-color, #f1f1f1);
+    --tg-theme-destructive-text-color: var(--tg-color-scheme-destructive-text-color, #ff3b30);
 }
 
 body {
