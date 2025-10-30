@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List
 from datetime import datetime
-from app.models.user import BusinessRole
+from app.models.business_user import BusinessRole
 
 class UserOAuthBase(BaseModel):
     """Base schema para usuarios OAuth"""

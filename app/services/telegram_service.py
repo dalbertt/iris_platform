@@ -20,10 +20,9 @@ from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
 from app.services.conversation_context_service import conversation_context_service
 from app.services.order_interaction_handler import OrderInteractionHandler
 from app.services.appointment_interaction_handler import AppointmentInteractionHandler
-from .product_management_service import handle_product_management
 from .order_service import order_service
 from app.services.audio_service import audio_service
-from app.services.user_service import UserService
+from app.services.customer_service import CustomerService
 from app.models import Business, Order
 
 _logger = logging.getLogger(__name__)
@@ -531,9 +530,9 @@ async def handle_start_command(chat_id: int, telegram_user: dict, bot_instance: 
 
     db = next(get_database())
     try:
-        # Registrar o actualizar usuario solo en /start
-        user_service = UserService()
-        user = user_service.get_or_create_user(
+        # Registrar o actualizar cliente solo en /start
+        customer_service = CustomerService()
+        customer = customer_service.get_or_create_customer(
             db,
             telegram_user,
             bot_instance.business_id
@@ -617,8 +616,6 @@ async def handle_update(update: dict, bot_instance: BotInstance):
             await handle_start_command(chat_id, telegram_user, bot_instance)
         elif command == "/webapp":
             await handle_webapp_command(chat_id, bot_instance)
-        elif command in ["/producto_agregar", "/producto_listar", "/productos_web"]:
-            await handle_product_management(message, bot_instance)
         else:
             await send_message(chat_id, "Comando no reconocido.", bot_instance.telegram_api_url)
         return

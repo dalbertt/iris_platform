@@ -56,18 +56,11 @@ class Business(Base):
     products = relationship("Product", back_populates="business", cascade="all, delete-orphan")
     services = relationship("Service", back_populates="business", cascade="all, delete-orphan")
     schedules = relationship("BusinessSchedule", back_populates="business", cascade="all, delete-orphan")
-    users = relationship("User", back_populates="business", cascade="all, delete-orphan")
+    business_users = relationship("BusinessUser", back_populates="business", cascade="all, delete-orphan")
+    customers = relationship("Customer", back_populates="business", cascade="all, delete-orphan")
     orders = relationship("Order", back_populates="business", cascade="all, delete-orphan")
     knowledge_documents = relationship("KnowledgeDocument", back_populates="business", cascade="all, delete-orphan")
     appointments = relationship("Appointment", back_populates="business", cascade="all, delete-orphan")
-    
-    # Relación con roles de usuarios OAuth
-    user_roles = relationship("UserBusinessRole", back_populates="business", cascade="all, delete-orphan")
-    
-    # Relación con invitaciones
-    invitations = relationship("Invitation", back_populates="business", cascade="all, delete-orphan")
-    
-    # Relación con invitaciones
     invitations = relationship("Invitation", back_populates="business", cascade="all, delete-orphan")
 
     def __repr__(self):

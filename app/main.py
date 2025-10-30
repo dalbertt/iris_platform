@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.endpoints import business, product_management, service_management, rag_testing, telegram_bot, telegram_webhook, user_management, orders, health, webapp, manychat, knowledge_documents, appointments, webapp_appointments, auth, admin
+from app.api.endpoints import business, product_management, service_management, rag_testing, telegram_bot, telegram_webhook, orders, health, webapp, manychat, knowledge_documents, appointments, webapp_appointments, auth, admin
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
 from app.services.rag_service import initialize_vector_db_for_business
@@ -41,12 +41,11 @@ app.include_router(business.router, prefix="/api/v1")
 app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(service_management.router, prefix="/api/v1")
 app.include_router(rag_testing.router, prefix="/api/v1")
-app.include_router(user_management.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
 app.include_router(telegram_bot.router, prefix="/api/v1")
 app.include_router(telegram_webhook.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api/v1")
-app.include_router(webapp.router, prefix="/api/v1", tags=["webapp"])
+app.include_router(webapp.router, tags=["webapp"])
 app.include_router(manychat.router, prefix="/api/v1")
 app.include_router(knowledge_documents.router, prefix="/api/v1")
 app.include_router(appointments.router, prefix="/api/v1/appointments", tags=["appointments"])
@@ -65,7 +64,7 @@ async def webapp_exception_handler(request: Request, exc: HTTPException):
     """
     Convierte HTTPExceptions en paginas HTML para rutas webapp
     """
-    if not request.url.path.startswith("/api/v1/webapp"):
+    if not request.url.path.startswith("/webapp"):
         raise exc
     
     if exc.status_code == 302:

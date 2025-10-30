@@ -26,7 +26,7 @@ class Appointment(Base):
     # Relaciones principales (multi-tenant por business_id)
     business_id = Column(Integer, ForeignKey("businesses.id"), nullable=False, index=True)
     service_id = Column(Integer, ForeignKey("services.id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
     
     # Información de la cita
     appointment_datetime = Column(DateTime(timezone=True), nullable=False, index=True)
@@ -68,7 +68,7 @@ class Appointment(Base):
     # Relaciones SQLAlchemy
     business = relationship("Business", back_populates="appointments")
     service = relationship("Service", back_populates="appointments")
-    user = relationship("User", back_populates="appointments")
+    user = relationship("Customer", back_populates="appointments")
     
     # Auto-referencia para citas reprogramadas
     original_appointment = relationship("Appointment", remote_side=[id], backref="rescheduled_appointments")

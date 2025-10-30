@@ -9,15 +9,10 @@ Responsabilidades:
 """
 
 import logging
-from datetime import datetime, timedelta, time, timezone
-from typing import Dict, List, Optional, Callable, Any
-from sqlalchemy.orm import Session
-
+from datetime import datetime, timedelta, timezone
+from typing import Dict, Optional, Callable, Any
 from app.database import get_database
-from app.models import Business, Service, User, Appointment
-from app.services.appointment_service import appointment_service
-from app.services.customer_analysis_service import CustomerAnalysisService
-from app.schemas.appointment import AppointmentCreate
+from app.models import Service
 
 _logger = logging.getLogger(__name__)
 
@@ -450,17 +445,17 @@ class AppointmentInteractionHandler:
                 appointment_datetime = datetime.combine(selected_date, selected_time)
                 appointment_datetime = appointment_datetime.replace(tzinfo=timezone.utc)
                 
-                # Obtener información del usuario
-                from ..models.user import User
-                user = db.query(User).filter(
-                    User.telegram_user_id == chat_id,
-                    User.business_id == business_id
+                # Obtener información del cliente
+                from ..models.customer import Customer
+                customer = db.query(Customer).filter(
+                    Customer.telegram_user_id == chat_id,
+                    Customer.business_id == business_id
                 ).first()
                 
-                if not user:
+                if not customer:
                     await send_message_func(
-                        chat_id, 
-                        "❌ Error: No se encontró tu información de usuario. Por favor inicia una conversación con /start"
+                        chat_id,
+                        "❌ Error: No se encontró tu información de cliente. Por favor inicia una conversación con /start"
                     )
                     return
                 
@@ -474,7 +469,7 @@ class AppointmentInteractionHandler:
                 
                 # Crear mensaje de confirmación
                 message = "✅ **Confirmación de Cita**\n\n"
-                message += f"👤 **Cliente:** {user.first_name or 'Usuario'}\n"
+                message += f"👤 **Cliente:** {customer.first_name or 'Usuario'}\n"
                 message += f"🎯 **Servicio:** {service.name}\n"
                 if service.duration_minutes:
                     message += f"⏱️ **Duración:** {service.duration_minutes} minutos\n"
@@ -531,17 +526,17 @@ class AppointmentInteractionHandler:
             db = next(db_gen)
             
             try:
-                # Obtener información del usuario
-                from ..models.user import User
-                user = db.query(User).filter(
-                    User.telegram_user_id == chat_id,
-                    User.business_id == business_id
+                # Obtener información del cliente
+                from ..models.customer import Customer
+                customer = db.query(Customer).filter(
+                    Customer.telegram_user_id == chat_id,
+                    Customer.business_id == business_id
                 ).first()
                 
-                if not user:
+                if not customer:
                     await send_message_func(
-                        chat_id, 
-                        "❌ Error: No se encontró tu información de usuario."
+                        chat_id,
+                        "❌ Error: No se encontró tu información de cliente."
                     )
                     return
                 
@@ -557,11 +552,11 @@ class AppointmentInteractionHandler:
                 # Crear la cita usando el servicio
                 appointment_service = AppointmentManagementService()
                 appointment_data = AppointmentCreate(
-                    user_id=user.id,
+                    user_id=customer.id,
                     service_id=service_id,
                     appointment_datetime=appointment_datetime,
                     status="CONFIRMED",
-                    notes=f"Cita agendada vía Telegram por {user.first_name or 'Usuario'}"
+                    notes=f"Cita agendada vía Telegram por {customer.first_name or 'Usuario'}"
                 )
                 
                 appointment = await appointment_service.create_appointment(
@@ -599,7 +594,7 @@ class AppointmentInteractionHandler:
                     # Log para administración
                     _logger.info(
                         f"Nueva cita confirmada - ID: {appointment.id}, "
-                        f"Usuario: {user.first_name} (Chat: {chat_id}), "
+                        f"Cliente: {customer.first_name} (Chat: {chat_id}), "
                         f"Servicio: {service.name}, "
                         f"Fecha: {appointment_datetime}"
                     )

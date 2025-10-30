@@ -188,7 +188,7 @@ docs/                   # Documentación técnica
 - **Conocimiento**: `POST /api/v1/knowledge/` (agregar documentos FAQ/políticas)
 - **Telegram webhook**: `POST /telegram/webhook/{business_id}`
 - **Manychat webhook**: `POST /manychat/webhook/{business_id}`
-- **Web Apps**: `GET /api/v1/webapp/services` (interfaz de gestión de servicios)
+- **Web Apps**: `GET /webapp/services` (interfaz de gestión de servicios)
 - **Dashboard de citas** 📊: `GET /webapp/appointments/dashboard/{business_id}` (panel administrativo)
 - **Calendario de citas** 🗓️: `GET /webapp/appointments/calendar/{business_id}` (vista de calendario)
 
