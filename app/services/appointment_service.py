@@ -21,7 +21,7 @@ from ..models.service import Service
 from ..models.business import Business
 from ..models.business_schedule import BusinessSchedule, DayOfWeek
 from ..models.service_schedule import ServiceSchedule
-from ..models.user import User
+from ..models.customer import Customer
 from ..schemas.appointment import (
     AppointmentCreate, AppointmentUpdate, AppointmentFilters, 
     AvailabilityRequest, TimeSlot, AvailabilityResponse,
@@ -52,7 +52,7 @@ class AppointmentManagementService:
             raise ValueError(f"Servicio {appointment_data.service_id} no encontrado en negocio {appointment_data.business_id}")
         
         # Validar que el usuario existe
-        user = db.query(User).filter(User.id == appointment_data.user_id).first()
+        user = db.query(Customer).filter(Customer.id == appointment_data.user_id).first()
         if not user:
             raise ValueError(f"Usuario {appointment_data.user_id} no encontrado")
         

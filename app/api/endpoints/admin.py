@@ -3,17 +3,15 @@ Endpoints administrativos para gestión de usuarios y negocios
 """
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends, status, Request
-from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 
 from app.database import get_database
-from app.services.user_business_service import UserBusinessService
+from app.services.business_user_service import BusinessUserService
 from app.services.invitation_service import InvitationService
-from app.models.user import BusinessRole
+from app.models.business_user import BusinessRole, BusinessUser
 from app.models.business import Business
-from app.api.dependencies.auth import get_current_user_flexible
-from app.models.user import User
+from app.api.dependencies.auth import get_current_user
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -62,7 +60,7 @@ async def assign_user_as_owner(
     request: Request,
     assign_request: AssignOwnerRequest,
     db: Session = Depends(get_database),
-    current_user: User = Depends(get_current_user_flexible)
+    current_user: BusinessUser = Depends(get_current_user)
 ):
     """
     ENDPOINT ADMINISTRATIVO: Asigna un usuario como OWNER de un negocio
@@ -97,7 +95,7 @@ async def assign_user_as_owner(
             )
         
         # Asignar usuario al negocio
-        assignment = UserBusinessService.assign_user_to_business(
+        assignment = BusinessUserService.assign_user_to_business(
             db=db,
             user_email=assign_request.user_email,
             business_id=assign_request.business_id,
@@ -208,39 +206,4 @@ async def create_invitation_link(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error interno del servidor: {str(e)}"
-        )
-
-@router.get("/oauth-users-simple")
-async def list_oauth_users_simple(
-    db: Session = Depends(get_database)
-):
-    """
-    Lista usuarios OAuth SIN autenticación (para debugging)
-    
-    Returns:
-        Lista de usuarios OAuth con sus emails
-    """
-    try:
-        oauth_users = db.query(User).filter(User.is_oauth_user == True).all()
-        
-        user_list = []
-        for user in oauth_users:
-            user_list.append({
-                "id": user.id,
-                "email": user.email,
-                "name": user.name,
-                "created_at": user.created_at.isoformat() if user.created_at else None
-            })
-        
-        return {
-            "users": user_list,
-            "total": len(user_list),
-            "instruction": "Usa el email de tu usuario para el campo 'user_email' en assign-owner"
-        }
-        
-    except Exception as e:
-        _logger.error(f"Error listando usuarios OAuth: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error al obtener lista de usuarios"
         )

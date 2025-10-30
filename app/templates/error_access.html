@@ -94,7 +94,7 @@
         <a href="javascript:history.back()" class="btn btn-secondary">Regresar</a>
         
         {% if user and user.business_roles %}
-            <a href="/api/v1/webapp?business_id={{ user.business_roles[0].business_id }}" class="btn btn-primary">
+            <a href="/webapp?business_id={{ user.business_roles[0].business_id }}" class="btn btn-primary">
                 Ir al Dashboard
             </a>
         {% endif %}

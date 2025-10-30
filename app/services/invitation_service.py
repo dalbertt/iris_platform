@@ -8,9 +8,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.invitation import Invitation
 from app.models.business import Business
-from app.models.user import User, BusinessRole
-from app.models.user_business_role import UserBusinessRole
-from app.services.user_business_service import UserBusinessService
+from app.models.business_user import BusinessUser, BusinessRole
+from app.services.business_user_service import BusinessUserService
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -153,7 +152,7 @@ class InvitationService:
         db: Session,
         token: str,
         user_id: int
-    ) -> tuple[bool, str, Optional[UserBusinessRole]]:
+    ) -> tuple[bool, str, Optional[BusinessUser]]:
         """
         Acepta una invitación y asigna el usuario al negocio
         
@@ -163,60 +162,44 @@ class InvitationService:
             user_id: ID del usuario que acepta la invitación
             
         Returns:
-            tuple: (exito, mensaje, user_business_role_creado)
+            tuple: (exito, mensaje, business_user_creado)
         """
         try:
             # Obtener el usuario
-            user = db.query(User).filter(User.id == user_id).first()
-            if not user:
+            business_user = db.query(BusinessUser).filter(BusinessUser.id == user_id).first()
+            if not business_user:
                 return False, "Usuario no encontrado", None
             
             # Validar invitación
             is_valid, message, invitation = InvitationService.validate_invitation(
-                db, token, user.email
+                db, token, business_user.email
             )
             
             if not is_valid:
                 return False, message, None
             
-            # Verificar si el usuario ya tiene un rol en este negocio
-            existing_role = db.query(UserBusinessRole).filter(
-                UserBusinessRole.user_id == user_id,
-                UserBusinessRole.business_id == invitation.business_id,
-                UserBusinessRole.is_active == True
-            ).first()
-            
-            if existing_role:
-                # Actualizar el rol existente
-                existing_role.role = invitation.role
-                db.commit()
-                db.refresh(existing_role)
-                
-                # Marcar invitación como usada
-                invitation.mark_as_used(user_id)
-                db.commit()
-                
-                _logger.info(f"Rol actualizado para usuario {user.email} en negocio {invitation.business_id}: {invitation.role.value}")
-                return True, f"Rol actualizado a {invitation.role.value}", existing_role
+            # Verificar si el usuario ya está en el negocio (MVP: 1 usuario = 1 negocio)
+            if business_user.business_id == invitation.business_id:
+                # Actualizar el rol si es diferente
+                if business_user.role != invitation.role:
+                    business_user.role = invitation.role
+                    db.commit()
+                    db.refresh(business_user)
+                    
+                    # Marcar invitación como usada
+                    invitation.mark_as_used(user_id)
+                    db.commit()
+                    
+                    _logger.info(f"Rol actualizado para usuario {business_user.email} en negocio {invitation.business_id}: {invitation.role.value}")
+                    return True, f"Rol actualizado a {invitation.role.value}", business_user
+                else:
+                    # Ya tiene el rol correcto
+                    invitation.mark_as_used(user_id)
+                    db.commit()
+                    return True, f"Ya tienes el rol {invitation.role.value} en este negocio", business_user
             else:
-                # Crear nueva asignación
-                assignment = UserBusinessService.assign_user_to_business(
-                    db=db,
-                    user_email=user.email,
-                    business_id=invitation.business_id,
-                    role=invitation.role,
-                    assigned_by_user_id=invitation.created_by
-                )
-                
-                if not assignment:
-                    return False, "Error asignando usuario al negocio", None
-                
-                # Marcar invitación como usada
-                invitation.mark_as_used(user_id)
-                db.commit()
-                
-                _logger.info(f"Invitación aceptada: usuario {user.email} asignado como {invitation.role.value} en negocio {invitation.business_id}")
-                return True, f"Te has unido al negocio como {invitation.role.value}", assignment
+                # En MVP, un usuario solo puede estar en un negocio
+                return False, "Ya estás asignado a otro negocio. Un usuario solo puede administrar un negocio.", None
                 
         except Exception as e:
             db.rollback()

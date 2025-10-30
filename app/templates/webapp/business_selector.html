@@ -158,10 +158,8 @@
 <div class="business-selector-container">
     <div class="header">
         <h1>👋 Hola, {{ user.name }}!</h1>
-        {% if user.is_platform_owner() %}
-        <p>🚀 <strong>Lab406 Platform Owner</strong> - Acceso total a todos los negocios</p>
-        {% elif user.is_platform_admin() %}
-        <p>⚡ <strong>Lab406 Platform Admin</strong> - Soporte técnico y gestión</p>
+        {% if user.is_platform_admin() %}
+        <p>🚀 <strong>Lab406 Platform Admin</strong> - Acceso total a todos los negocios</p>
         {% else %}
         <p>Selecciona el negocio que deseas administrar</p>
         {% endif %}
@@ -170,7 +168,7 @@
     {% if businesses %}
     <div class="businesses-grid">
         {% for business_data in businesses %}
-        <a href="/api/v1/webapp?business_id={{ business_data.business.id }}" class="business-card">
+        <a href="/webapp?business_id={{ business_data.business.id }}" class="business-card">
             <span class="business-icon">🏢</span>
             <h3 class="business-name">{{ business_data.business.name }}</h3>
             <p class="business-description">

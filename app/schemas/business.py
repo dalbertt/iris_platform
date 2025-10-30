@@ -13,10 +13,11 @@ class BusinessBase(BaseModel):
     address: Optional[str] = None
     telegram_bot_token: str = Field(..., min_length=1)
     telegram_bot_username: Optional[str] = None
-    sales_notification_chat_id: Optional[str] = None
+    telegram_webhook_url: Optional[str] = None
     welcome_message: Optional[str] = "¡Bienvenido! ¿En qué puedo ayudarte?"
     chatbot_enabled: bool = True
     manychat_enabled: bool = True
+    sales_notification_chat_id: Optional[str] = None
 
 
 class BusinessCreate(BusinessBase):
@@ -32,11 +33,12 @@ class BusinessUpdate(BaseModel):
     address: Optional[str] = None
     telegram_bot_token: Optional[str] = None
     telegram_bot_username: Optional[str] = None
-    sales_notification_chat_id: Optional[str] = None
+    telegram_webhook_url: Optional[str] = None
     welcome_message: Optional[str] = None
     chatbot_enabled: Optional[bool] = None
     status: Optional[BusinessStatus] = None
     manychat_enabled: Optional[bool] = None
+    sales_notification_chat_id: Optional[str] = None
 
 
 class BusinessInDB(BusinessBase):

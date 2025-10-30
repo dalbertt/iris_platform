@@ -4,7 +4,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.database import get_database
-from app.models import Business, Product, User
+from app.models import Business, Product
+from app.models.business_user import BusinessUser
 from app.api.dependencies.auth import get_current_user_webapp, BusinessAccessDep
 import os
 import logging
@@ -23,7 +24,7 @@ TEMPLATES_DIR = os.path.join(APP_DIR, "templates")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
-def check_auth_or_redirect(request: Request, user: User = None) -> RedirectResponse | None:
+def check_auth_or_redirect(request: Request, user: BusinessUser = None) -> RedirectResponse | None:
     """
     Helper para verificar autenticación y redirigir si es necesario
     """
@@ -38,11 +39,13 @@ def check_auth_or_redirect(request: Request, user: User = None) -> RedirectRespo
 @router.get("/webapp/dashboard", response_class=HTMLResponse)
 async def get_dashboard(
     request: Request,
-    current_user: Optional[User] = Depends(get_current_user_webapp),
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
     db: Session = Depends(get_database)
 ):
     """
-    Dashboard principal que muestra los negocios disponibles para el usuario
+    Dashboard principal que muestra los negocios disponibles para el usuario.
+    - Platform admins: Ven todos los negocios
+    - Usuarios regulares: Solo ven su negocio asignado
     """
     # Verificar autenticación y redirigir si es necesario
     if current_user is None:
@@ -53,18 +56,37 @@ async def get_dashboard(
     logger.info(f"Usuario {current_user.email} accediendo al dashboard principal")
     
     try:
-        # Obtener todos los negocios donde el usuario tiene acceso
-        from app.models.user_business_role import UserBusinessRole
+        # Importar modelos necesarios
         from app.models.service import Service
         from app.models.appointment import Appointment
         
-        user_businesses = db.query(UserBusinessRole).filter(
-            UserBusinessRole.user_id == current_user.id
-        ).all()
-        
         businesses_data = []
-        for ubr in user_businesses:
-            business = db.query(Business).filter(Business.id == ubr.business_id).first()
+        
+        # Verificar si es platform admin (puede ver todos los negocios)
+        if current_user.is_platform_admin():
+            logger.info(f"Platform admin {current_user.email} accediendo a todos los negocios")
+            
+            # Obtener todos los negocios para platform admins
+            all_businesses = db.query(Business).filter(Business.status == 'ACTIVE').all()
+            
+            for business in all_businesses:
+                # Obtener estadísticas adicionales
+                product_count = db.query(Product).filter(Product.business_id == business.id).count()
+                service_count = db.query(Service).filter(Service.business_id == business.id).count()
+                appointment_count = db.query(Appointment).filter(Appointment.business_id == business.id).count()
+                
+                businesses_data.append({
+                    'business': business,
+                    'role': 'PLATFORM_ADMIN',  # Rol especial para platform admins
+                    'product_count': product_count,
+                    'service_count': service_count,
+                    'appointment_count': appointment_count
+                })
+        else:
+            # Usuario regular: solo su negocio asignado
+            logger.info(f"Usuario regular {current_user.email} accediendo a su negocio {current_user.business_id}")
+            
+            business = db.query(Business).filter(Business.id == current_user.business_id).first()
             if business:
                 # Obtener estadísticas adicionales
                 product_count = db.query(Product).filter(Product.business_id == business.id).count()
@@ -73,17 +95,20 @@ async def get_dashboard(
                 
                 businesses_data.append({
                     'business': business,
-                    'role': ubr.role,
+                    'role': current_user.role.value,  # Su rol específico en el negocio
                     'product_count': product_count,
                     'service_count': service_count,
                     'appointment_count': appointment_count
                 })
+            else:
+                logger.warning(f"Negocio {current_user.business_id} no encontrado para usuario {current_user.email}")
         
         return templates.TemplateResponse("webapp/business_selector.html", {
             "request": request,
             "user": current_user,
             "businesses": businesses_data,
-            "total_businesses": len(businesses_data)
+            "total_businesses": len(businesses_data),
+            "is_platform_admin": current_user.is_platform_admin()
         })
         
     except Exception as e:
@@ -95,7 +120,7 @@ async def get_dashboard(
 async def get_webapp_redirect(
     request: Request,
     business_id: Optional[int] = Query(None, description="ID del negocio opcional"),
-    current_user: Optional[User] = Depends(get_current_user_webapp),
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
     db: Session = Depends(get_database)
 ):
     """
@@ -109,19 +134,15 @@ async def get_webapp_redirect(
     
     # Si no hay business_id, redirigir al selector de negocios
     if business_id is None:
-        return RedirectResponse(url="/api/v1/webapp/dashboard", status_code=302)
+        return RedirectResponse(url="/webapp/dashboard", status_code=302)
     
-    # Si hay business_id, verificar acceso y mostrar la página administrativa
-    from app.services.user_business_service import UserBusinessService
-    user_business_service = UserBusinessService()
-    
-    has_access = user_business_service.user_has_role_in_business(
-        db, current_user.id, business_id
-    )
-    
-    if not has_access:
-        # Si no tiene acceso, redirigir al selector de negocios
-        return RedirectResponse(url="/api/v1/webapp/dashboard", status_code=302)
+    # Verificar acceso al negocio usando la arquitectura simplificada
+    # Platform users tienen acceso automático, otros solo a su negocio asignado
+    if not current_user.is_platform_admin():
+        # Usuario regular: solo puede acceder a SU negocio
+        if current_user.business_id != business_id:
+            # Si no tiene acceso, redirigir al selector de negocios
+            return RedirectResponse(url="/webapp/dashboard", status_code=302)
     
     logger.info(f"Usuario {current_user.email} accediendo a la webapp administrativa del negocio ID: {business_id}")
     try:
@@ -147,7 +168,7 @@ async def get_webapp_redirect(
 @router.get("/products", response_class=HTMLResponse)
 async def get_products(
     request: Request,
-    auth_data: tuple[User, int] = Depends(BusinessAccessDep.employee_access()),
+    auth_data: tuple[BusinessUser, int] = Depends(BusinessAccessDep.employee_access()),
     db: Session = Depends(get_database)
 ):
     """
@@ -221,7 +242,7 @@ async def get_welcome_page(request: Request):
 @router.get("/webapp/services", response_class=HTMLResponse)
 async def get_services_webapp(
     request: Request,
-    auth_data: tuple[User, int] = Depends(BusinessAccessDep.admin_access_with_redirect()),
+    auth_data: tuple[BusinessUser, int] = Depends(BusinessAccessDep.admin_access_with_redirect()),
     db: Session = Depends(get_database)
 ):
     """

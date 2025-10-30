@@ -1,11 +1,12 @@
 """
 Modelo para invitaciones de usuarios a negocios
 """
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
-from app.models.user import BusinessRole
+from app.models.business_user import BusinessRole
 import secrets
 import logging
 
@@ -37,13 +38,13 @@ class Invitation(Base):
     used_at = Column(DateTime(timezone=True), nullable=True)
     
     # Quien creó la invitación (opcional para invitaciones administrativas)
-    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-    used_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_by = Column(Integer, ForeignKey("business_users.id"), nullable=True)
+    used_by = Column(Integer, ForeignKey("business_users.id"), nullable=True)
     
     # Relaciones
     business = relationship("Business", back_populates="invitations")
-    creator = relationship("User", foreign_keys=[created_by], post_update=True)
-    user_who_used = relationship("User", foreign_keys=[used_by], post_update=True)
+    creator = relationship("BusinessUser", foreign_keys=[created_by], post_update=True)
+    user_who_used = relationship("BusinessUser", foreign_keys=[used_by], post_update=True)
     
     @classmethod
     def generate_token(cls) -> str:
@@ -52,7 +53,6 @@ class Invitation(Base):
     
     def is_valid(self) -> bool:
         """Verifica si la invitación es válida (activa, no usada, no expirada)"""
-        from datetime import datetime, timezone
         now = datetime.now(timezone.utc)
         
         return (
@@ -75,8 +75,6 @@ class Invitation(Base):
     
     def mark_as_used(self, user_id: int):
         """Marca la invitación como usada"""
-        from datetime import datetime, timezone
-        
         self.is_used = True
         self.used_at = datetime.now(timezone.utc)
         self.used_by = user_id

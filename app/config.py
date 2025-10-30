@@ -21,5 +21,9 @@ class Settings:
 
     # JWT
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "")
+    
+    # Bootstrap Platform Admin (Solo para setup inicial)
+    ALLOW_BOOTSTRAP: bool = os.getenv("ALLOW_BOOTSTRAP", "false").lower() == "true"
+    BOOTSTRAP_SECRET_KEY: str = os.getenv("BOOTSTRAP_SECRET_KEY", "")
 
 settings = Settings()

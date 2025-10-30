@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_database
 from app.models.business import Business
-from app.models.user import User
+from app.models.business_user import BusinessUser
 from app.api.dependencies.auth import verify_business_access_or_raise, require_webapp_auth, BusinessRole
 
 router = APIRouter(
@@ -23,7 +23,7 @@ templates = Jinja2Templates(directory="app/templates")
 async def appointments_dashboard(
     request: Request,
     business_id: int,
-    user: User = Depends(require_webapp_auth),
+    user: BusinessUser = Depends(require_webapp_auth),
     db: Session = Depends(get_database)
 ):
     """
@@ -49,7 +49,7 @@ async def appointments_dashboard(
 async def appointments_calendar(
     request: Request,
     business_id: int,
-    user: User = Depends(require_webapp_auth),
+    user: BusinessUser = Depends(require_webapp_auth),
     db: Session = Depends(get_database)
 ):
     """
@@ -74,7 +74,7 @@ async def appointments_calendar(
 async def appointments_settings(
     request: Request,
     business_id: int,
-    user: User = Depends(require_webapp_auth),
+    user: BusinessUser = Depends(require_webapp_auth),
     db: Session = Depends(get_database)
 ):
     """
