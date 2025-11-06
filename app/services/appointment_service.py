@@ -22,6 +22,9 @@ from ..models.business import Business
 from ..models.business_schedule import BusinessSchedule, DayOfWeek
 from ..models.service_schedule import ServiceSchedule
 from ..models.customer import Customer
+from ..models.employee import Employee, EmployeeStatus
+from ..models.employee_service import EmployeeService
+from ..models.employee_slot import EmployeeSlot
 from ..schemas.appointment import (
     AppointmentCreate, AppointmentUpdate, AppointmentFilters, 
     AvailabilityRequest, TimeSlot, AvailabilityResponse,
@@ -36,7 +39,16 @@ class AppointmentManagementService:
     
     @staticmethod
     def create_appointment(appointment_data: AppointmentCreate, db: Session) -> Appointment:
-        """Crear nueva cita con validaciones"""
+        """
+        Crear nueva cita con validaciones completas de empleado, servicio y disponibilidad.
+        
+        Validaciones:
+        1. Negocio, servicio y usuario existen
+        2. Empleado especificado existe y está activo
+        3. Empleado puede prestar el servicio solicitado
+        4. Existe slot disponible del empleado para el horario
+        5. Empleado no tiene otra cita en ese horario
+        """
         
         # Validar que el negocio existe
         business = db.query(Business).filter(Business.id == appointment_data.business_id).first()
@@ -56,23 +68,97 @@ class AppointmentManagementService:
         if not user:
             raise ValueError(f"Usuario {appointment_data.user_id} no encontrado")
         
-        # Validar disponibilidad del slot
-        if not AppointmentManagementService._is_slot_available(
-            business_id=appointment_data.business_id,
-            service_id=appointment_data.service_id,
-            appointment_datetime=appointment_data.appointment_datetime,
-            duration_minutes=appointment_data.duration_minutes or service.duration_minutes or 60,
-            db=db
-        ):
-            raise ValueError("El horario solicitado no está disponible")
+        # 🆕 VALIDACIÓN CRÍTICA #1: Verificar que el empleado existe y está activo
+        if not appointment_data.employee_id:
+            raise ValueError("Debe especificar un empleado para la cita")
         
-        # Crear la cita
+        employee = db.query(Employee).filter(
+            and_(
+                Employee.id == appointment_data.employee_id,
+                Employee.business_id == appointment_data.business_id,
+                Employee.status == EmployeeStatus.ACTIVE
+            )
+        ).first()
+        
+        if not employee:
+            raise ValueError(f"Empleado {appointment_data.employee_id} no encontrado o inactivo")
+        
+        # 🆕 VALIDACIÓN CRÍTICA #2: Verificar que el empleado puede prestar este servicio
+        employee_service = db.query(EmployeeService).filter(
+            and_(
+                EmployeeService.employee_id == appointment_data.employee_id,
+                EmployeeService.service_id == appointment_data.service_id,
+                EmployeeService.is_active == True
+            )
+        ).first()
+        
+        if not employee_service:
+            raise ValueError(
+                f"{employee.full_name} no está habilitado para prestar el servicio '{service.name}'"
+            )
+        
+        # Obtener duración efectiva del servicio para este empleado
+        service_duration = employee_service.effective_duration
+        
+        # 🆕 VALIDACIÓN CRÍTICA #3: Verificar que existe un slot del empleado para este horario
+        appointment_date = appointment_data.appointment_datetime.date()
+        appointment_time = appointment_data.appointment_datetime.time()
+        day_of_week = AppointmentManagementService._get_day_of_week_enum(appointment_date)
+        
+        matching_slot = db.query(EmployeeSlot).filter(
+            and_(
+                EmployeeSlot.employee_id == appointment_data.employee_id,
+                EmployeeSlot.day_of_week == day_of_week,
+                EmployeeSlot.slot_time == appointment_time,
+                EmployeeSlot.is_active == True
+            )
+        ).first()
+        
+        if not matching_slot:
+            raise ValueError(
+                f"{employee.full_name} no tiene disponibilidad el {day_of_week.value} "
+                f"a las {appointment_time.strftime('%H:%M')}"
+            )
+        
+        # Verificar vigencia del slot para esta fecha
+        if not matching_slot.is_available_for_date(appointment_date):
+            raise ValueError(f"El slot no está activo para la fecha {appointment_date}")
+        
+        # Verificar que el servicio cabe en el slot
+        if not matching_slot.can_accommodate_service(service_duration):
+            raise ValueError(
+                f"El servicio requiere {service_duration} minutos pero el slot "
+                f"solo permite {matching_slot.max_duration_minutes} minutos"
+            )
+        
+        # 🆕 VALIDACIÓN CRÍTICA #4: Verificar que el empleado no tiene otra cita en ese horario
+        conflicting_appointment = db.query(Appointment).filter(
+            and_(
+                Appointment.employee_id == appointment_data.employee_id,
+                Appointment.appointment_datetime == appointment_data.appointment_datetime,
+                Appointment.status.in_([
+                    AppointmentStatus.PENDING,
+                    AppointmentStatus.CONFIRMED
+                ])
+            )
+        ).first()
+        
+        if conflicting_appointment:
+            conflict_service = conflicting_appointment.service.name if conflicting_appointment.service else 'N/A'
+            raise ValueError(
+                f"{employee.full_name} ya tiene una cita a las {appointment_time.strftime('%H:%M')}. "
+                f"Cita existente: {conflict_service} para {conflicting_appointment.client_name}"
+            )
+        
+        # ✅ TODAS LAS VALIDACIONES PASARON - Crear la cita
         appointment = Appointment(
             business_id=appointment_data.business_id,
             service_id=appointment_data.service_id,
             user_id=appointment_data.user_id,
+            employee_id=appointment_data.employee_id,  # 🆕 Asignar empleado
+            employee_slot_id=matching_slot.id,  # 🆕 Vincular al slot
             appointment_datetime=appointment_data.appointment_datetime,
-            duration_minutes=appointment_data.duration_minutes or service.duration_minutes or 60,
+            duration_minutes=service_duration,  # Usar duración del empleado-servicio
             status=AppointmentStatus.PENDING,
             client_notes=appointment_data.notes,
             client_name=appointment_data.client_name,
@@ -84,10 +170,10 @@ class AppointmentManagementService:
         db.commit()
         db.refresh(appointment)
         
-        _logger.info(f"Cita creada: ID {appointment.id} para servicio {service.name}")
-        
-        # TODO: Sincronizar con RAG para actualizar disponibilidad
-        # AppointmentManagementService._sync_availability_to_rag(business_id, db)
+        _logger.info(
+            f"Cita creada: ID {appointment.id} - {service.name} "
+            f"con {employee.full_name} a las {appointment_time.strftime('%H:%M')}"
+        )
         
         return appointment
     
@@ -97,13 +183,182 @@ class AppointmentManagementService:
         query = db.query(Appointment).options(
             joinedload(Appointment.service),
             joinedload(Appointment.business),
-            joinedload(Appointment.user)
+            joinedload(Appointment.user),
+            joinedload(Appointment.employee)  # 🆕 Incluir empleado
         ).filter(Appointment.id == appointment_id)
         
         if business_id:
             query = query.filter(Appointment.business_id == business_id)
         
         return query.first()
+    
+    @staticmethod
+    def get_available_slots_for_service(
+        business_id: int,
+        service_id: int,
+        target_date: date,
+        preferred_employee_id: Optional[int] = None,
+        db: Session = None
+    ) -> Dict:
+        """
+        Obtener slots disponibles para un servicio en una fecha específica.
+        
+        Retorna slots agrupados por empleado que puede prestar el servicio.
+        
+        Args:
+            business_id: ID del negocio
+            service_id: ID del servicio solicitado
+            target_date: Fecha para consultar disponibilidad
+            preferred_employee_id: (Opcional) ID de empleado preferido por el cliente
+            db: Sesión de base de datos
+            
+        Returns:
+            Dict con estructura:
+            {
+                "service_name": str,
+                "date": str,
+                "day_of_week": str,
+                "employees": [
+                    {
+                        "employee_id": int,
+                        "employee_name": str,
+                        "available_slots": [
+                            {
+                                "slot_id": int,
+                                "time": str,
+                                "duration_minutes": int,
+                                "is_available": bool,
+                                "occupied_by": dict | None
+                            }
+                        ]
+                    }
+                ],
+                "total_available_slots": int
+            }
+        """
+        
+        # 1. Obtener el servicio
+        service = db.query(Service).filter(
+            and_(
+                Service.id == service_id,
+                Service.business_id == business_id
+            )
+        ).first()
+        
+        if not service:
+            raise ValueError("Servicio no encontrado")
+        
+        # 2. Encontrar empleados que pueden prestar este servicio
+        employee_services_query = db.query(EmployeeService).join(Employee).filter(
+            and_(
+                EmployeeService.service_id == service_id,
+                EmployeeService.business_id == business_id,
+                EmployeeService.is_active == True,
+                Employee.status == EmployeeStatus.ACTIVE
+            )
+        )
+        
+        # Si hay preferencia de empleado, filtrar
+        if preferred_employee_id:
+            employee_services_query = employee_services_query.filter(
+                EmployeeService.employee_id == preferred_employee_id
+            )
+        
+        employee_services = employee_services_query.all()
+        
+        if not employee_services:
+            return {
+                "service_name": service.name,
+                "date": target_date.isoformat(),
+                "message": "No hay empleados disponibles para este servicio",
+                "employees": [],
+                "total_available_slots": 0
+            }
+        
+        # 3. Para cada empleado, buscar sus slots disponibles
+        day_of_week = AppointmentManagementService._get_day_of_week_enum(target_date)
+        result_employees = []
+        
+        for emp_service in employee_services:
+            employee = emp_service.employee
+            service_duration = emp_service.effective_duration
+            
+            # Buscar slots del empleado para este día
+            employee_slots = db.query(EmployeeSlot).filter(
+                and_(
+                    EmployeeSlot.employee_id == employee.id,
+                    EmployeeSlot.day_of_week == day_of_week,
+                    EmployeeSlot.is_active == True
+                )
+            ).order_by(EmployeeSlot.slot_time).all()
+            
+            available_slots = []
+            
+            for slot in employee_slots:
+                # Verificar vigencia del slot para esta fecha
+                if not slot.is_available_for_date(target_date):
+                    continue
+                
+                # Verificar que el servicio cabe en el slot
+                if not slot.can_accommodate_service(service_duration):
+                    continue
+                
+                # Verificar que no haya cita ocupando este slot
+                slot_datetime = datetime.combine(target_date, slot.slot_time)
+                
+                existing_appointment = db.query(Appointment).filter(
+                    and_(
+                        Appointment.employee_id == employee.id,
+                        Appointment.appointment_datetime == slot_datetime,
+                        Appointment.status.in_([
+                            AppointmentStatus.PENDING,
+                            AppointmentStatus.CONFIRMED
+                        ])
+                    )
+                ).first()
+                
+                slot_info = {
+                    "slot_id": slot.id,
+                    "time": slot.slot_time.strftime("%H:%M"),
+                    "duration_minutes": service_duration,
+                    "is_available": existing_appointment is None,
+                    "occupied_by": None
+                }
+                
+                if existing_appointment:
+                    slot_info["occupied_by"] = {
+                        "appointment_id": existing_appointment.id,
+                        "client_name": existing_appointment.client_name,
+                        "service_name": existing_appointment.service.name if existing_appointment.service else "N/A"
+                    }
+                
+                available_slots.append(slot_info)
+            
+            # Solo incluir empleados con al menos 1 slot
+            if available_slots:
+                result_employees.append({
+                    "employee_id": employee.id,
+                    "employee_name": employee.full_name,
+                    "employee_role": employee.role.value,
+                    "specialization": employee.specialization,
+                    "avatar_url": employee.avatar_url,
+                    "available_slots": available_slots,
+                    "service_duration": service_duration,
+                    "service_price": float(emp_service.effective_price)
+                })
+        
+        total_available = sum(
+            len([s for s in emp["available_slots"] if s["is_available"]]) 
+            for emp in result_employees
+        )
+        
+        return {
+            "service_name": service.name,
+            "date": target_date.isoformat(),
+            "day_of_week": day_of_week.value,
+            "employees": result_employees,
+            "total_available_slots": total_available
+        }
     
     @staticmethod
     def list_appointments(filters: AppointmentFilters, db: Session) -> Tuple[List[Appointment], int]:
@@ -410,6 +665,28 @@ class AppointmentManagementService:
             available_slots=slots,
             business_hours=f"{open_time.strftime('%H:%M')} - {close_time.strftime('%H:%M')}"
         )
+    
+    @staticmethod
+    def _get_day_of_week_enum(target_date: date) -> DayOfWeek:
+        """
+        Convierte un objeto date de Python a enum DayOfWeek.
+        
+        Args:
+            target_date: Fecha para obtener el día de la semana
+            
+        Returns:
+            DayOfWeek enum correspondiente
+        """
+        weekday_to_enum = {
+            0: DayOfWeek.MONDAY,
+            1: DayOfWeek.TUESDAY,
+            2: DayOfWeek.WEDNESDAY,
+            3: DayOfWeek.THURSDAY,
+            4: DayOfWeek.FRIDAY,
+            5: DayOfWeek.SATURDAY,
+            6: DayOfWeek.SUNDAY
+        }
+        return weekday_to_enum[target_date.weekday()]
 
 
 # Instancia global del servicio
