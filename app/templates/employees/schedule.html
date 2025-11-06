@@ -1,0 +1,781 @@
+{% extends "base.html" %}
+
+{% block title %}Horario de {{ employee.full_name }} - {{ business_name }}{% endblock %}
+
+{% block head %}
+<style>
+.schedule-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.header-section {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 30px;
+    border-radius: 12px;
+    margin-bottom: 30px;
+}
+
+.employee-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.employee-avatar-large {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 4px solid white;
+    object-fit: cover;
+}
+
+.employee-info h1 {
+    margin: 0 0 5px 0;
+    font-size: 2em;
+}
+
+.employee-info p {
+    margin: 0;
+    opacity: 0.9;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn-primary {
+    background: white;
+    color: #667eea;
+    font-weight: bold;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+.btn-secondary {
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border: 1px solid white;
+}
+
+.btn-secondary:hover {
+    background: rgba(255,255,255,0.3);
+}
+
+/* Calendario semanal */
+.calendar-section {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.calendar-header {
+    padding: 20px;
+    background: #f7fafc;
+    border-bottom: 2px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.calendar-header h2 {
+    margin: 0;
+    color: #333;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: #e2e8f0;
+}
+
+.day-column {
+    background: white;
+    min-height: 400px;
+}
+
+.day-header {
+    background: #667eea;
+    color: white;
+    padding: 15px 10px;
+    text-align: center;
+    font-weight: 600;
+}
+
+.day-header.today {
+    background: #48bb78;
+}
+
+.day-content {
+    padding: 10px;
+}
+
+.time-slot {
+    background: #f7fafc;
+    border: 2px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+}
+
+.time-slot:hover {
+    border-color: #667eea;
+    transform: scale(1.02);
+}
+
+.time-slot.occupied {
+    background: #fed7d7;
+    border-color: #fc8181;
+}
+
+.time-slot.recurring {
+    border-left: 4px solid #667eea;
+}
+
+.slot-time {
+    font-weight: 600;
+    color: #333;
+    font-size: 0.95em;
+}
+
+.slot-status {
+    font-size: 0.85em;
+    color: #666;
+    margin-top: 4px;
+}
+
+.slot-actions {
+    display: flex;
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.btn-tiny {
+    padding: 4px 8px;
+    font-size: 0.8em;
+    border-radius: 4px;
+}
+
+.btn-danger {
+    background: #f56565;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #e53e3e;
+}
+
+.empty-day {
+    text-align: center;
+    padding: 40px 10px;
+    color: #999;
+}
+
+.empty-icon {
+    font-size: 2em;
+    margin-bottom: 10px;
+}
+
+/* Bulk creation form */
+.bulk-creation-section {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    padding: 25px;
+    margin-bottom: 20px;
+}
+
+.bulk-creation-section h3 {
+    margin: 0 0 20px 0;
+    color: #333;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-group label {
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: #333;
+    font-size: 0.95em;
+}
+
+.form-group input,
+.form-group select {
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 1em;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.form-group small {
+    margin-top: 5px;
+    color: #666;
+    font-size: 0.85em;
+}
+
+.days-selector {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.day-checkbox {
+    display: none;
+}
+
+.day-label {
+    padding: 10px 15px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+}
+
+.day-checkbox:checked + .day-label {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+.time-inputs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.time-input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.time-input {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+}
+
+.remove-time-btn {
+    background: #f56565;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.9em;
+}
+
+.add-time-btn {
+    background: #48bb78;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+.loading {
+    text-align: center;
+    padding: 40px;
+    color: #666;
+}
+
+.spinner {
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #667eea;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 20px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Modal */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    justify-content: center;
+    align-items: center;
+}
+
+.modal.show {
+    display: flex;
+}
+
+.modal-content {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    max-width: 500px;
+    width: 90%;
+}
+
+.modal-header {
+    margin-bottom: 20px;
+}
+
+.modal-header h3 {
+    margin: 0;
+    color: #333;
+}
+
+.modal-footer {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 25px;
+}
+
+.btn-cancel {
+    background: #e2e8f0;
+    color: #4a5568;
+}
+
+.btn-cancel:hover {
+    background: #cbd5e0;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+    .calendar-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .calendar-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .employee-header {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="schedule-container">
+    <!-- Header con info del empleado -->
+    <div class="header-section">
+        <div class="employee-header">
+            <img src="{{ employee.avatar_url or '/static/images/default-avatar.png' }}" 
+                 alt="{{ employee.full_name }}" 
+                 class="employee-avatar-large">
+            <div class="employee-info">
+                <h1>📅 Horario de {{ employee.full_name }}</h1>
+                <p>{{ employee.specialization or 'Sin especialización' }}</p>
+            </div>
+        </div>
+        
+        <div class="header-actions">
+            <a href="/webapp/employees/{{ employee.id }}/services" class="btn btn-secondary">
+                💼 Ver Servicios
+            </a>
+            <a href="/webapp/employees/dashboard/{{ business_id }}" class="btn btn-secondary">
+                ← Volver
+            </a>
+        </div>
+    </div>
+
+    <!-- Formulario de creación en lote -->
+    <div class="bulk-creation-section">
+        <h3>➕ Crear Slots de Disponibilidad</h3>
+        
+        <form id="bulk-creation-form">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Días de la Semana</label>
+                    <div class="days-selector">
+                        <input type="checkbox" id="day-monday" value="MONDAY" class="day-checkbox">
+                        <label for="day-monday" class="day-label">Lunes</label>
+                        
+                        <input type="checkbox" id="day-tuesday" value="TUESDAY" class="day-checkbox">
+                        <label for="day-tuesday" class="day-label">Martes</label>
+                        
+                        <input type="checkbox" id="day-wednesday" value="WEDNESDAY" class="day-checkbox">
+                        <label for="day-wednesday" class="day-label">Miércoles</label>
+                        
+                        <input type="checkbox" id="day-thursday" value="THURSDAY" class="day-checkbox">
+                        <label for="day-thursday" class="day-label">Jueves</label>
+                        
+                        <input type="checkbox" id="day-friday" value="FRIDAY" class="day-checkbox">
+                        <label for="day-friday" class="day-label">Viernes</label>
+                        
+                        <input type="checkbox" id="day-saturday" value="SATURDAY" class="day-checkbox">
+                        <label for="day-saturday" class="day-label">Sábado</label>
+                        
+                        <input type="checkbox" id="day-sunday" value="SUNDAY" class="day-checkbox">
+                        <label for="day-sunday" class="day-label">Domingo</label>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Fecha de Inicio</label>
+                    <input type="date" id="start-date" required>
+                    <small>Desde cuándo aplicar este horario</small>
+                </div>
+                
+                <div class="form-group">
+                    <label>Fecha de Fin (Opcional)</label>
+                    <input type="date" id="end-date">
+                    <small>Dejar vacío para horario permanente</small>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Horarios de Disponibilidad</label>
+                <div id="time-slots-container" class="time-inputs-grid">
+                    <div class="time-input-group">
+                        <input type="time" class="time-input" required>
+                        <button type="button" class="remove-time-btn" onclick="removeTimeSlot(this)" style="display:none;">❌</button>
+                    </div>
+                </div>
+                <button type="button" class="add-time-btn" onclick="addTimeSlot()">➕ Añadir Horario</button>
+            </div>
+            
+            <div style="text-align: right; margin-top: 20px;">
+                <button type="submit" class="btn btn-primary">
+                    ✅ Crear Slots
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Calendario semanal -->
+    <div class="calendar-section">
+        <div class="calendar-header">
+            <h2>📆 Vista Semanal</h2>
+            <div>
+                <button class="btn btn-secondary" onclick="loadSchedule()">🔄 Recargar</button>
+            </div>
+        </div>
+        
+        <div id="calendar-loading" class="loading">
+            <div class="spinner"></div>
+            <p>Cargando horario...</p>
+        </div>
+        
+        <div id="calendar-grid" class="calendar-grid" style="display: none;">
+            <!-- Se llena dinámicamente -->
+        </div>
+    </div>
+</div>
+
+<!-- Modal de confirmación -->
+<div id="deleteModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>⚠️ Confirmar Eliminación</h3>
+        </div>
+        <div class="modal-body">
+            <p>¿Estás seguro de que deseas eliminar este slot de disponibilidad?</p>
+            <p id="slot-info"></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-cancel" onclick="closeDeleteModal()">Cancelar</button>
+            <button class="btn btn-danger" onclick="confirmDelete()">Eliminar</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const businessId = {{ business_id }};
+const employeeId = {{ employee.id }};
+let slots = [];
+let slotToDelete = null;
+
+// Cargar horario al iniciar
+document.addEventListener('DOMContentLoaded', function() {
+    loadSchedule();
+    
+    // Establecer fecha de inicio por defecto (hoy)
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('start-date').value = today;
+});
+
+// Cargar horario del empleado
+async function loadSchedule() {
+    try {
+        const response = await fetch(`/api/v1/employee-slots/employee/${employeeId}/schedule?business_id=${businessId}`, {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
+        
+        if (!response.ok) throw new Error('Error al cargar horario');
+        
+        slots = await response.json();
+        renderCalendar();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error al cargar el horario');
+    }
+}
+
+// Renderizar calendario
+function renderCalendar() {
+    const loadingState = document.getElementById('calendar-loading');
+    const calendarGrid = document.getElementById('calendar-grid');
+    
+    loadingState.style.display = 'none';
+    calendarGrid.style.display = 'grid';
+    
+    const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+    const dayLabels = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    
+    calendarGrid.innerHTML = days.map((day, index) => {
+        const daySlots = slots.filter(s => s.day_of_week === day);
+        const today = new Date().getDay();
+        const isToday = (index + 1) === today || (today === 0 && index === 6);
+        
+        return `
+            <div class="day-column">
+                <div class="day-header ${isToday ? 'today' : ''}">
+                    ${dayLabels[index]}
+                    ${isToday ? '(Hoy)' : ''}
+                </div>
+                <div class="day-content">
+                    ${daySlots.length === 0 ? `
+                        <div class="empty-day">
+                            <div class="empty-icon">📭</div>
+                            <p>Sin slots</p>
+                        </div>
+                    ` : daySlots.map(slot => renderSlot(slot)).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// Renderizar slot individual
+function renderSlot(slot) {
+    const startTime = slot.start_time.substring(0, 5);
+    const endTime = slot.end_time ? slot.end_time.substring(0, 5) : '';
+    const isRecurring = slot.recurrence_pattern !== null;
+    
+    return `
+        <div class="time-slot ${isRecurring ? 'recurring' : ''}">
+            <div class="slot-time">
+                ⏰ ${startTime}${endTime ? ` - ${endTime}` : ''}
+            </div>
+            <div class="slot-status">
+                ${isRecurring ? '🔄 Recurrente' : '📅 Una vez'}
+            </div>
+            ${slot.specific_date ? `
+                <div class="slot-status">📆 ${formatDate(slot.specific_date)}</div>
+            ` : ''}
+            <div class="slot-actions">
+                <button class="btn btn-tiny btn-danger" onclick="openDeleteModal(${slot.id}, '${startTime}', '${dayLabels[getDayIndex(slot.day_of_week)]}')">
+                    ❌ Eliminar
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+// Helpers
+function getDayIndex(day) {
+    const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+    return days.indexOf(day);
+}
+
+const dayLabels = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+// Añadir slot de tiempo
+function addTimeSlot() {
+    const container = document.getElementById('time-slots-container');
+    const newSlot = document.createElement('div');
+    newSlot.className = 'time-input-group';
+    newSlot.innerHTML = `
+        <input type="time" class="time-input" required>
+        <button type="button" class="remove-time-btn" onclick="removeTimeSlot(this)">❌</button>
+    `;
+    container.appendChild(newSlot);
+}
+
+// Eliminar slot de tiempo
+function removeTimeSlot(button) {
+    button.closest('.time-input-group').remove();
+}
+
+// Enviar formulario de creación en lote
+document.getElementById('bulk-creation-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    // Obtener días seleccionados
+    const selectedDays = Array.from(document.querySelectorAll('.day-checkbox:checked'))
+        .map(cb => cb.value);
+    
+    if (selectedDays.length === 0) {
+        alert('Por favor, selecciona al menos un día de la semana');
+        return;
+    }
+    
+    // Obtener horarios
+    const times = Array.from(document.querySelectorAll('#time-slots-container .time-input'))
+        .map(input => input.value)
+        .filter(time => time);
+    
+    if (times.length === 0) {
+        alert('Por favor, añade al menos un horario');
+        return;
+    }
+    
+    const startDate = document.getElementById('start-date').value;
+    const endDate = document.getElementById('end-date').value || null;
+    
+    // Crear slots
+    const slotsToCreate = [];
+    selectedDays.forEach(day => {
+        times.forEach(time => {
+            slotsToCreate.push({
+                employee_id: employeeId,
+                day_of_week: day,
+                start_time: time,
+                is_active: true,
+                recurrence_pattern: 'WEEKLY',
+                effective_from: startDate,
+                effective_until: endDate
+            });
+        });
+    });
+    
+    try {
+        const response = await fetch('/api/v1/employee-slots/bulk', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            },
+            body: JSON.stringify({ slots: slotsToCreate })
+        });
+        
+        if (!response.ok) throw new Error('Error al crear slots');
+        
+        alert('✅ Slots creados correctamente');
+        
+        // Limpiar formulario
+        document.querySelectorAll('.day-checkbox').forEach(cb => cb.checked = false);
+        document.getElementById('end-date').value = '';
+        document.getElementById('time-slots-container').innerHTML = `
+            <div class="time-input-group">
+                <input type="time" class="time-input" required>
+                <button type="button" class="remove-time-btn" onclick="removeTimeSlot(this)" style="display:none;">❌</button>
+            </div>
+        `;
+        
+        // Recargar calendario
+        await loadSchedule();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('❌ Error al crear los slots');
+    }
+});
+
+// Modal de eliminación
+function openDeleteModal(slotId, time, day) {
+    slotToDelete = slotId;
+    document.getElementById('slot-info').innerHTML = `<strong>${day} a las ${time}</strong>`;
+    document.getElementById('deleteModal').classList.add('show');
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteModal').classList.remove('show');
+    slotToDelete = null;
+}
+
+async function confirmDelete() {
+    if (!slotToDelete) return;
+    
+    try {
+        const response = await fetch(`/api/v1/employee-slots/${slotToDelete}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
+        
+        if (!response.ok) throw new Error('Error al eliminar slot');
+        
+        closeDeleteModal();
+        await loadSchedule();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error al eliminar el slot');
+    }
+}
+</script>
+{% endblock %}
