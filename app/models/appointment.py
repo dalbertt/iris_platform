@@ -28,6 +28,12 @@ class Appointment(Base):
     service_id = Column(Integer, ForeignKey("services.id"), nullable=False)
     user_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
     
+    # 🆕 NUEVO: Relación con empleado que presta el servicio
+    employee_id = Column(Integer, ForeignKey("employees.id"), nullable=True, index=True)
+    
+    # 🆕 NUEVO: Relación con slot de tiempo usado
+    employee_slot_id = Column(Integer, ForeignKey("employee_slots.id"), nullable=True, index=True)
+    
     # Información de la cita
     appointment_datetime = Column(DateTime(timezone=True), nullable=False, index=True)
     duration_minutes = Column(Integer, nullable=False)  # Heredado del servicio, puede ser customizado
@@ -69,6 +75,10 @@ class Appointment(Base):
     business = relationship("Business", back_populates="appointments")
     service = relationship("Service", back_populates="appointments")
     user = relationship("Customer", back_populates="appointments")
+    
+    # 🆕 NUEVO: Relaciones con sistema de empleados
+    employee = relationship("Employee", back_populates="appointments")
+    assigned_slot = relationship("EmployeeSlot", back_populates="appointments")
     
     # Auto-referencia para citas reprogramadas
     original_appointment = relationship("Appointment", remote_side=[id], backref="rescheduled_appointments")

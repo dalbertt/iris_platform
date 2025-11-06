@@ -10,8 +10,16 @@ from .service_schedule import ServiceSchedule
 from .invitation import Invitation
 from .customer import Customer
 
+# 🆕 NUEVO: Sistema de empleados
+from .employee import Employee, EmployeeStatus, EmployeeRole
+from .employee_service import EmployeeService
+from .employee_slot import EmployeeSlot
+
 __all__ = [
     "Business", "Product", "ProductCategory", "Service", "BusinessSchedule", 
     "BusinessRole", "Order", "KnowledgeDocument", 
-    "Appointment", "AppointmentStatus", "ServiceSchedule", "Invitation", "Customer"
+    "Appointment", "AppointmentStatus", "ServiceSchedule", "Invitation", "Customer",
+    # Sistema de empleados
+    "Employee", "EmployeeStatus", "EmployeeRole",
+    "EmployeeService", "EmployeeSlot"
 ]

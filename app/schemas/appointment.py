@@ -16,6 +16,7 @@ class AppointmentBase(BaseModel):
     business_id: int = Field(..., description="ID del negocio")
     service_id: int = Field(..., description="ID del servicio")
     user_id: int = Field(..., description="ID del usuario/cliente")
+    employee_id: Optional[int] = Field(None, description="ID del empleado (opcional, se asigna automáticamente si no se especifica)")
     appointment_datetime: datetime = Field(..., description="Fecha y hora de la cita")
     duration_minutes: Optional[int] = Field(None, description="Duración en minutos (hereda del servicio si no se especifica)")
     notes: Optional[str] = Field(None, max_length=500, description="Notas adicionales")
@@ -71,6 +72,8 @@ class AppointmentResponse(AppointmentBase):
     service_name: Optional[str] = None
     business_name: Optional[str] = None
     user_telegram_username: Optional[str] = None
+    employee_name: Optional[str] = None
+    employee_role: Optional[str] = None
     
     class Config:
         from_attributes = True
