@@ -89,6 +89,9 @@ class Service(Base):
     appointments = relationship("Appointment", back_populates="service")
     custom_schedules = relationship("ServiceSchedule", back_populates="service")
     
+    # 🆕 NUEVO: Relación con sistema de empleados
+    employee_services = relationship("EmployeeService", back_populates="service", cascade="all, delete-orphan")
+    
     def __repr__(self):
         return f"<Service(id={self.id}, name='{self.name}', duration={self.duration_minutes}min, price={self.price})>"
     
