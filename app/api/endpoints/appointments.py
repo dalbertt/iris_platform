@@ -63,6 +63,73 @@ async def create_appointment(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Error interno: {str(e)}")
 
 
+@router.get("/availability-by-employee")
+async def get_availability_by_employee(
+    business_id: int = Query(..., description="ID del negocio"),
+    service_id: int = Query(..., description="ID del servicio"),
+    date: date = Query(..., description="Fecha para consultar (YYYY-MM-DD)"),
+    preferred_employee_id: Optional[int] = Query(None, description="ID de empleado preferido (opcional)"),
+    db: Session = Depends(get_database)
+):
+    """
+    Consultar disponibilidad de slots por empleado para un servicio específico.
+    
+    Retorna información detallada de:
+    - Empleados que pueden prestar el servicio
+    - Slots disponibles por empleado
+    - Información de ocupación de cada slot
+    - Especialización y datos del empleado
+    
+    **Ejemplo de uso:**
+    ```
+    GET /appointments/availability-by-employee?business_id=1&service_id=1&date=2025-11-12
+    ```
+    
+    **Respuesta:**
+    ```json
+    {
+        "service_name": "Extensiones de Pestañas Volumen",
+        "date": "2025-11-12",
+        "day_of_week": "tuesday",
+        "employees": [
+            {
+                "employee_id": 1,
+                "employee_name": "María González",
+                "employee_role": "lashist",
+                "specialization": "Especialista en extensiones...",
+                "available_slots": [
+                    {
+                        "slot_id": 1,
+                        "time": "09:00",
+                        "duration_minutes": 120,
+                        "is_available": true,
+                        "occupied_by": null
+                    }
+                ],
+                "service_duration": 120,
+                "service_price": 120.00
+            }
+        ],
+        "total_available_slots": 3
+    }
+    ```
+    """
+    try:
+        availability = appointment_service.get_available_slots_for_service(
+            business_id=business_id,
+            service_id=service_id,
+            target_date=date,
+            preferred_employee_id=preferred_employee_id,
+            db=db
+        )
+        return availability
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        _logger.error(f"Error en get_availability_by_employee: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Error interno: {str(e)}")
+
+
 @router.get("/{appointment_id}", response_model=AppointmentResponse)
 async def get_appointment(
     appointment_id: int,
@@ -221,7 +288,12 @@ async def get_availability(
     request: AvailabilityRequest,
     db: Session = Depends(get_database)
 ):
-    """Consultar disponibilidad de slots para un servicio"""
+    """
+    Consultar disponibilidad de slots para un servicio (método legacy).
+    
+    NOTA: Este endpoint usa el método antiguo de disponibilidad.
+    Para consultas con información de empleados, usar /availability-by-employee
+    """
     try:
         availability = appointment_service.get_availability(request, db)
         return availability
