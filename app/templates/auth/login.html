@@ -33,7 +33,6 @@
         .logo {
             width: 80px;
             height: 80px;
-            background: linear-gradient(45deg, #0088cc, #0066aa);
             border-radius: 50%;
             margin: 0 auto 20px;
             display: flex;
@@ -42,6 +41,10 @@
             color: white;
             font-size: 2rem;
             font-weight: bold;
+        }
+
+        .logo img {
+            max-width: 100%;
         }
         
         h1 {
@@ -160,7 +163,7 @@
 </head>
 <body>
     <div class="login-container">
-        <div class="logo">🧪</div>
+        <div class="logo"><img src="{{ url_for('static', path='img/Lab406_Logo_Sin_Text_Fondo.png') }}" /></div>
         <h1>Bienvenido a Lab406</h1>
         <p class="subtitle">Plataforma de administración para negocios de servicios</p>
         
