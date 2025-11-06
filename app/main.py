@@ -8,7 +8,12 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.endpoints import business, product_management, service_management, rag_testing, telegram_bot, telegram_webhook, orders, health, webapp, manychat, knowledge_documents, appointments, webapp_appointments, auth, admin
+from app.api.endpoints import (
+    business, product_management, service_management, rag_testing, 
+    telegram_bot, telegram_webhook, orders, health, webapp, manychat, 
+    knowledge_documents, appointments, webapp_appointments, auth, admin,
+    employees, employee_services, employee_slots
+)
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
 from app.services.rag_service import initialize_vector_db_for_business
@@ -50,6 +55,11 @@ app.include_router(manychat.router, prefix="/api/v1")
 app.include_router(knowledge_documents.router, prefix="/api/v1")
 app.include_router(appointments.router, prefix="/api/v1/appointments", tags=["appointments"])
 app.include_router(webapp_appointments.router, tags=["webapp_appointments"])
+
+# 🆕 Nuevos routers para sistema de empleados
+app.include_router(employees.router, prefix="/api/v1", tags=["employees"])
+app.include_router(employee_services.router, prefix="/api/v1", tags=["employee_services"])
+app.include_router(employee_slots.router, prefix="/api/v1", tags=["employee_slots"])
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(CURRENT_DIR, "static")

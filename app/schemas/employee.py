@@ -166,7 +166,7 @@ class EmployeeSlotBase(BaseModel):
     business_id: int = Field(..., description="ID del negocio")
     employee_id: int = Field(..., description="ID del empleado")
     day_of_week: str = Field(..., description="Día de la semana (monday, tuesday, etc)")
-    slot_time: str = Field(..., description="Hora del slot (HH:MM formato 24h)", regex=r"^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$")
+    slot_time: str = Field(..., description="Hora del slot (HH:MM formato 24h)", pattern=r"^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$")
     is_recurring: bool = Field(True, description="Si se repite semanalmente")
     max_duration_minutes: Optional[int] = Field(None, ge=5, le=480, description="Duración máxima permitida")
     notes: Optional[str] = Field(None, max_length=500, description="Notas del slot")
@@ -188,8 +188,8 @@ class EmployeeSlotCreate(EmployeeSlotBase):
 
 class EmployeeSlotUpdate(BaseModel):
     """Esquema para actualizar slot existente"""
-    day_of_week: Optional[str] = Field(None, regex=r"^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)$")
-    slot_time: Optional[str] = Field(None, regex=r"^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$")
+    day_of_week: Optional[str] = Field(None, pattern=r"^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)$")
+    slot_time: Optional[str] = Field(None, pattern=r"^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$")
     is_active: Optional[bool] = None
     is_recurring: Optional[bool] = None
     max_duration_minutes: Optional[int] = Field(None, ge=5, le=480)

@@ -7,6 +7,9 @@ from .webapp import router as webapp_router
 from .webapp_appointments import router as webapp_appointments_router
 from .telegram_webhook import router as telegram_webhook_router
 from .health import router as health_router
+from .employees import router as employees_router
+from .employee_services import router as employee_services_router
+from .employee_slots import router as employee_slots_router
 
 __all__ = [
     "auth_router",
@@ -17,5 +20,8 @@ __all__ = [
     "webapp_router",
     "webapp_appointments_router",
     "telegram_webhook_router",
-    "health_router"
+    "health_router",
+    "employees_router",
+    "employee_services_router",
+    "employee_slots_router"
 ]
