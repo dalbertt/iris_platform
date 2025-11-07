@@ -407,7 +407,11 @@ document.addEventListener('DOMContentLoaded', function() {
 // Load statistics
 async function loadStatistics() {
     try {
-        const response = await fetch(`/api/v1/appointments/stats/${currentBusinessId}`);
+        const response = await fetch(`/api/v1/appointments/stats/${currentBusinessId}`, {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
         const stats = await response.json();
         
         document.getElementById('total-appointments').textContent = stats.total_appointments;
@@ -432,7 +436,11 @@ async function loadAppointments(page = 1) {
             ...currentFilters
         });
         
-        const response = await fetch(`/api/v1/appointments/?${params}`);
+        const response = await fetch(`/api/v1/appointments/?${params}`, {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
         const data = await response.json();
         
         if (data.appointments.length === 0) {
@@ -442,7 +450,11 @@ async function loadAppointments(page = 1) {
         
         let html = '';
         data.appointments.forEach(appointment => {
-            const datetime = new Date(appointment.appointment_datetime);
+            // 🆕 Parsear datetime como hora local (sin conversión de timezone)
+            // El backend guarda "2025-11-10T09:00:00" y debemos mostrarlo como 9:00 AM
+            const datetimeStr = appointment.appointment_datetime.replace('Z', ''); // Remover Z si existe
+            const datetime = new Date(datetimeStr + (datetimeStr.includes('T') && !datetimeStr.includes(':00:00') ? ':00' : ''));
+            
             const statusClass = `status-${appointment.status.toLowerCase()}`;
             
             html += `
@@ -457,6 +469,7 @@ async function loadAppointments(page = 1) {
                         🕒 ${datetime.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'})}
                         ⏱️ ${appointment.duration_formatted}
                     </div>
+                    ${appointment.employee_name ? `<div style="font-size: 13px; color: #666;">👤 ${appointment.employee_name}</div>` : ''}
                     ${appointment.client_phone ? `<div style="font-size: 13px; color: #666;">📞 ${appointment.client_phone}</div>` : ''}
                     ${appointment.client_notes ? `<div style="font-size: 13px; color: #666; margin-top: 5px;">${appointment.client_notes}</div>` : ''}
                     
@@ -543,7 +556,11 @@ function closeAppointmentModal() {
 // Edit appointment
 async function editAppointment(appointmentId) {
     try {
-        const response = await fetch(`/api/v1/appointments/${appointmentId}?business_id=${currentBusinessId}`);
+        const response = await fetch(`/api/v1/appointments/${appointmentId}?business_id=${currentBusinessId}`, {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
         const appointment = await response.json();
         
         document.getElementById('modal-title').textContent = 'Editar Cita';
@@ -553,10 +570,10 @@ async function editAppointment(appointmentId) {
         document.getElementById('client-email').value = appointment.client_email || '';
         document.getElementById('service-id').value = appointment.service_id;
         
-        // Convert datetime to local format
-        const datetime = new Date(appointment.appointment_datetime);
-        const localDateTime = new Date(datetime.getTime() - datetime.getTimezoneOffset() * 60000);
-        document.getElementById('appointment-datetime').value = localDateTime.toISOString().slice(0, 16);
+        // 🆕 Parsear datetime como hora local (sin conversión de timezone)
+        // El backend retorna "2025-11-10T09:00:00", lo mostramos tal cual
+        const datetimeStr = appointment.appointment_datetime.replace('Z', '').split('.')[0]; // Remover Z y milisegundos
+        document.getElementById('appointment-datetime').value = datetimeStr.slice(0, 16); // "2025-11-10T09:00"
         
         document.getElementById('duration-minutes').value = appointment.duration_minutes;
         document.getElementById('client-notes').value = appointment.client_notes || '';
@@ -615,7 +632,11 @@ async function cancelAppointment(appointmentId) {
 // Load services for dropdown
 async function loadServices() {
     try {
-        const response = await fetch(`/api/v1/services/?business_id=${currentBusinessId}&per_page=100`);
+        const response = await fetch(`/api/v1/services/?business_id=${currentBusinessId}&per_page=100`, {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
         const data = await response.json();
         
         const select = document.getElementById('service-id');
@@ -654,12 +675,17 @@ document.getElementById('appointment-form').addEventListener('submit', async fun
     const appointmentId = document.getElementById('appointment-id').value;
     const isEdit = !!appointmentId;
     
+    // 🆕 Obtener datetime local SIN conversión a UTC
+    const datetimeInput = document.getElementById('appointment-datetime').value;
+    // El input datetime-local viene en formato "YYYY-MM-DDTHH:mm"
+    // Lo enviamos tal cual - el backend lo parseará como hora local
+    
     const data = {
         client_name: document.getElementById('client-name').value,
         client_phone: document.getElementById('client-phone').value,
         client_email: document.getElementById('client-email').value,
         service_id: parseInt(document.getElementById('service-id').value),
-        appointment_datetime: new Date(document.getElementById('appointment-datetime').value).toISOString(),
+        appointment_datetime: datetimeInput, // 🆕 Enviar hora local: "2025-11-10T09:00"
         duration_minutes: parseInt(document.getElementById('duration-minutes').value) || 60,
         notes: document.getElementById('client-notes').value
     };
@@ -667,7 +693,11 @@ document.getElementById('appointment-form').addEventListener('submit', async fun
     if (!isEdit) {
         data.business_id = currentBusinessId;
         data.user_id = 1; // Default user for admin-created appointments
+        data.employee_id = null; // 🆕 Permitir asignación automática de empleado
     }
+
+    console.log("Cita enviada:", JSON.stringify(data, null, 2))
+    console.log("Hora seleccionada (local):", datetimeInput)
     
     try {
         const url = isEdit 
@@ -676,16 +706,28 @@ document.getElementById('appointment-form').addEventListener('submit', async fun
         
         const response = await fetch(url, {
             method: isEdit ? 'PUT' : 'POST',
-            headers: {'Content-Type': 'application/json'},
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}` // 🆕 Agregar autenticación
+            },
             body: JSON.stringify(data)
         });
         
         if (response.ok) {
+            const result = await response.json();
+            console.log("✅ Cita creada exitosamente:", result);
+            
+            // Mostrar mensaje con empleado asignado
+            if (result.employee_name) {
+                alert(`✅ Cita creada exitosamente\nEmpleado asignado: ${result.employee_name}`);
+            }
+            
             closeAppointmentModal();
             loadAppointments();
             loadStatistics();
         } else {
             const error = await response.json();
+            console.error("❌ Error del servidor:", error);
             alert(`Error: ${error.detail || 'Error desconocido'}`);
         }
     } catch (error) {

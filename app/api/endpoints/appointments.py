@@ -28,7 +28,15 @@ async def create_appointment(
     appointment: AppointmentCreate,
     db: Session = Depends(get_database)
 ):
-    """Crear nueva cita"""
+    """
+    Crear nueva cita.
+    
+    Si no se especifica employee_id, el sistema asignará automáticamente 
+    el mejor empleado disponible según:
+    - Disponibilidad del empleado
+    - Prioridad configurada
+    - Nivel de expertise
+    """
     try:
         created_appointment = appointment_service.create_appointment(appointment, db)
         
@@ -38,6 +46,7 @@ async def create_appointment(
             business_id=created_appointment.business_id,
             service_id=created_appointment.service_id,
             user_id=created_appointment.user_id,
+            employee_id=created_appointment.employee_id,  # 🆕 Incluir employee_id asignado
             appointment_datetime=created_appointment.appointment_datetime,
             duration_minutes=created_appointment.duration_minutes,
             status=created_appointment.status,
@@ -52,7 +61,9 @@ async def create_appointment(
             can_be_cancelled=created_appointment.can_be_cancelled,
             service_name=created_appointment.service.name if created_appointment.service else None,
             business_name=created_appointment.business.name if created_appointment.business else None,
-            user_telegram_username=created_appointment.user.telegram_username if created_appointment.user else None
+            user_telegram_username=created_appointment.user.telegram_username if created_appointment.user else None,
+            employee_name=created_appointment.employee.full_name if created_appointment.employee else None,  # 🆕 Nombre del empleado
+            employee_role=created_appointment.employee.role.value if created_appointment.employee else None  # 🆕 Rol del empleado
         )
         
         return response

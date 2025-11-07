@@ -500,7 +500,10 @@ function updateCalendarWithAppointments() {
             const appointmentElement = document.createElement('div');
             appointmentElement.className = `appointment-item ${appointment.status.toLowerCase()}`;
             
-            const time = new Date(appointment.appointment_datetime).toLocaleTimeString('es-ES', {
+            // 🆕 Parsear datetime como hora local
+            const datetimeStr = appointment.appointment_datetime.replace('Z', '').split('.')[0];
+            const datetime = new Date(datetimeStr);
+            const time = datetime.toLocaleTimeString('es-ES', {
                 hour: '2-digit', 
                 minute: '2-digit'
             });
@@ -568,7 +571,9 @@ function openDaySidebar(date) {
         `;
         
         dayAppointments.forEach(appointment => {
-            const datetime = new Date(appointment.appointment_datetime);
+            // 🆕 Parsear datetime como hora local
+            const datetimeStr = appointment.appointment_datetime.replace('Z', '').split('.')[0];
+            const datetime = new Date(datetimeStr);
             const statusClass = `status-${appointment.status.toLowerCase()}`;
             
             html += `
