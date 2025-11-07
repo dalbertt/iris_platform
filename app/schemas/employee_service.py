@@ -20,9 +20,11 @@ class EmployeeServiceBase(BaseModel):
     @validator('expertise_level')
     def validate_expertise_level(cls, v):
         if v is not None:
-            allowed = ['beginner', 'intermediate', 'expert', 'master']
+            allowed = ['beginner', 'intermediate', 'expert', 'master', 
+                      'BEGINNER', 'INTERMEDIATE', 'EXPERT', 'MASTER',
+                      'ADVANCED']  # También agregando ADVANCED si se usa
             if v not in allowed:
-                raise ValueError(f"expertise_level debe ser uno de: {', '.join(allowed)}")
+                raise ValueError(f"expertise_level debe ser uno de: beginner, intermediate, advanced, expert, master")
         return v
 
     @validator('duration_override')
@@ -54,9 +56,11 @@ class EmployeeServiceUpdate(BaseModel):
     @validator('expertise_level')
     def validate_expertise_level(cls, v):
         if v is not None:
-            allowed = ['beginner', 'intermediate', 'expert', 'master']
+            allowed = ['beginner', 'intermediate', 'expert', 'master', 
+                      'BEGINNER', 'INTERMEDIATE', 'EXPERT', 'MASTER',
+                      'ADVANCED']
             if v not in allowed:
-                raise ValueError(f"expertise_level debe ser uno de: {', '.join(allowed)}")
+                raise ValueError(f"expertise_level debe ser uno de: beginner, intermediate, advanced, expert, master")
         return v
 
     @validator('duration_override')

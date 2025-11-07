@@ -632,7 +632,7 @@ function renderEmployees(employeesList) {
         <tr>
             <td>
                 <div class="employee-info">
-                    <img src="${employee.avatar_url || '/static/images/default-avatar.png'}" 
+                    <img src="${getAvatarUrl(employee.avatar_url)}" 
                          alt="${employee.full_name}" class="employee-avatar">
                     <div class="employee-details">
                         <span class="employee-name">${employee.full_name}</span>
@@ -686,6 +686,15 @@ function getRoleLabel(role) {
         'RECEPTIONIST': 'Recepcionista'
     };
     return labels[role] || role;
+}
+
+// Obtener URL de avatar con fallback robusto
+function getAvatarUrl(avatarUrl) {
+    // Manejar null, undefined, cadena vacía, o cadena "None"
+    if (!avatarUrl || avatarUrl === 'None' || avatarUrl === 'null' || avatarUrl.trim() === '') {
+        return '/static/img/default-avatar.png';
+    }
+    return avatarUrl;
 }
 
 // Aplicar filtros

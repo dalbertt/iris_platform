@@ -282,7 +282,7 @@
                         <label>Avatar</label>
                         <div class="avatar-selector">
                             <img id="avatar-preview" 
-                                 src="{{ employee.avatar_url if employee and employee.avatar_url else '/static/images/default-avatar.png' }}" 
+                                 src="${getAvatarUrl(employee.avatar_url)}" 
                                  alt="Avatar" 
                                  class="avatar-preview">
                             <input type="file" id="avatar-input" class="avatar-input" accept="image/*" onchange="previewAvatar(event)">
@@ -328,15 +328,7 @@
                         <label for="role">Rol <span class="required">*</span></label>
                         <select id="role" name="role" required>
                             <option value="">Selecciona un rol...</option>
-                            <option value="ADMIN" {{ 'selected' if employee and employee.role == 'ADMIN' else '' }}>
-                                Administrador
-                            </option>
-                            <option value="SPECIALIST" {{ 'selected' if employee and employee.role == 'SPECIALIST' else '' }}>
-                                Especialista
-                            </option>
-                            <option value="RECEPTIONIST" {{ 'selected' if employee and employee.role == 'RECEPTIONIST' else '' }}>
-                                Recepcionista
-                            </option>
+                            <!-- Las opciones se cargan dinámicamente desde el endpoint de metadata -->
                         </select>
                         <span class="error-message">Debes seleccionar un rol</span>
                     </div>
@@ -401,6 +393,63 @@
 const businessId = {{ business_id }};
 const mode = '{{ mode }}';
 const employeeId = {{ employee.id if employee else 'null' }};
+// Extraer el valor del enum correctamente (employee.role puede ser un objeto Enum)
+const currentEmployeeRole = '{{ employee.role.value if employee and employee.role else "" }}';
+
+// ============================================================================
+// CARGAR ROLES DESDE METADATA API (Single Source of Truth)
+// ============================================================================
+async function loadEmployeeRoles() {
+    try {
+        const response = await fetch('/api/v1/metadata/employee/roles');
+        if (!response.ok) {
+            throw new Error('Error al cargar roles de empleados');
+        }
+        
+        const roles = await response.json();
+        const select = document.getElementById('role');
+        
+        // Limpiar opciones existentes (excepto la primera "Selecciona un rol...")
+        while (select.options.length > 1) {
+            select.remove(1);
+        }
+        
+        // Agregar opciones dinámicamente desde el backend
+        roles.forEach(role => {
+            const option = document.createElement('option');
+            option.value = role.value;
+            option.textContent = role.label;
+            
+            // Marcar como seleccionado si es el rol actual del empleado
+            // Comparar con el valor del enum (ej: "lashist", "facialist")
+            if (currentEmployeeRole && currentEmployeeRole === role.value) {
+                option.selected = true;
+            }
+            
+            select.appendChild(option);
+        });
+        
+        console.log('✅ Roles cargados desde metadata API:', roles.length);
+        console.log('📋 Rol actual del empleado:', currentEmployeeRole || 'ninguno');
+    } catch (error) {
+        console.error('❌ Error al cargar roles:', error);
+        alert('Error al cargar los roles disponibles. Por favor, recarga la página.');
+    }
+}
+
+// Cargar roles al inicializar la página
+document.addEventListener('DOMContentLoaded', function() {
+    loadEmployeeRoles();
+});
+
+// Obtener URL de avatar con fallback robusto
+function getAvatarUrl(avatarUrl) {
+    // Manejar null, undefined, cadena vacía, o cadena "None"
+    if (!avatarUrl || avatarUrl === 'None' || avatarUrl === 'null' || avatarUrl.trim() === '') {
+        return '/static/img/default-avatar.png';
+    }
+    return avatarUrl;
+}
 
 // Preview de avatar
 function previewAvatar(event) {

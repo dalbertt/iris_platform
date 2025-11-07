@@ -586,7 +586,7 @@ function renderCalendar() {
     loadingState.style.display = 'none';
     calendarGrid.style.display = 'grid';
     
-    const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
     const dayLabels = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
     
     calendarGrid.innerHTML = days.map((day, index) => {
@@ -615,23 +615,26 @@ function renderCalendar() {
 
 // Renderizar slot individual
 function renderSlot(slot) {
-    const startTime = slot.start_time.substring(0, 5);
-    const endTime = slot.end_time ? slot.end_time.substring(0, 5) : '';
-    const isRecurring = slot.recurrence_pattern !== null;
+    // El backend devuelve slot_time como string "HH:MM:SS"
+    const slotTime = slot.slot_time ? slot.slot_time.substring(0, 5) : '00:00';
+    const isRecurring = slot.is_recurring;
     
     return `
         <div class="time-slot ${isRecurring ? 'recurring' : ''}">
             <div class="slot-time">
-                ⏰ ${startTime}${endTime ? ` - ${endTime}` : ''}
+                ⏰ ${slotTime}
             </div>
             <div class="slot-status">
                 ${isRecurring ? '🔄 Recurrente' : '📅 Una vez'}
             </div>
-            ${slot.specific_date ? `
-                <div class="slot-status">📆 ${formatDate(slot.specific_date)}</div>
+            ${slot.effective_date_from ? `
+                <div class="slot-status">📆 Desde: ${formatDate(slot.effective_date_from)}</div>
+            ` : ''}
+            ${slot.effective_date_until ? `
+                <div class="slot-status">📆 Hasta: ${formatDate(slot.effective_date_until)}</div>
             ` : ''}
             <div class="slot-actions">
-                <button class="btn btn-tiny btn-danger" onclick="openDeleteModal(${slot.id}, '${startTime}', '${dayLabels[getDayIndex(slot.day_of_week)]}')">
+                <button class="btn btn-tiny btn-danger" onclick="openDeleteModal(${slot.id}, '${slotTime}', '${dayLabels[getDayIndex(slot.day_of_week)]}')">
                     ❌ Eliminar
                 </button>
             </div>
@@ -700,16 +703,17 @@ document.getElementById('bulk-creation-form').addEventListener('submit', async f
     selectedDays.forEach(day => {
         times.forEach(time => {
             slotsToCreate.push({
-                employee_id: employeeId,
-                day_of_week: day,
-                start_time: time,
-                is_active: true,
-                recurrence_pattern: 'WEEKLY',
-                effective_from: startDate,
-                effective_until: endDate
+                day_of_week: day.toLowerCase(),
+                slot_time: time  // ✅ Campo correcto para el backend
             });
         });
     });
+
+    const bulkPayload = {
+        business_id: businessId,
+        employee_id: employeeId,
+        slots: slotsToCreate
+    };
     
     try {
         const response = await fetch('/api/v1/employee-slots/bulk', {
@@ -718,7 +722,7 @@ document.getElementById('bulk-creation-form').addEventListener('submit', async f
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${localStorage.getItem('access_token')}`
             },
-            body: JSON.stringify({ slots: slotsToCreate })
+            body: JSON.stringify(bulkPayload)
         });
         
         if (!response.ok) throw new Error('Error al crear slots');

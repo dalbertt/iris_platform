@@ -753,12 +753,14 @@ document.getElementById('service-form').addEventListener('submit', async functio
     const formData = {
         employee_id: employeeId,
         service_id: parseInt(document.getElementById('service-id').value),
-        custom_duration_minutes: parseInt(document.getElementById('custom-duration').value) || null,
-        custom_price: parseFloat(document.getElementById('custom-price').value) || null,
+        business_id: businessId,
+        duration_override: parseInt(document.getElementById('custom-duration').value) || null,
+        price_override: parseFloat(document.getElementById('custom-price').value) || null,
         expertise_level: document.getElementById('expertise-level').value,
-        priority_order: parseInt(document.getElementById('priority-order').value) || 0,
-        is_active: true
+        priority: parseInt(document.getElementById('priority-order').value) || 0,
     };
+
+    console.log("FormData:", JSON.stringify(formData, null, 2))
     
     try {
         const url = currentAssignmentId 
