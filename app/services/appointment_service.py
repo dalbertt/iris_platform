@@ -68,10 +68,28 @@ class AppointmentManagementService:
         if not user:
             raise ValueError(f"Usuario {appointment_data.user_id} no encontrado")
         
-        # 🆕 VALIDACIÓN CRÍTICA #1: Verificar que el empleado existe y está activo
+        # 🆕 ASIGNACIÓN AUTOMÁTICA DE EMPLEADO si no se especifica
         if not appointment_data.employee_id:
-            raise ValueError("Debe especificar un empleado para la cita")
+            _logger.info(f"Asignación automática de empleado para servicio {appointment_data.service_id}")
+            
+            # Buscar empleado disponible para este servicio en el horario solicitado
+            auto_assigned_employee = AppointmentManagementService._find_available_employee(
+                business_id=appointment_data.business_id,
+                service_id=appointment_data.service_id,
+                appointment_datetime=appointment_data.appointment_datetime,
+                db=db
+            )
+            
+            if not auto_assigned_employee:
+                raise ValueError(
+                    "No hay empleados disponibles para este servicio en el horario solicitado. "
+                    "Por favor, seleccione otro horario."
+                )
+            
+            appointment_data.employee_id = auto_assigned_employee.id
+            _logger.info(f"Empleado asignado automáticamente: {auto_assigned_employee.full_name} (ID: {auto_assigned_employee.id})")
         
+        # 🆕 VALIDACIÓN CRÍTICA #1: Verificar que el empleado existe y está activo
         employee = db.query(Employee).filter(
             and_(
                 Employee.id == appointment_data.employee_id,
@@ -687,6 +705,121 @@ class AppointmentManagementService:
             6: DayOfWeek.SUNDAY
         }
         return weekday_to_enum[target_date.weekday()]
+    
+    @staticmethod
+    def _find_available_employee(
+        business_id: int,
+        service_id: int,
+        appointment_datetime: datetime,
+        db: Session
+    ) -> Optional[Employee]:
+        """
+        Encuentra automáticamente el mejor empleado disponible para un servicio en un horario específico.
+        
+        Criterios de selección (en orden de prioridad):
+        1. Empleado puede prestar el servicio (EmployeeService activo)
+        2. Empleado tiene slot disponible en el día/hora solicitado
+        3. Empleado no tiene otra cita en ese horario
+        4. Mayor prioridad en EmployeeService.priority
+        5. Mayor expertise_level
+        
+        Args:
+            business_id: ID del negocio
+            service_id: ID del servicio
+            appointment_datetime: Fecha y hora solicitada
+            db: Sesión de base de datos
+            
+        Returns:
+            Employee asignado o None si no hay disponibilidad
+        """
+        
+        appointment_date = appointment_datetime.date()
+        appointment_time = appointment_datetime.time()
+        day_of_week = AppointmentManagementService._get_day_of_week_enum(appointment_date)
+        
+        # 1. Obtener empleados que pueden prestar este servicio, ordenados por prioridad
+        employee_services = db.query(EmployeeService).join(Employee).filter(
+            and_(
+                EmployeeService.service_id == service_id,
+                EmployeeService.business_id == business_id,
+                EmployeeService.is_active == True,
+                Employee.status == EmployeeStatus.ACTIVE
+            )
+        ).order_by(
+            desc(EmployeeService.priority),  # Mayor prioridad primero
+            EmployeeService.expertise_level  # Luego por expertise
+        ).all()
+        
+        if not employee_services:
+            _logger.warning(f"No hay empleados activos que puedan prestar el servicio {service_id}")
+            return None
+        
+        # 2. Para cada empleado, verificar disponibilidad
+        for emp_service in employee_services:
+            employee = emp_service.employee
+            service_duration = emp_service.effective_duration
+            
+            # 2.1. Verificar que tiene slot para este día/hora
+            matching_slot = db.query(EmployeeSlot).filter(
+                and_(
+                    EmployeeSlot.employee_id == employee.id,
+                    EmployeeSlot.day_of_week == day_of_week,
+                    EmployeeSlot.slot_time == appointment_time,
+                    EmployeeSlot.is_active == True
+                )
+            ).first()
+            
+            if not matching_slot:
+                _logger.debug(
+                    f"Empleado {employee.full_name} no tiene slot para {day_of_week.value} "
+                    f"a las {appointment_time.strftime('%H:%M')}"
+                )
+                continue
+            
+            # 2.2. Verificar vigencia del slot para esta fecha
+            if not matching_slot.is_available_for_date(appointment_date):
+                _logger.debug(f"Slot de {employee.full_name} no vigente para fecha {appointment_date}")
+                continue
+            
+            # 2.3. Verificar que el servicio cabe en el slot
+            if not matching_slot.can_accommodate_service(service_duration):
+                _logger.debug(
+                    f"Slot de {employee.full_name} no permite servicio de {service_duration} minutos"
+                )
+                continue
+            
+            # 2.4. Verificar que no tiene otra cita en ese horario
+            conflicting_appointment = db.query(Appointment).filter(
+                and_(
+                    Appointment.employee_id == employee.id,
+                    Appointment.appointment_datetime == appointment_datetime,
+                    Appointment.status.in_([
+                        AppointmentStatus.PENDING,
+                        AppointmentStatus.CONFIRMED
+                    ])
+                )
+            ).first()
+            
+            if conflicting_appointment:
+                _logger.debug(
+                    f"Empleado {employee.full_name} ya tiene cita a las "
+                    f"{appointment_time.strftime('%H:%M')}"
+                )
+                continue
+            
+            # ✅ Este empleado cumple todos los criterios
+            _logger.info(
+                f"Empleado seleccionado automáticamente: {employee.full_name} "
+                f"(Prioridad: {emp_service.priority}, Expertise: {emp_service.expertise_level})"
+            )
+            return employee
+        
+        # No se encontró ningún empleado disponible
+        _logger.warning(
+            f"No hay empleados disponibles para servicio {service_id} "
+            f"el {appointment_date} a las {appointment_time.strftime('%H:%M')}"
+        )
+        return None
 
 
 # Instancia global del servicio

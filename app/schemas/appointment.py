@@ -32,7 +32,13 @@ class AppointmentCreate(AppointmentBase):
     def validate_future_datetime(cls, v):
         """Validar que la fecha y hora sea futura"""
         from datetime import timezone
-        now = datetime.now(timezone.utc)
+        
+        # Si el datetime no tiene timezone, asumimos que es hora local del servidor
+        if v.tzinfo is None:
+            now = datetime.now()
+        else:
+            now = datetime.now(timezone.utc)
+        
         if v < now:
             raise ValueError('La fecha y hora de la cita debe ser futura')
         return v
@@ -51,8 +57,15 @@ class AppointmentUpdate(BaseModel):
     @validator('appointment_datetime')
     def validate_future_datetime(cls, v):
         from datetime import timezone
-        if v and v < datetime.now(timezone.utc):
-            raise ValueError('La fecha y hora de la cita debe ser futura')
+        if v:
+            # Si el datetime no tiene timezone, asumimos que es hora local del servidor
+            if v.tzinfo is None:
+                now = datetime.now()
+            else:
+                now = datetime.now(timezone.utc)
+            
+            if v < now:
+                raise ValueError('La fecha y hora de la cita debe ser futura')
         return v
 
 
