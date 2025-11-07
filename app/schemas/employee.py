@@ -77,6 +77,20 @@ class EmployeeResponse(EmployeeBase):
     
     class Config:
         from_attributes = True
+    
+    @validator('avatar_url', pre=True)
+    def normalize_avatar_url(cls, v):
+        """Asegurar que avatar_url sea None si está vacío o es 'None'"""
+        if v is None or v == '' or str(v).lower() == 'none':
+            return None
+        return v
+    
+    @validator('email', pre=True)
+    def normalize_email(cls, v):
+        """Asegurar que email sea None si está vacío"""
+        if v is None or (isinstance(v, str) and v.strip() == ''):
+            return None
+        return v
 
 
 class EmployeeListResponse(BaseModel):
