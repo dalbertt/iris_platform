@@ -36,7 +36,11 @@ class CustomerIntention(Enum):
     PEDIR_PRECIOS = "pedir_precios"
     COMPARAR_OPCIONES = "comparar_opciones"
     AGENDAR_CONSULTA = "agendar_consulta"
-    AGENDAR_CITA = "agendar_cita"              # Nueva intención para servicios específicos
+    AGENDAR_CITA = "agendar_cita"              # Intención específica para agendar servicios
+    CONSULTAR_DISPONIBILIDAD = "consultar_disponibilidad"  # Pregunta por horarios disponibles
+    PREFERENCIA_EMPLEADO = "preferencia_empleado"  # Solicita empleado/profesional específico
+    MODIFICAR_CITA = "modificar_cita"          # Quiere cambiar/reprogramar cita existente
+    CANCELAR_CITA = "cancelar_cita"            # Quiere cancelar cita existente
     EXPRESAR_OBJECION = "expresar_objecion"
     SOLICITAR_DEMO = "solicitar_demo"
     CONFIRMAR_COMPRA = "confirmar_compra"
@@ -166,18 +170,22 @@ ETAPAS DEL EMBUDO (Customer Journey):
 5. ACCION: Cliente listo para comprar/contratar
 
 INTENCIONES POSIBLES:
-- solicitar_informacion_general
-- pedir_precios
-- comparar_opciones
-- agendar_consulta
-- agendar_cita
-- expresar_objecion
-- solicitar_demo
-- confirmar_compra
-- saludo_inicial
-- despedida
-- consulta_tecnica
-- queja_problema
+- solicitar_informacion_general: Pregunta genérica sobre el negocio/servicios
+- pedir_precios: Consulta específica de precios o tarifas
+- comparar_opciones: Compara servicios, profesionales o alternativas
+- agendar_consulta: Quiere agendar una consulta inicial o evaluación
+- agendar_cita: Quiere reservar/agendar un servicio específico
+- consultar_disponibilidad: Pregunta por horarios, días u disponibilidad
+- preferencia_empleado: Solicita o pregunta por empleado/profesional específico
+- modificar_cita: Quiere cambiar, reprogramar o mover una cita existente
+- cancelar_cita: Quiere cancelar una cita previamente agendada
+- expresar_objecion: Expresa dudas, preocupaciones o resistencia
+- solicitar_demo: Quiere probar o ver demostración del servicio
+- confirmar_compra: Confirma decisión de proceder con la compra/servicio
+- saludo_inicial: Saludo de inicio de conversación
+- despedida: Despedida o cierre de conversación
+- consulta_tecnica: Pregunta técnica sobre procedimientos o metodología
+- queja_problema: Expresa queja o reporta problema
 
 PERSONAS DEL ASISTENTE:
 - EXPLORADOR: Empático, hace preguntas, construye confianza (Conciencia)
@@ -210,10 +218,23 @@ INSTRUCCIONES ESPECÍFICAS:
 - suggested_search_terms: términos optimizados para búsqueda vectorial
 - reasoning: máximo 100 caracteres
 
-DETECCIÓN DE CITAS:
-Si el cliente menciona palabras como "cita", "agendar", "cuando pueden", "disponibilidad", 
-"horarios", "reservar", "apartar", clasifica la intención como "agendar_cita".
-Mantén el mismo análisis de etapa y persona - esto NO afecta el embudo de ventas.
+DETECCIÓN DE CITAS Y DISPONIBILIDAD:
+- "agendar_cita": Cliente dice "quiero agendar", "necesito una cita", "me gustaría reservar", "quisiera apartar"
+- "consultar_disponibilidad": Cliente pregunta "¿cuándo pueden?", "¿qué días?", "¿tienen horarios?", "¿están disponibles?"
+- "preferencia_empleado": Cliente menciona nombre específico o pregunta "¿quién hace...?", "¿con quién me atenderían?"
+- "modificar_cita": Cliente dice "cambiar mi cita", "mover el horario", "reprogramar", "ajustar la fecha"
+- "cancelar_cita": Cliente dice "cancelar", "ya no puedo", "necesito anular"
+
+EJEMPLOS DE INTENCIONES DE CITAS:
+- "Quiero agendar una cita para el martes" → agendar_cita
+- "¿Cuándo tienen disponible?" → consultar_disponibilidad
+- "Me puede atender María?" → preferencia_empleado
+- "Necesito cambiar mi cita del jueves" → modificar_cita
+- "Tengo que cancelar mi reserva" → cancelar_cita
+
+NOTA IMPORTANTE: Las intenciones de citas NO cambian la etapa del embudo. 
+Un cliente puede estar en AWARENESS y preguntar disponibilidad (es exploratorio).
+Mantén la coherencia entre etapa, persona e intención.
 """
     
     def _build_human_prompt(self, user_message: str, conversation_context: str) -> str:
@@ -382,6 +403,115 @@ Sentimiento actual: {analysis.sentiment_score:.2f}
         }
         
         return persona_instructions.get(persona, persona_instructions[AssistantPersona.GUIA])
+    
+    async def extract_appointment_preferences(
+        self,
+        user_message: str,
+        conversation_context: str = ""
+    ) -> Dict:
+        """
+        Extrae preferencias de cita del mensaje del usuario.
+        
+        Analiza mensajes naturales para extraer:
+        - Servicio solicitado (implícito o explícito)
+        - Empleado preferido (nombre o características)
+        - Fecha preferida (relativa o absoluta)
+        - Hora/turno preferido (mañana, tarde, específica)
+        - Flexibilidad temporal
+        
+        Args:
+            user_message: Mensaje del usuario a analizar
+            conversation_context: Contexto previo de la conversación
+            
+        Returns:
+            Dict con preferencias extraídas:
+            {
+                "service_mentioned": str | None,
+                "employee_preference": str | None,
+                "date_preference": str | None,
+                "time_preference": str | None,
+                "flexibility": "flexible" | "specific" | "urgent",
+                "extracted_keywords": List[str],
+                "confidence": float
+            }
+        """
+        if not self.analysis_llm:
+            _logger.warning("LLM no disponible para extracción de preferencias")
+            return self._default_preferences()
+        
+        try:
+            prompt = f"""
+Analiza este mensaje de un cliente que quiere agendar una cita y extrae sus preferencias.
+
+CONTEXTO PREVIO:
+{conversation_context or "No hay contexto previo"}
+
+MENSAJE DEL CLIENTE:
+"{user_message}"
+
+Extrae la siguiente información si está presente (si no está, usa null):
+- service_mentioned: Nombre o tipo de servicio mencionado
+- employee_preference: Nombre de empleado o características ("la que hace...", "María", etc.)
+- date_preference: Fecha mencionada ("mañana", "el martes", "próxima semana", "15 de marzo")
+- time_preference: Hora o turno ("por la mañana", "a las 3pm", "en la tarde", "14:00")
+- flexibility: Evalúa si el cliente es:
+  * "flexible": Dice "cualquier día", "cuando puedan", "no tengo prisa"
+  * "specific": Menciona fecha/hora específica
+  * "urgent": Dice "urgente", "lo antes posible", "hoy mismo"
+- extracted_keywords: Lista de palabras clave relevantes para búsqueda
+
+Responde SOLO con JSON válido:
+{{
+    "service_mentioned": "nombre del servicio o null",
+    "employee_preference": "nombre o característica o null",
+    "date_preference": "fecha mencionada o null",
+    "time_preference": "hora/turno o null",
+    "flexibility": "flexible|specific|urgent",
+    "extracted_keywords": ["keyword1", "keyword2", "keyword3"],
+    "confidence": 0.0 a 1.0
+}}
+"""
+            
+            response = await self.analysis_llm.ainvoke([
+                SystemMessage(content="Eres un asistente experto en procesamiento de lenguaje natural para extracción de información de citas."),
+                HumanMessage(content=prompt)
+            ])
+            
+            # Parsear respuesta JSON
+            response_text = response.content.strip()
+            
+            # Limpiar posibles markdown code blocks
+            if response_text.startswith("```json"):
+                response_text = response_text[7:]
+            if response_text.startswith("```"):
+                response_text = response_text[3:]
+            if response_text.endswith("```"):
+                response_text = response_text[:-3]
+            
+            preferences = json.loads(response_text.strip())
+            
+            _logger.info(f"Preferencias extraídas: {preferences}")
+            return preferences
+            
+        except json.JSONDecodeError as e:
+            _logger.error(f"Error parseando JSON de preferencias: {e}")
+            _logger.error(f"Respuesta recibida: {response_text}")
+            return self._default_preferences()
+        except Exception as e:
+            _logger.error(f"Error extrayendo preferencias: {e}", exc_info=True)
+            return self._default_preferences()
+    
+    def _default_preferences(self) -> Dict:
+        """Retorna preferencias por defecto cuando falla la extracción"""
+        return {
+            "service_mentioned": None,
+            "employee_preference": None,
+            "date_preference": None,
+            "time_preference": None,
+            "flexibility": "flexible",
+            "extracted_keywords": [],
+            "confidence": 0.0
+        }
 
 
 # Instancia global del servicio
