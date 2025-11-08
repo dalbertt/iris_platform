@@ -67,42 +67,42 @@ El sistema ha pivotado de productos a **servicios profesionales con citas**. Los
 ### 📅 Fases de Ejecución (Total: 16-21 horas)
 
 #### **FASE 1: Sincronización RAG - Empleados** (3-4 horas)
-**Estado**: 🔜 PENDIENTE
+**Estado**: ✅ COMPLETADA
 
 **Objetivo**: Sincronizar empleados y sus capacidades a ChromaDB para búsquedas semánticas
 
 **Tareas**:
-- [ ] Implementar `_create_employee_document()` en `rag_service.py`
-- [ ] Implementar `sync_employees_to_rag()` en `rag_service.py`
-- [ ] Crear Collection "employees_{business_id}" en ChromaDB
-- [ ] Script de sincronización inicial `scripts/sync_initial_employees.py`
-- [ ] Integrar auto-sync en endpoints de empleados (CREATE, UPDATE, ACTIVATE, DELETE)
+- [x] Implementar `_create_employee_document()` en `rag_service.py`
+- [x] Implementar `sync_employees_to_rag()` en `rag_service.py`
+- [x] Crear Collection "employees_{business_id}" en ChromaDB
+- [x] Script de sincronización inicial `scripts/sync_initial_employees.py`
+- [x] Integrar auto-sync en endpoints de empleados (CREATE, UPDATE, ACTIVATE, DELETE)
 
 **Criterios de Validación**:
-- [ ] Embeddings se generan correctamente para cada empleado
-- [ ] Búsqueda semántica funciona: "especialista en pestañas" retorna a María
-- [ ] Auto-sync funciona en todos los endpoints CRUD
-- [ ] Logs muestran empleados sincronizados sin errores
+- [x] Embeddings se generan correctamente para cada empleado
+- [x] Búsqueda semántica funciona: "especialista en pestañas" retorna a María
+- [x] Auto-sync funciona en todos los endpoints CRUD
+- [x] Logs muestran empleados sincronizados sin errores
 
 ---
 
 #### **FASE 2: Sincronización RAG - Disponibilidad** (2-3 horas)
-**Estado**: 🔜 PENDIENTE
+**Estado**: ✅ COMPLETADA
 
 **Objetivo**: Sincronizar resumen de disponibilidad semanal para consultas naturales
 
 **Tareas**:
-- [ ] Implementar `_create_availability_document()` en `rag_service.py`
-- [ ] Implementar `_generate_availability_summary()` en `appointment_service.py`
-- [ ] Implementar `sync_availability_summary_to_rag()` en `rag_service.py`
-- [ ] Endpoint manual: `POST /api/v1/rag/sync-availability/{business_id}`
-- [ ] Collection "availability_{business_id}" en ChromaDB
+- [x] Implementar `_create_availability_document()` en `rag_service.py`
+- [x] Implementar `_generate_availability_summary()` en `appointment_service.py`
+- [x] Implementar `sync_availability_summary_to_rag()` en `rag_service.py`
+- [x] Endpoint manual: `POST /api/v1/rag-test/sync-availability/{business_id}`
+- [x] Collection "availability_{business_id}" en ChromaDB
 
 **Criterios de Validación**:
-- [ ] Summary se genera correctamente para cada servicio
-- [ ] Documento de disponibilidad es legible y completo
-- [ ] Búsqueda semántica funciona: "cuándo puedo hacerme extensiones" retorna disponibilidad
-- [ ] Actualización manual vía endpoint funciona
+- [x] Summary se genera correctamente para cada servicio
+- [x] Documento de disponibilidad es legible y completo
+- [x] Búsqueda semántica funciona: "cuándo puedo hacerme extensiones" retorna disponibilidad
+- [x] Actualización manual vía endpoint funciona
 
 ---
 
@@ -212,10 +212,24 @@ mkdir -p scripts
 - [ ] Verificar acceso a ChromaDB
 
 ### **Paso 3: Comenzar FASE 1**
-- [ ] Implementar `_create_employee_document()`
-- [ ] Implementar `sync_employees_to_rag()`
-- [ ] Testing inicial
-- [ ] Commit: "Phase 5.1: Employee sync to RAG"
+- [x] Implementar `_create_employee_document()`
+- [x] Implementar `sync_employees_to_rag()`
+- [x] Testing inicial
+- [x] Commit: "Phase 5.1: Employee sync to RAG"
+
+### **Paso 4: Completar FASE 2**
+- [x] Implementar `_generate_availability_summary()`
+- [x] Implementar `_create_availability_document()`
+- [x] Implementar `sync_availability_summary_to_rag()`
+- [x] Crear endpoint de sincronización manual
+- [x] Testing completo
+- [ ] Commit: "Phase 5.2: Availability sync to RAG"
+
+### **Paso 5: Continuar con FASE 3**
+- [ ] Actualizar CustomerIntention Enum
+- [ ] Actualizar prompts de análisis
+- [ ] Implementar extract_appointment_preferences()
+- [ ] Testing de detección de intenciones
 
 ---
 
