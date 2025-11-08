@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from typing import List, Optional
+import logging
 
 from ...database import get_database
 from ...models.employee import Employee, EmployeeStatus
@@ -16,6 +17,9 @@ from ...schemas.employee_service import (
     EmployeeServiceCreate, EmployeeServiceUpdate, EmployeeServiceResponse,
     EmployeeServiceListResponse
 )
+from ...services.rag_service import sync_employee_to_rag
+
+_logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/employee-services", tags=["Employee Services"])
 
@@ -91,6 +95,14 @@ def assign_service_to_employee(
     db.add(employee_service)
     db.commit()
     db.refresh(employee_service)
+    
+    # 🆕 Re-sincronizar empleado al RAG (sus servicios cambiaron)
+    try:
+        _logger.info(f"Re-sincronizando empleado {employee.id} al RAG después de asignar servicio...")
+        sync_employee_to_rag(employee, db)
+    except Exception as e:
+        _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        # No fallar el request si la sincronización falla
     
     return employee_service
 
@@ -257,6 +269,16 @@ def update_employee_service(
     db.commit()
     db.refresh(assignment)
     
+    # 🆕 Re-sincronizar empleado al RAG (configuración de servicio cambió)
+    try:
+        employee = db.query(Employee).filter(Employee.id == assignment.employee_id).first()
+        if employee:
+            _logger.info(f"Re-sincronizando empleado {employee.id} al RAG después de actualizar asignación...")
+            sync_employee_to_rag(employee, db)
+    except Exception as e:
+        _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        # No fallar el request si la sincronización falla
+    
     return assignment
 
 
@@ -280,7 +302,20 @@ def delete_employee_service(
             detail=f"Asignación {assignment_id} no encontrada"
         )
     
+    # Guardar info del empleado antes de eliminar
+    employee_id = assignment.employee_id
+    
     db.delete(assignment)
     db.commit()
+    
+    # 🆕 Re-sincronizar empleado al RAG (servicio eliminado)
+    try:
+        employee = db.query(Employee).filter(Employee.id == employee_id).first()
+        if employee:
+            _logger.info(f"Re-sincronizando empleado {employee.id} al RAG después de eliminar asignación...")
+            sync_employee_to_rag(employee, db)
+    except Exception as e:
+        _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        # No fallar el request si la sincronización falla
     
     return None

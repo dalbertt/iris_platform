@@ -311,6 +311,204 @@ class RAGService:
         
         return "\n".join(doc_sections)
 
+    def _create_employee_document(self, employee, employee_services: list) -> str:
+        """
+        Convierte un empleado a texto para embeddings optimizado para RAG.
+        
+        Args:
+            employee: Modelo Employee de SQLAlchemy
+            employee_services: Lista de relaciones EmployeeService con el servicio cargado
+        
+        Returns:
+            str: Documento formateado para embeddings
+        """
+        # Manejar el nombre completo
+        full_name = f"{employee.first_name} {employee.last_name}".strip()
+        
+        # Mapeo de roles a español
+        role_spanish = {
+            "lashist": "Lashista",
+            "facialist": "Facialista",
+            "hairstylist": "Estilista",
+            "manicurist": "Manicurista",
+            "massage_therapist": "Masajista",
+            "makeup_artist": "Maquillador(a)",
+            "cosmetologist": "Cosmetólogo(a)",
+            "physiotherapist": "Fisioterapeuta",
+            "nutritionist": "Nutricionista",
+            "psychologist": "Psicólogo(a)",
+            "other": "Profesional"
+        }
+        
+        role_value = employee.role.value if hasattr(employee.role, 'value') else str(employee.role)
+        role_display = role_spanish.get(role_value, role_value.title())
+        
+        doc_sections = [
+            f"👤 PROFESIONAL: {full_name} - {role_display}",
+        ]
+        
+        # Servicios que presta el empleado
+        if employee_services and len(employee_services) > 0:
+            services_list = []
+            for emp_service in employee_services:
+                service = emp_service.service
+                
+                # Determinar duración (override o default)
+                duration = emp_service.duration_override if emp_service.duration_override else service.duration_minutes
+                
+                # Determinar precio (override o default)
+                price = emp_service.price_override if emp_service.price_override else service.price
+                
+                # Nivel de expertise
+                expertise_map = {
+                    "junior": "Junior",
+                    "senior": "Senior",
+                    "expert": "Experto/a",
+                    "master": "Maestro/a"
+                }
+                expertise = expertise_map.get(emp_service.expertise_level, emp_service.expertise_level) if emp_service.expertise_level else "Profesional"
+                
+                service_info = f"  • {service.name} ({expertise}) - ${price}, {duration}min"
+                services_list.append(service_info)
+            
+            doc_sections.append("🔧 SERVICIOS QUE PRESTA:")
+            doc_sections.extend(services_list)
+        
+        # Especialización
+        if employee.specialization:
+            doc_sections.append(f"📋 ESPECIALIZACIÓN: {employee.specialization}")
+        
+        # Certificaciones
+        if employee.certifications and len(employee.certifications) > 0:
+            if isinstance(employee.certifications, list):
+                certs_text = ", ".join(employee.certifications)
+            else:
+                certs_text = str(employee.certifications)
+            doc_sections.append(f"🎓 CERTIFICACIONES: {certs_text}")
+        
+        # Bio profesional
+        if employee.bio:
+            doc_sections.append(f"💼 EXPERIENCIA: {employee.bio}")
+        
+        # Disponibilidad general (de slots)
+        availability_info = self._get_employee_availability_summary(employee.id)
+        if availability_info:
+            doc_sections.append(f"📅 DISPONIBILIDAD: {availability_info}")
+        
+        # Estado
+        status_spanish = {
+            "active": "ACTIVO",
+            "inactive": "INACTIVO",
+            "on_leave": "DE LICENCIA",
+            "suspended": "SUSPENDIDO"
+        }
+        status_value = employee.status.value if hasattr(employee.status, 'value') else str(employee.status)
+        status_display = status_spanish.get(status_value, status_value.upper())
+        doc_sections.append(f"⭐ ESTADO: {status_display}")
+        
+        # Información de contacto (si disponible)
+        if employee.phone:
+            doc_sections.append(f"📞 Contacto: {employee.phone}")
+        
+        return "\n".join(doc_sections)
+    
+    def _get_employee_availability_summary(self, employee_id: int) -> str:
+        """
+        Genera un resumen de disponibilidad del empleado basado en sus slots.
+        Detecta patrones recurrentes y excepciones para un formato conciso.
+        
+        Returns:
+            str: Resumen optimizado, ej: "Lunes a Viernes a las 09:00. Además: Martes y Jueves a las 11:00"
+        """
+        try:
+            from ..database import get_database
+            from ..models import EmployeeSlot
+            from collections import defaultdict
+            
+            db = next(get_database())
+            try:
+                # Obtener slots activos recurrentes del empleado
+                slots = db.query(EmployeeSlot).filter(
+                    EmployeeSlot.employee_id == employee_id,
+                    EmployeeSlot.is_active == True,
+                    EmployeeSlot.is_recurring == True
+                ).order_by(EmployeeSlot.day_of_week, EmployeeSlot.slot_time).all()
+                
+                if not slots:
+                    return "Consultar disponibilidad específica"
+                
+                # Agrupar horarios por slot_time (para detectar patrones)
+                # time_to_days = {time: [días que tienen ese horario]}
+                time_to_days = defaultdict(list)
+                for slot in slots:
+                    day_name = self._get_day_name_spanish(slot.day_of_week)
+                    time_str = slot.slot_time.strftime('%H:%M')
+                    time_to_days[time_str].append(day_name)
+                
+                # Ordenar días de la semana correctamente
+                day_order = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+                
+                def sort_days(days_list):
+                    return sorted(days_list, key=lambda d: day_order.index(d) if d in day_order else 999)
+                
+                # Construir resumen inteligente
+                availability_parts = []
+                
+                # Procesar cada horario
+                for time_str in sorted(time_to_days.keys()):
+                    days = sort_days(time_to_days[time_str])
+                    
+                    # Detectar si es un rango continuo
+                    day_indices = [day_order.index(d) for d in days if d in day_order]
+                    
+                    if len(days) >= 3 and self._is_consecutive_range(day_indices):
+                        # Es un rango continuo: "Lunes a Viernes a las 09:00"
+                        availability_parts.append(f"{days[0]} a {days[-1]} a las {time_str}")
+                    elif len(days) == 1:
+                        # Un solo día: "Lunes a las 09:00"
+                        availability_parts.append(f"{days[0]} a las {time_str}")
+                    else:
+                        # Varios días no consecutivos: "Martes y Jueves a las 11:00"
+                        days_str = ", ".join(days[:-1]) + " y " + days[-1] if len(days) > 1 else days[0]
+                        availability_parts.append(f"{days_str} a las {time_str}")
+                
+                # Formatear resultado final
+                if len(availability_parts) == 0:
+                    return "Consultar disponibilidad específica"
+                elif len(availability_parts) == 1:
+                    return availability_parts[0]
+                else:
+                    # Separar el horario principal (más común) del resto
+                    main_schedule = availability_parts[0]
+                    additional = availability_parts[1:]
+                    
+                    if len(additional) == 1:
+                        return f"{main_schedule}. Además: {additional[0]}"
+                    else:
+                        additional_str = "; ".join(additional)
+                        return f"{main_schedule}. Además: {additional_str}"
+                
+            finally:
+                db.close()
+        except Exception as e:
+            _logger.error(f"Error obteniendo resumen de disponibilidad del empleado {employee_id}: {e}")
+            return "Disponibilidad variable"
+    
+    def _is_consecutive_range(self, indices):
+        """
+        Verifica si una lista de índices representa un rango consecutivo.
+        Ej: [0, 1, 2, 3, 4] -> True (Lunes a Viernes)
+        Ej: [0, 2, 4] -> False (Lunes, Miércoles, Viernes)
+        """
+        if len(indices) < 2:
+            return False
+        
+        sorted_indices = sorted(indices)
+        for i in range(len(sorted_indices) - 1):
+            if sorted_indices[i + 1] - sorted_indices[i] != 1:
+                return False
+        return True
+
     def _create_availability_text(self, service) -> str:
         """Crea texto de disponibilidad para incluir en el documento del servicio"""
         try:
@@ -743,6 +941,144 @@ class RAGService:
         except Exception as e:
             _logger.error(f"Error sincronizando servicio {service.id}: {e}")
 
+    def sync_employee_to_vector_db(self, employee, db_session=None):
+        """
+        Sincroniza un empleado individual al vector DB.
+        
+        Args:
+            employee: Modelo Employee de SQLAlchemy
+            db_session: Sesión de base de datos (opcional, se crea una nueva si no se provee)
+        """
+        _logger.info(f"Sincronizando empleado '{employee.first_name} {employee.last_name}' al vector DB...")
+        vector_store = self.get_vector_store(employee.business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró vector store para negocio {employee.business_id}. No se puede sincronizar el empleado.")
+            return None
+        
+        # Usar sesión provista o crear una nueva
+        should_close = False
+        if db_session is None:
+            from ..database import get_database
+            db_session = next(get_database())
+            should_close = True
+        
+        try:
+            # Eliminar versión anterior si existe
+            existing_docs = vector_store.get(
+                where={"$and": [{"employee_id": {"$eq": employee.id}}, {"type": {"$eq": "employee"}}]}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del empleado {employee.id}")
+
+            # Solo sincronizar empleados activos
+            status_value = employee.status.value if hasattr(employee.status, 'value') else str(employee.status)
+            if status_value != "active":
+                _logger.info(f"Empleado {employee.id} no está activo (estado: {status_value}), no se sincronizará")
+                return
+
+            # Obtener servicios del empleado
+            from ..models import EmployeeService, Service
+            employee_services = db_session.query(EmployeeService).filter(
+                EmployeeService.employee_id == employee.id,
+                EmployeeService.is_active == True
+            ).join(Service).all()
+
+            # Crear documento para el empleado
+            doc_text = self._create_employee_document(employee, employee_services)
+
+            # Metadata para búsquedas y filtros
+            metadata = {
+                "type": "employee",
+                "employee_id": employee.id,
+                "business_id": employee.business_id,
+                "first_name": employee.first_name,
+                "last_name": employee.last_name,
+                "full_name": f"{employee.first_name} {employee.last_name}",
+                "role": employee.role.value if hasattr(employee.role, 'value') else str(employee.role),
+                "status": status_value,
+            }
+            
+            # Añadir especialización si existe
+            if employee.specialization:
+                metadata["specialization"] = employee.specialization
+            
+            # Contar servicios
+            metadata["service_count"] = len(employee_services)
+            
+            # Extraer IDs de servicios
+            if employee_services:
+                service_ids = [str(es.service_id) for es in employee_services]
+                metadata["service_ids"] = ", ".join(service_ids)
+            else:
+                metadata["service_ids"] = ""
+
+            document = Document(
+                page_content=doc_text,
+                metadata=metadata
+            )
+
+            filtered_documents = filter_complex_metadata([document])
+            
+            # No necesitamos text splitter para empleados (documentos cortos)
+            # Agregar directamente al vector store
+            vector_store.add_documents(filtered_documents)
+            _logger.info(f"Empleado {employee.id} - {employee.first_name} {employee.last_name} sincronizado exitosamente al vector DB")
+            
+        except Exception as e:
+            _logger.error(f"Error sincronizando empleado {employee.id}: {e}")
+        finally:
+            if should_close:
+                db_session.close()
+
+    def sync_employees_to_rag(self, business_id: int, db_session=None):
+        """
+        Sincroniza todos los empleados activos de un negocio a ChromaDB.
+        
+        Args:
+            business_id: ID del negocio
+            db_session: Sesión de base de datos (opcional)
+        """
+        _logger.info(f"Sincronizando todos los empleados del negocio {business_id} al RAG...")
+        
+        # Usar sesión provista o crear una nueva
+        should_close = False
+        if db_session is None:
+            from ..database import get_database
+            db_session = next(get_database())
+            should_close = True
+        
+        try:
+            from ..models import Employee
+            from ..models.employee import EmployeeStatus
+            
+            # Obtener todos los empleados activos del negocio
+            employees = db_session.query(Employee).filter(
+                Employee.business_id == business_id,
+                Employee.status == EmployeeStatus.ACTIVE
+            ).all()
+            
+            _logger.info(f"Encontrados {len(employees)} empleados activos para sincronizar")
+            
+            # Sincronizar cada empleado
+            synced_count = 0
+            for employee in employees:
+                try:
+                    self.sync_employee_to_vector_db(employee, db_session)
+                    synced_count += 1
+                except Exception as e:
+                    _logger.error(f"Error sincronizando empleado {employee.id}: {e}")
+            
+            _logger.info(f"Sincronización completada: {synced_count}/{len(employees)} empleados sincronizados")
+            
+        except Exception as e:
+            _logger.error(f"Error en sincronización masiva de empleados: {e}")
+        finally:
+            if should_close:
+                db_session.close()
+
     def remove_product_from_vector_db(self, product_id: int, business_id: int):
         """Elimina un producto del vector DB"""
         vector_store = self.get_vector_store(business_id)
@@ -827,6 +1163,28 @@ class RAGService:
                 
         except Exception as e:
             _logger.error(f"Error eliminando servicio {service_id}: {e}")
+
+    def remove_employee_from_vector_db(self, employee_id: int, business_id: int):
+        """Elimina un empleado del vector DB"""
+        vector_store = self.get_vector_store(business_id)
+        
+        if not vector_store:
+            _logger.warning(f"No se encontró vector store para negocio {business_id}")
+            return None
+
+        try:
+            existing_docs = vector_store.get(
+                where={"$and": [{"employee_id": {"$eq": employee_id}}, {"type": {"$eq": "employee"}}]}
+            )
+
+            if existing_docs and existing_docs['ids']:
+                vector_store.delete(ids=existing_docs['ids'])
+                _logger.info(f"Empleado {employee_id} eliminado del vector DB")
+            else:
+                _logger.info(f"No se encontraron documentos para eliminar del empleado {employee_id}")
+                
+        except Exception as e:
+            _logger.error(f"Error eliminando empleado {employee_id}: {e}")
 
     def sync_appointment_availability_to_rag(self, service_id: int, business_id: int):
         """
@@ -1507,3 +1865,16 @@ def remove_business_from_rag(business_id: int):
 def sync_appointment_availability_to_rag(service_id: int, business_id: int):
     """Sincroniza disponibilidad de citas al RAG (llamar al crear/cancelar citas)"""
     rag_service.sync_appointment_availability_to_rag(service_id, business_id)
+
+def sync_employee_to_rag(employee, db_session=None):
+    """Sincroniza empleado individual al RAG (llamar al crear/actualizar)"""
+    rag_service.sync_employee_to_vector_db(employee, db_session)
+
+def sync_employees_to_rag(business_id: int, db_session=None):
+    """Sincroniza todos los empleados activos de un negocio al RAG"""
+    rag_service.sync_employees_to_rag(business_id, db_session)
+
+def remove_employee_from_rag(employee_id: int, business_id: int):
+    """Elimina empleado del RAG (llamar al eliminar/desactivar)"""
+    rag_service.remove_employee_from_vector_db(employee_id, business_id)
+
