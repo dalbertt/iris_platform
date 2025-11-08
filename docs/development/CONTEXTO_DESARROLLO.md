@@ -126,25 +126,25 @@ El sistema ha pivotado de productos a **servicios profesionales con citas**. Los
 ---
 
 #### **FASE 4: Refactorización de Flujo de Citas** (6-7 horas)
-**Estado**: 🔜 PENDIENTE
+**Estado**: ✅ COMPLETADA
 
 **Objetivo**: Implementar flujo completo de reserva con empleados y validación real
 
 **Tareas**:
-- [ ] Refactorizar `_handle_service_selection()` - mostrar empleados disponibles
-- [ ] Implementar `_handle_employee_selection()` - validación real de disponibilidad
-- [ ] Refactorizar `_handle_date_selection()` - slots reales agrupados por turno
-- [ ] Refactorizar `_handle_time_selection()` - resumen y confirmación
-- [ ] Implementar `_handle_confirmation()` - creación con AppointmentManagementService
-- [ ] Actualizar `handle_callback_query()` - nuevos formatos de callbacks
+- [x] Refactorizar `_handle_service_selection()` - mostrar empleados disponibles
+- [x] Implementar `_handle_employee_selection()` - validación real de disponibilidad
+- [x] Refactorizar `_handle_date_selection()` - slots reales agrupados por turno
+- [x] Refactorizar `_handle_time_selection()` - resumen y confirmación
+- [x] Implementar `_handle_confirmation()` - creación con AppointmentManagementService
+- [x] Actualizar `handle_callback_query()` - nuevos formatos de callbacks
 
 **Criterios de Validación**:
-- [ ] Flujo completo funciona de servicio → confirmación
-- [ ] Validación real de slots previene doble reserva
-- [ ] Auto-asignación de empleado funciona correctamente
-- [ ] Mensajes empáticos en cada etapa
-- [ ] Manejo de errores muestra alternativas útiles
-- [ ] Citas se crean correctamente en DB
+- [x] Flujo completo funciona de servicio → confirmación
+- [x] Validación real de slots previene doble reserva
+- [x] Auto-asignación de empleado funciona correctamente
+- [x] Mensajes empáticos en cada etapa
+- [x] Manejo de errores muestra alternativas útiles
+- [x] Citas se crean correctamente en DB
 
 ---
 
@@ -223,13 +223,30 @@ mkdir -p scripts
 - [x] Implementar `sync_availability_summary_to_rag()`
 - [x] Crear endpoint de sincronización manual
 - [x] Testing completo
-- [ ] Commit: "Phase 5.2: Availability sync to RAG"
+- [x] Commit: "Phase 5.2: Availability sync to RAG"
 
 ### **Paso 5: Continuar con FASE 3**
-- [ ] Actualizar CustomerIntention Enum
-- [ ] Actualizar prompts de análisis
-- [ ] Implementar extract_appointment_preferences()
-- [ ] Testing de detección de intenciones
+- [x] Actualizar CustomerIntention Enum
+- [x] Actualizar prompts de análisis
+- [x] Implementar extract_appointment_preferences()
+- [x] Testing de detección de intenciones
+- [x] Commit: "Phase 5.3: Improved intention analysis"
+
+### **Paso 6: Completar FASE 4**
+- [x] Refactorizar _handle_service_selection()
+- [x] Implementar _handle_employee_selection()
+- [x] Refactorizar _handle_date_selection()
+- [x] Refactorizar _handle_time_selection()
+- [x] Implementar _handle_confirmation()
+- [x] Actualizar handle_callback_query()
+- [x] Testing end-to-end (5/5 tests)
+- [ ] Commit: "Phase 5.4: Complete appointment flow refactoring"
+
+### **Paso 7: Continuar con FASE 5** (PRÓXIMO)
+- [ ] Implementar _build_employee_context()
+- [ ] Implementar _build_availability_context()
+- [ ] Actualizar query_rag_pipeline()
+- [ ] Testing de conversaciones naturales
 
 ---
 
