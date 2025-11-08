@@ -6,6 +6,7 @@ CRUD completo para administración de personal del negocio
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
+import logging
 
 from ...database import get_database
 from ...models.employee import Employee, EmployeeStatus
@@ -13,6 +14,9 @@ from ...schemas.employee import (
     EmployeeCreate, EmployeeUpdate, EmployeeResponse,
     EmployeeListResponse
 )
+from ...services.rag_service import sync_employee_to_rag, remove_employee_from_rag
+
+_logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
@@ -60,6 +64,14 @@ def create_employee(
     db.add(employee)
     db.commit()
     db.refresh(employee)
+    
+    # 🆕 Sincronizar empleado al RAG
+    try:
+        _logger.info(f"Sincronizando empleado {employee.id} al RAG...")
+        sync_employee_to_rag(employee, db)
+    except Exception as e:
+        _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        # No fallar el request si la sincronización falla
     
     return employee
 
@@ -171,6 +183,14 @@ def update_employee(
     db.commit()
     db.refresh(employee)
     
+    # 🆕 Re-sincronizar empleado al RAG
+    try:
+        _logger.info(f"Re-sincronizando empleado {employee.id} al RAG después de actualización...")
+        sync_employee_to_rag(employee, db)
+    except Exception as e:
+        _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        # No fallar el request si la sincronización falla
+    
     return employee
 
 
@@ -204,6 +224,14 @@ def delete_employee(
     employee.status = EmployeeStatus.INACTIVE
     db.commit()
     
+    # 🆕 Eliminar empleado del RAG (ya no está activo)
+    try:
+        _logger.info(f"Eliminando empleado {employee.id} del RAG después de desactivación...")
+        remove_employee_from_rag(employee.id, employee.business_id)
+    except Exception as e:
+        _logger.error(f"Error eliminando empleado del RAG: {e}")
+        # No fallar el request si la sincronización falla
+    
     return None
 
 
@@ -233,5 +261,13 @@ def activate_employee(
     employee.status = EmployeeStatus.ACTIVE
     db.commit()
     db.refresh(employee)
+    
+    # 🆕 Sincronizar empleado al RAG (ahora está activo)
+    try:
+        _logger.info(f"Sincronizando empleado {employee.id} al RAG después de activación...")
+        sync_employee_to_rag(employee, db)
+    except Exception as e:
+        _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        # No fallar el request si la sincronización falla
     
     return employee
