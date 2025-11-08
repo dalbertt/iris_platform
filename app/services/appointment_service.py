@@ -17,7 +17,7 @@ from sqlalchemy import and_, or_, func, text, desc
 
 from ..database import get_database
 from ..models.appointment import Appointment, AppointmentStatus
-from ..models.service import Service
+from ..models.service import Service, ServiceStatus
 from ..models.business import Business
 from ..models.business_schedule import BusinessSchedule, DayOfWeek
 from ..models.service_schedule import ServiceSchedule
@@ -820,6 +820,164 @@ class AppointmentManagementService:
             f"el {appointment_date} a las {appointment_time.strftime('%H:%M')}"
         )
         return None
+    
+    @staticmethod
+    def _generate_availability_summary(business_id: int, db: Session) -> Dict:
+        """
+        Genera resumen de disponibilidad semanal para todos los servicios del negocio.
+        
+        Este método consolida información de:
+        - Servicios activos del negocio
+        - Empleados que pueden prestar cada servicio
+        - Disponibilidad semanal de cada empleado
+        - Total de slots disponibles por servicio
+        
+        Retorna un diccionario con estructura optimizada para RAG:
+        {
+            "business_id": int,
+            "business_name": str,
+            "generated_at": str,
+            "services": [
+                {
+                    "service_id": int,
+                    "service_name": str,
+                    "category": str,
+                    "total_employees": int,
+                    "employees_available": [
+                        {
+                            "employee_id": int,
+                            "employee_name": str,
+                            "expertise_level": str,
+                            "weekly_availability": {
+                                "Lunes": ["09:00", "14:00"],
+                                "Martes": ["09:00", "11:00", "14:00"],
+                                ...
+                            },
+                            "total_weekly_slots": int
+                        }
+                    ],
+                    "best_days": ["Lunes", "Martes"],  # Días con más slots
+                    "total_weekly_slots": int
+                }
+            ]
+        }
+        """
+        
+        # Obtener información del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            raise ValueError(f"Negocio {business_id} no encontrado")
+        
+        # Obtener todos los servicios activos que requieren cita
+        services = db.query(Service).filter(
+            and_(
+                Service.business_id == business_id,
+                Service.status == ServiceStatus.ACTIVE,
+                Service.requires_appointment == True
+            )
+        ).all()
+        
+        summary = {
+            "business_id": business_id,
+            "business_name": business.name,
+            "generated_at": datetime.now().isoformat(),
+            "services": []
+        }
+        
+        # Para cada servicio, obtener disponibilidad
+        for service in services:
+            # Obtener empleados que pueden prestar este servicio
+            employee_services = db.query(EmployeeService).join(Employee).filter(
+                and_(
+                    EmployeeService.service_id == service.id,
+                    EmployeeService.business_id == business_id,
+                    EmployeeService.is_active == True,
+                    Employee.status == EmployeeStatus.ACTIVE
+                )
+            ).options(joinedload(EmployeeService.employee)).all()
+            
+            if not employee_services:
+                continue  # Sin empleados activos, skip este servicio
+            
+            service_summary = {
+                "service_id": service.id,
+                "service_name": service.name,
+                "category": service.category.value if service.category else "N/A",
+                "total_employees": len(employee_services),
+                "employees_available": [],
+                "total_weekly_slots": 0
+            }
+            
+            # Contador de slots por día para determinar best_days
+            slots_per_day = {
+                "Lunes": 0, "Martes": 0, "Miércoles": 0, "Jueves": 0,
+                "Viernes": 0, "Sábado": 0, "Domingo": 0
+            }
+            
+            # Para cada empleado, obtener su disponibilidad semanal
+            for emp_service in employee_services:
+                employee = emp_service.employee
+                
+                # Obtener slots activos del empleado (solo recurrentes)
+                employee_slots = db.query(EmployeeSlot).filter(
+                    and_(
+                        EmployeeSlot.employee_id == employee.id,
+                        EmployeeSlot.is_active == True,
+                        EmployeeSlot.is_recurring == True
+                    )
+                ).order_by(EmployeeSlot.day_of_week, EmployeeSlot.slot_time).all()
+                
+                if not employee_slots:
+                    continue  # Sin slots, skip empleado
+                
+                # Agrupar slots por día
+                weekly_availability = {}
+                total_employee_slots = 0
+                
+                for slot in employee_slots:
+                    day_name = AppointmentManagementService._get_day_name_spanish_from_enum(slot.day_of_week)
+                    time_str = slot.slot_time.strftime("%H:%M")
+                    
+                    if day_name not in weekly_availability:
+                        weekly_availability[day_name] = []
+                    
+                    weekly_availability[day_name].append(time_str)
+                    total_employee_slots += 1
+                    slots_per_day[day_name] += 1
+                
+                employee_summary = {
+                    "employee_id": employee.id,
+                    "employee_name": employee.full_name,
+                    "expertise_level": emp_service.expertise_level if emp_service.expertise_level else "N/A",
+                    "weekly_availability": weekly_availability,
+                    "total_weekly_slots": total_employee_slots
+                }
+                
+                service_summary["employees_available"].append(employee_summary)
+                service_summary["total_weekly_slots"] += total_employee_slots
+            
+            # Determinar best_days (top 3 días con más slots)
+            sorted_days = sorted(slots_per_day.items(), key=lambda x: x[1], reverse=True)
+            service_summary["best_days"] = [day for day, count in sorted_days[:3] if count > 0]
+            
+            if service_summary["employees_available"]:  # Solo añadir si tiene empleados
+                summary["services"].append(service_summary)
+        
+        return summary
+    
+    @staticmethod
+    def _get_day_name_spanish_from_enum(day_of_week: DayOfWeek) -> str:
+        """Convierte DayOfWeek enum a nombre en español"""
+        day_map = {
+            DayOfWeek.MONDAY: "Lunes",
+            DayOfWeek.TUESDAY: "Martes",
+            DayOfWeek.WEDNESDAY: "Miércoles",
+            DayOfWeek.THURSDAY: "Jueves",
+            DayOfWeek.FRIDAY: "Viernes",
+            DayOfWeek.SATURDAY: "Sábado",
+            DayOfWeek.SUNDAY: "Domingo"
+        }
+        return day_map.get(day_of_week, "N/A")
 
 
 # Instancia global del servicio

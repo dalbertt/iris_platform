@@ -1186,6 +1186,153 @@ class RAGService:
         except Exception as e:
             _logger.error(f"Error eliminando empleado {employee_id}: {e}")
 
+    # ============================================================================
+    # MÉTODOS DE SINCRONIZACIÓN - DISPONIBILIDAD
+    # ============================================================================
+    
+    def _create_availability_document(self, availability_data: dict) -> str:
+        """
+        Genera documento de disponibilidad legible para embeddings.
+        
+        Args:
+            availability_data: Diccionario retornado por _generate_availability_summary()
+        
+        Returns:
+            String formateado con información de disponibilidad
+        """
+        
+        if not availability_data.get("services"):
+            return f"📅 DISPONIBILIDAD - {availability_data['business_name']}\nNo hay servicios disponibles para agendar."
+        
+        # Documento principal
+        doc_lines = [
+            f"📅 DISPONIBILIDAD SEMANAL - {availability_data['business_name']}",
+            f"Actualizado: {availability_data['generated_at'][:10]}",
+            ""
+        ]
+        
+        # Para cada servicio, crear resumen de disponibilidad
+        for service in availability_data["services"]:
+            doc_lines.append(f"🔧 SERVICIO: {service['service_name']} ({service['category']})")
+            doc_lines.append(f"👥 Empleados disponibles: {service['total_employees']}")
+            doc_lines.append(f"📊 Total de horarios semanales: {service['total_weekly_slots']}")
+            
+            if service.get("best_days"):
+                doc_lines.append(f"⭐ Mejores días para agendar: {', '.join(service['best_days'])}")
+            
+            doc_lines.append("")
+            doc_lines.append("PROFESIONALES DISPONIBLES:")
+            
+            # Para cada empleado disponible
+            for emp in service["employees_available"]:
+                doc_lines.append(f"  • {emp['employee_name']} ({emp['expertise_level']})")
+                
+                # Disponibilidad por día
+                for day, times in sorted(emp["weekly_availability"].items()):
+                    times_str = ", ".join(times)
+                    doc_lines.append(f"    - {day}: {times_str}")
+                
+                doc_lines.append(f"    Total: {emp['total_weekly_slots']} horarios/semana")
+                doc_lines.append("")
+            
+            doc_lines.append("-" * 50)
+            doc_lines.append("")
+        
+        return "\n".join(doc_lines)
+    
+    def sync_availability_summary_to_rag(self, business_id: int, db_session=None):
+        """
+        Sincroniza resumen de disponibilidad semanal a ChromaDB.
+        
+        Crea/actualiza un documento consolidado con toda la disponibilidad
+        del negocio, optimizado para consultas naturales como:
+        - "¿Cuándo puedo hacerme extensiones de pestañas?"
+        - "¿Qué días está disponible María?"
+        - "¿Tienen horarios en la tarde?"
+        
+        Args:
+            business_id: ID del negocio
+            db_session: Sesión de base de datos (opcional)
+        """
+        _logger.info(f"Sincronizando disponibilidad del negocio {business_id} al RAG...")
+        
+        # Usar sesión provista o crear una nueva
+        should_close = False
+        if db_session is None:
+            from ..database import get_database
+            db_session = next(get_database())
+            should_close = True
+        
+        try:
+            from ..services.appointment_service import AppointmentManagementService
+            
+            # Generar resumen de disponibilidad
+            availability_summary = AppointmentManagementService._generate_availability_summary(
+                business_id=business_id,
+                db=db_session
+            )
+            
+            if not availability_summary.get("services"):
+                _logger.warning(f"No hay servicios con disponibilidad para negocio {business_id}")
+                return
+            
+            # Crear documento para RAG
+            availability_doc = self._create_availability_document(availability_summary)
+            
+            _logger.debug(f"Documento de disponibilidad generado:\n{availability_doc[:500]}...")
+            
+            # Obtener vector store
+            vector_store = self.get_vector_store(business_id)
+            if not vector_store:
+                _logger.error(f"No se pudo obtener vector store para negocio {business_id}")
+                return
+            
+            # Limpiar documentos de disponibilidad anteriores
+            try:
+                existing_docs = vector_store.get(
+                    where={"$and": [
+                        {"business_id": {"$eq": business_id}},
+                        {"type": {"$eq": "availability"}}
+                    ]}
+                )
+                
+                if existing_docs and existing_docs.get('ids'):
+                    vector_store.delete(ids=existing_docs['ids'])
+                    _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos de disponibilidad anteriores")
+            
+            except Exception as e:
+                _logger.warning(f"No se pudieron eliminar documentos anteriores: {e}")
+            
+            # Crear nuevo documento en ChromaDB
+            metadata = {
+                "business_id": business_id,
+                "type": "availability",
+                "total_services": len(availability_summary["services"]),
+                "generated_at": availability_summary["generated_at"][:10],  # Solo fecha, no timestamp completo
+                "service_count": len(availability_summary["services"])
+            }
+            
+            doc = Document(
+                page_content=availability_doc,
+                metadata=metadata
+            )
+            
+            # Filtrar metadata compleja
+            filtered_docs = filter_complex_metadata([doc])
+            
+            vector_store.add_documents(filtered_docs)
+            
+            _logger.info(
+                f"✅ Disponibilidad sincronizada: {len(availability_summary['services'])} servicios, "
+                f"{sum(s['total_weekly_slots'] for s in availability_summary['services'])} slots totales"
+            )
+            
+        except Exception as e:
+            _logger.error(f"Error sincronizando disponibilidad del negocio {business_id}: {e}", exc_info=True)
+        finally:
+            if should_close:
+                db_session.close()
+
     def sync_appointment_availability_to_rag(self, service_id: int, business_id: int):
         """
         Sincroniza disponibilidad de citas cuando se crean/cancelan appointments.
@@ -1877,4 +2024,9 @@ def sync_employees_to_rag(business_id: int, db_session=None):
 def remove_employee_from_rag(employee_id: int, business_id: int):
     """Elimina empleado del RAG (llamar al eliminar/desactivar)"""
     rag_service.remove_employee_from_vector_db(employee_id, business_id)
+
+def sync_availability_to_rag(business_id: int, db_session=None):
+    """Sincroniza resumen de disponibilidad semanal al RAG"""
+    rag_service.sync_availability_summary_to_rag(business_id, db_session)
+
 
