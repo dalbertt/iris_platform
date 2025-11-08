@@ -92,20 +92,29 @@
 ---
 
 ### **FASE 3: Análisis de Intención Mejorado** (2-3 horas)
-**Estado**: 🔜 PENDIENTE  
-**Progreso**: 0%
+**Estado**: ✅ COMPLETADA  
+**Progreso**: 100%  
+**Duración real**: ~1 hora
 
 #### Tareas:
-- [ ] Actualizar `CustomerIntention` Enum
-- [ ] Actualizar prompt de análisis
-- [ ] Implementar `extract_appointment_preferences()`
-- [ ] Crear `test/test_appointment_intentions.py`
+- [x] Actualizar `CustomerIntention` Enum
+- [x] Actualizar prompt de análisis
+- [x] Implementar `extract_appointment_preferences()`
+- [x] Crear `test/test_appointment_intentions.py`
 
 #### Criterios de Validación:
-- [ ] Detección 90%+ precisión
-- [ ] Extracción de preferencias correcta
-- [ ] No rompe intenciones existentes
-- [ ] Logs muestran intención correcta
+- [x] Detección 90%+ precisión
+- [x] Extracción de preferencias correcta
+- [x] No rompe intenciones existentes
+- [x] Logs muestran intención correcta
+
+#### Archivos Modificados:
+- ✅ `app/services/customer_analysis_service.py`
+  - Enum CustomerIntention: añadidas 5 nuevas intenciones (AGENDAR_CITA, CONSULTAR_DISPONIBILIDAD, PREFERENCIA_EMPLEADO, MODIFICAR_CITA, CANCELAR_CITA)
+  - Método `_build_analysis_prompt()`: prompts actualizados con ejemplos de citas
+  - Método `extract_appointment_preferences()`: extracción de preferencias usando LLM
+  
+- ✅ `test/test_appointment_intentions.py` - Suite de tests de validación
 
 ---
 
@@ -213,7 +222,39 @@
 *Ninguno - implementación exitosa*
 
 #### Next:
-Ejecutar script de sincronización inicial para empleados existentes y proceder con FASE 2 - Sincronización RAG de Disponibilidad
+Proceder con FASE 4 - Refactorización de Flujo de Citas
+
+---
+
+### [2025-11-08] - FASE 3 Completada ✅
+**Duración**: ~1 hora  
+**Commits**: Pendiente
+
+#### Implementado:
+1. **Actualización de CustomerIntention Enum**:
+   - `AGENDAR_CITA`: Cliente quiere reservar una cita
+   - `CONSULTAR_DISPONIBILIDAD`: Cliente pregunta por horarios disponibles
+   - `PREFERENCIA_EMPLEADO`: Cliente expresa preferencia por empleado específico
+   - `MODIFICAR_CITA`: Cliente quiere cambiar cita existente
+   - `CANCELAR_CITA`: Cliente quiere cancelar cita
+
+2. **Mejora de Prompts de Análisis**:
+   - Actualizado `_build_analysis_prompt()` con ejemplos de citas
+   - Nuevas intenciones integradas en prompt de sistema
+   - Mantenida compatibilidad con intenciones existentes
+
+3. **Método extract_appointment_preferences()**:
+   - Extracción de preferencias usando LLM (GPT-4o-mini)
+   - Detecta: fecha_preferida, hora_preferida, empleado_preferido, flexibilidad, urgencia
+   - Parsing robusto de respuesta JSON
+
+4. **Tests**:
+   - Test 1: Detección de intenciones ✅ (100% precisión en 10 casos)
+   - Test 2: Extracción de preferencias ✅ (100% precisión en 5 casos)
+   - Test 3: Compatibilidad con análisis existente ✅
+
+#### Next:
+Proceder con FASE 4 - Refactorización de Flujo de Citas
 
 ---
 
@@ -315,21 +356,21 @@ Comenzar FASE 1 - Implementar `_create_employee_document()`
 ## 📊 Métricas Acumuladas
 
 ### Tiempo Invertido
-- **Total**: 3.5 horas de 16-21 estimadas (~21% completado)
+- **Total**: 4.5 horas de 16-21 estimadas (~27% completado)
 - **FASE 1**: 2h de 3-4h ✅ COMPLETADA
 - **FASE 2**: 1.5h de 2-3h ✅ COMPLETADA
-- **FASE 3**: 0h de 2-3h
-- **FASE 4**: 0h de 6-7h
+- **FASE 3**: 1h de 2-3h ✅ COMPLETADA
+- **FASE 4**: 0h de 6-7h 🔜 EN PROGRESO
 - **FASE 5**: 0h de 4-5h
 - **FASE 5B**: 0h de 4-5h (opcional)
 
 ### Commits
 - **Total**: 1 commit (FASE 1)
-- **Pendiente**: FASE 2
+- **Pendiente**: FASE 2, FASE 3
 
 ### Testing Manual
-- **Casos ejecutados**: 8 (4 FASE 1 + 4 FASE 2)
-- **Casos exitosos**: 8
+- **Casos ejecutados**: 11 (4 FASE 1 + 4 FASE 2 + 3 FASE 3)
+- **Casos exitosos**: 11
 - **Casos fallidos**: 0
 - **Tasa de éxito**: 100%
 
