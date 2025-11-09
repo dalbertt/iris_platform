@@ -201,24 +201,88 @@
 ---
 
 ### **FASE 5: Integración en Pipeline RAG** (4-5 horas)
-**Estado**: 🔜 PENDIENTE  
-**Progreso**: 0%
+**Estado**: ✅ COMPLETADA (Pendiente: Testing Manual)
+**Progreso**: 95%
+**Duración real**: ~2.5 horas
 
 #### Tareas:
-- [ ] Implementar `_build_employee_context()`
-- [ ] Implementar `_build_availability_context()`
-- [ ] Actualizar `query_rag_pipeline()`
-- [ ] Actualizar `process_user_message()`
-- [ ] Implementar `offer_appointment_button()`
-- [ ] Actualizar `handle_callback_query()`
+- [x] Implementar `_build_employee_context()`
+- [x] Implementar `_build_availability_context()`
+- [x] Actualizar `query_rag_pipeline()`
+- [x] Actualizar `process_user_message()`
+- [x] Implementar `offer_appointment_button()`
+- [x] Actualizar `handle_callback_query()`
 
 #### Criterios de Validación:
-- [ ] Conversaciones naturales funcionan
-- [ ] RAG menciona empleados
-- [ ] Info disponibilidad en respuestas
-- [ ] Botón aparece apropiadamente
-- [ ] Prioridad intenciones correcta
-- [ ] No se mencionan productos
+- [ ] Conversaciones naturales funcionan (Pendiente: Testing manual)
+- [ ] RAG menciona empleados (Implementado, pendiente validación)
+- [ ] Info disponibilidad en respuestas (Implementado, pendiente validación)
+- [ ] Botón aparece apropiadamente (Implementado, pendiente validación)
+- [x] Prioridad intenciones correcta
+- [x] No se mencionan productos (System prompt actualizado)
+
+#### Archivos Modificados:
+- ✅ `app/services/rag_service.py`
+  - Método `_build_employee_context()` (líneas ~1363-1410): Consulta ChromaDB employees_{business_id}, retorna contexto con max 10 empleados activos mostrando nombre, rol, especialización y servicios
+  - Método `_build_availability_context()` (líneas ~1412-1455): Consulta ChromaDB availability_{business_id}, retorna resumen conciso con mejores días y total de servicios disponibles
+  - Método `_generate_personalized_response()` (líneas ~1881-1960): Integra contextos de empleados y disponibilidad en system prompts dinámicamente basándose en business_id de documentos recuperados
+  - Método `_format_context_documents()` (líneas ~1982-2030): Actualizado para priorizar servicios sobre productos, incluir sección de empleados, enfoque en negocio de servicios profesionales
+  - **System prompt mejorado** con:
+    - Sección dinámica de empleados con instrucciones específicas
+    - Sección dinámica de disponibilidad con instrucciones específicas
+    - Vocabulario orientado a servicios: "agendar cita", "reservar horario"
+    - Instrucción explícita: "Este es un negocio de SERVICIOS PROFESIONALES, no de productos"
+    - Suggested actions cambiadas: "Agendar cita", "Ver profesionales" (vs "CREAR PEDIDO")
+  
+- ✅ `app/services/telegram_service.py`
+  - Función `create_appointment_button()` (líneas ~683-695): Helper que genera botón inline "📅 Agendar Cita" con callback_data "apt_start_flow"
+  - Método `handle_normal_conversation()` (líneas ~308-380): Lógica de prioridad de intenciones - muestra botón de agendamiento cuando CustomerAnalysisService detecta AGENDAR_CITA, CONSULTAR_DISPONIBILIDAD o PREFERENCIA_EMPLEADO
+  - Método `send_structured_conversational_messages()` (líneas ~201-235): Actualizado signature para aceptar reply_markup opcional, adjunta botón al último mensaje de la respuesta estructurada
+  
+- ✅ `app/services/appointment_interaction_handler.py`
+  - Método `handle_callback_query()` (líneas ~187-265): Agregado manejo de callback "apt_start_flow" que inicia el flujo de agendamiento completo desde botón RAG
+
+#### Detalles Técnicos:
+
+**Contexto de Empleados**:
+- Consulta hasta 10 empleados activos de ChromaDB
+- Formato: "• {nombre} ({rol}) - {especialización} | {n} servicio(s)"
+- Extrae servicios del contenido del documento (línea 🔧 SERVICIOS)
+- Trunca lista de servicios a 80 caracteres
+- Retorna string vacío si no hay empleados (graceful degradation)
+
+**Contexto de Disponibilidad**:
+- Consulta documento consolidado único de ChromaDB
+- Extrae "Mejores días" del contenido del documento
+- Muestra total de servicios con citas disponibles
+- Resumen conciso (~250 caracteres máximo)
+- Nota: "Para horarios específicos, el cliente puede agendar y ver opciones"
+
+**System Prompt Dinámico**:
+- Contextos se construyen solo si business_id está disponible
+- Secciones de empleados y disponibilidad se agregan condicionalmente
+- Instrucciones específicas por sección:
+  - Empleados: "Menciona empleados por nombre cuando sea relevante su especialización"
+  - Disponibilidad: "NO inventes horarios específicos - usa solo la información proporcionada"
+
+**Prioridad de Intenciones**:
+- Import de CustomerIntention en handle_normal_conversation()
+- Verifica customer_analysis.intention in [AGENDAR_CITA, CONSULTAR_DISPONIBILIDAD, PREFERENCIA_EMPLEADO]
+- Log detallado: "Mostrando botón AGENDAR CITA para {chat_id} - Intención: {intention.value}"
+- Botón se adjunta al último mensaje via send_structured_conversational_messages()
+
+**Callback Flow**:
+- Botón "📅 Agendar Cita" → callback "apt_start_flow"
+- handle_callback_query() en telegram_service.py → AppointmentInteractionHandler.handle_callback_query()
+- AppointmentInteractionHandler detecta "apt_start_flow" → llama _start_appointment_flow()
+- Inicia flujo completo: Servicios → Empleados → Fechas → Horarios → Confirmación
+
+#### Testing:
+- ⏳ Pendiente: Testing manual de conversaciones naturales
+- ⏳ Pendiente: Validación de aparición de botón en contextos apropiados
+- ⏳ Pendiente: Verificación de respuestas con información de empleados
+- ⏳ Pendiente: Verificación de respuestas con información de disponibilidad
+- ⏳ Pendiente: Flujo completo desde botón RAG hasta confirmación de cita
 
 ---
 
@@ -387,7 +451,123 @@ Proceder con FASE 5 - Integración en Pipeline RAG
 - ✅ Corrección de campos en AppointmentCreate (client_phone vs phone_number)
 
 #### Next:
-Proceder con FASE 5 - Integración en Pipeline RAG
+**Testing Manual de FASE 5** - Validar conversaciones naturales y aparición de botones
+
+---
+
+### [2025-11-08] - FASE 5 Completada ✅ (Pendiente: Testing)
+**Duración**: ~2.5 horas  
+**Commits**: Pendiente
+
+#### Implementado:
+1. **Métodos de Construcción de Contexto**:
+   - `_build_employee_context()`: Consulta ChromaDB employees_{business_id} y construye contexto legible
+     - Max 10 empleados activos con status "active"
+     - Formato: nombre, rol, especialización, cantidad de servicios
+     - Extrae servicios del contenido del documento (línea 🔧 SERVICIOS)
+     - Graceful degradation: retorna "" si no hay datos
+   - `_build_availability_context()`: Consulta ChromaDB availability_{business_id} y construye resumen
+     - Documento consolidado único por negocio
+     - Extrae "Mejores días" del contenido
+     - Muestra total de servicios disponibles
+     - Resumen conciso (~250 caracteres)
+
+2. **Integración en System Prompts**:
+   - `_generate_personalized_response()` actualizado con:
+     - Construcción dinámica de employee_context y availability_context
+     - Extracción de business_id desde metadata de documentos
+     - Secciones condicionales agregadas al system prompt
+   - **Sección de Empleados**:
+     ```
+     👥 PROFESIONALES DISPONIBLES:
+     • [Nombre] ([Rol]) - [Especialización] | [N] servicio(s)
+       Servicios: [Lista de servicios...]
+     
+     INSTRUCCIONES SOBRE EMPLEADOS:
+     - Menciona empleados por nombre cuando sea relevante
+     - Si el cliente pregunta por un profesional específico, proporciona info
+     - Sugiere empleados apropiados basándote en la consulta
+     ```
+   - **Sección de Disponibilidad**:
+     ```
+     📅 DISPONIBILIDAD ESTA SEMANA:
+     • Mejores días: [Días extraídos del documento]
+     • [N] servicio(s) con citas disponibles
+     • Para horarios específicos, el cliente puede agendar y ver opciones
+     
+     INSTRUCCIONES SOBRE DISPONIBILIDAD:
+     - Cuando pregunten por horarios, menciona los mejores días
+     - NO inventes horarios específicos
+     - Si muestra interés en agendar, invítalo de forma natural
+     ```
+   - **Instrucciones Actualizadas**:
+     - "Este es un negocio de SERVICIOS PROFESIONALES, no de productos"
+     - Vocabulario: "agendar cita", "reservar horario" (NO "comprar", "agregar al carrito")
+     - Prioriza información sobre empleados, especialidades y disponibilidad
+     - Suggested actions: "Agendar cita", "Ver profesionales"
+
+3. **Formateador de Documentos Actualizado**:
+   - `_format_context_documents()` refactorizado con:
+     - Prioridad para servicios sobre productos (servicios primero)
+     - Nueva sección "🔧 SERVICIOS PROFESIONALES DISPONIBLES"
+     - Nueva sección "👥 PROFESIONALES" con info contextual de empleados
+     - Productos solo se muestran si NO hay servicios (legacy)
+     - Extracción inteligente: solo primera línea de empleados (nombre + rol)
+
+4. **Sistema de Botones Inteligente**:
+   - `create_appointment_button()`: Helper que genera botón "📅 Agendar Cita"
+     - Callback: "apt_start_flow"
+     - Estructura inline_keyboard de Telegram
+   - `handle_normal_conversation()`: Lógica de prioridad de intenciones
+     - Import de CustomerIntention
+     - Verifica si intention in [AGENDAR_CITA, CONSULTAR_DISPONIBILIDAD, PREFERENCIA_EMPLEADO]
+     - Crea appointment_button cuando aplica
+     - Log: "Mostrando botón AGENDAR CITA para {chat_id} - Intención: {intention.value}"
+   - `send_structured_conversational_messages()`: Actualizado para soportar botones
+     - Nueva firma: async def send_structured_conversational_messages(..., reply_markup: Optional[Dict] = None)
+     - Adjunta reply_markup al ÚLTIMO mensaje del array
+     - Mantiene timing natural (delays personalizados)
+
+5. **Callback Handler Actualizado**:
+   - `AppointmentInteractionHandler.handle_callback_query()`:
+     - Agregado manejo de "apt_start_flow"
+     - Llama a _start_appointment_flow() cuando se presiona botón RAG
+     - Integración perfecta con flujo existente de 5 pasos
+
+#### Detalles Técnicos:
+- **Business ID Extraction**: Se extrae de metadata de documentos recuperados (context_docs[0].metadata.get("business_id"))
+- **Contextos Dinámicos**: Solo se construyen si business_id está disponible
+- **Error Handling**: Ambos métodos _build_*_context() usan try/except con logging warning
+- **ChromaDB Queries**:
+  - Employees: similarity_search("empleados profesionales especialistas", k=10, filter={"status": "active"})
+  - Availability: similarity_search("disponibilidad horarios citas", k=1, filter={"type": "availability"})
+- **Formato de Servicios**: Extrae línea que empieza con "🔧" del page_content
+- **Truncado Inteligente**: Servicios se truncan a 80 caracteres si son muy largos
+
+#### Testing:
+- ⏳ Pendiente: 5+ casos de conversaciones naturales
+- ⏳ Pendiente: Validación de botón en diferentes intenciones
+- ⏳ Pendiente: Verificación de contexto de empleados en respuestas
+- ⏳ Pendiente: Verificación de contexto de disponibilidad en respuestas
+- ⏳ Pendiente: Flujo completo desde botón RAG hasta cita confirmada
+
+#### Casos de Prueba Propuestos:
+1. **Query sobre empleados**: "¿Quién hace extensiones de pestañas?"
+   - Esperado: RAG menciona empleados específicos con especialización
+2. **Query sobre disponibilidad**: "¿Cuándo puedo agendar una cita?"
+   - Esperado: RAG menciona mejores días + botón "Agendar Cita"
+3. **Query de servicio específico**: "Cuánto cuesta el lifting de pestañas?"
+   - Esperado: Info del servicio + botón "Agendar Cita" si intención detectada
+4. **Preferencia de empleado**: "Quiero agendar con María"
+   - Esperado: Info de María + botón "Agendar Cita"
+5. **Flujo completo**: Presionar botón "Agendar Cita"
+   - Esperado: Inicio de flujo de 5 pasos (Servicio → Empleado → Fecha → Hora → Confirmación)
+
+#### Issues:
+*Ninguno - implementación exitosa, pendiente validación manual*
+
+#### Next:
+Testing manual de FASE 5
 
 ---
 
@@ -489,23 +669,24 @@ Comenzar FASE 1 - Implementar `_create_employee_document()`
 ## 📊 Métricas Acumuladas
 
 ### Tiempo Invertido
-- **Total**: 6.5 horas de 16-21 estimadas (~39% completado)
+- **Total**: 9 horas de 16-21 estimadas (~52% completado)
 - **FASE 1**: 2h de 3-4h ✅ COMPLETADA
 - **FASE 2**: 1.5h de 2-3h ✅ COMPLETADA
 - **FASE 3**: 1h de 2-3h ✅ COMPLETADA
 - **FASE 4**: 2h de 6-7h ✅ COMPLETADA
-- **FASE 5**: 0h de 4-5h 🔜 PENDIENTE
-- **FASE 5B**: 0h de 4-5h (opcional)
+- **FASE 5**: 2.5h de 4-5h ✅ COMPLETADA (Pendiente: Testing)
+- **FASE 5B**: 0h de 4-5h (opcional, no iniciada)
 
 ### Commits
 - **Total**: 1 commit (FASE 1)
-- **Pendiente**: FASE 2, FASE 3, FASE 4
+- **Pendiente**: FASE 2, FASE 3, FASE 4, FASE 5
 
 ### Testing Manual
-- **Casos ejecutados**: 16 (4 FASE 1 + 4 FASE 2 + 3 FASE 3 + 5 FASE 4)
+- **Casos ejecutados**: 16 (4 FASE 1 + 4 FASE 2 + 3 FASE 3 + 5 FASE 4 + 0 FASE 5)
 - **Casos exitosos**: 16
 - **Casos fallidos**: 0
 - **Tasa de éxito**: 100%
+- **Pendiente**: Testing manual de FASE 5 (conversaciones naturales + botones)
 
 ---
 
