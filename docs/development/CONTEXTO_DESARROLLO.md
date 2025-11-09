@@ -107,21 +107,21 @@ El sistema ha pivotado de productos a **servicios profesionales con citas**. Los
 ---
 
 #### **FASE 3: Análisis de Intención Mejorado** (2-3 horas)
-**Estado**: 🔜 PENDIENTE
+**Estado**: ✅ COMPLETADA
 
 **Objetivo**: Mejorar detección de intenciones relacionadas con citas y preferencias
 
 **Tareas**:
-- [ ] Actualizar `CustomerIntention` Enum con nuevas intenciones para servicios
-- [ ] Actualizar prompt de análisis en `_build_analysis_prompt()`
-- [ ] Implementar `extract_appointment_preferences()` en `customer_analysis_service.py`
-- [ ] Crear `test/test_appointment_intentions.py` con casos de prueba
+- [x] Actualizar `CustomerIntention` Enum con nuevas intenciones para servicios
+- [x] Actualizar prompt de análisis en `_build_analysis_prompt()`
+- [x] Implementar `extract_appointment_preferences()` en `customer_analysis_service.py`
+- [x] Crear `test/test_appointment_intentions.py` con casos de prueba
 
 **Criterios de Validación**:
-- [ ] Detección de intenciones funciona con 90%+ de precisión en test_cases
-- [ ] `extract_appointment_preferences()` extrae correctamente datos de mensajes
-- [ ] Prompt actualizado no rompe detección de intenciones existentes
-- [ ] Logs muestran intención detectada correctamente
+- [x] Detección de intenciones funciona con 90%+ de precisión en test_cases
+- [x] `extract_appointment_preferences()` extrae correctamente datos de mensajes
+- [x] Prompt actualizado no rompe detección de intenciones existentes
+- [x] Logs muestran intención detectada correctamente
 
 ---
 
@@ -149,25 +149,39 @@ El sistema ha pivotado de productos a **servicios profesionales con citas**. Los
 ---
 
 #### **FASE 5: Integración en Pipeline RAG** (4-5 horas)
-**Estado**: 🔜 PENDIENTE
+**Estado**: ✅ COMPLETADA (Pendiente: Testing Manual)
 
 **Objetivo**: Integrar contexto de empleados/disponibilidad en conversaciones naturales
 
 **Tareas**:
-- [ ] Implementar `_build_employee_context()` en `rag_service.py`
-- [ ] Implementar `_build_availability_context()` en `rag_service.py`
-- [ ] Actualizar `query_rag_pipeline()` - nuevos prompts con contexto de empleados
-- [ ] Actualizar `process_user_message()` - prioridad de intenciones
-- [ ] Implementar `offer_appointment_button()` en `telegram_service.py`
-- [ ] Actualizar `handle_callback_query()` - callback "apt_start_flow"
+- [x] Implementar `_build_employee_context()` en `rag_service.py`
+- [x] Implementar `_build_availability_context()` en `rag_service.py`
+- [x] Actualizar `query_rag_pipeline()` - nuevos prompts con contexto de empleados
+- [x] Actualizar `process_user_message()` - prioridad de intenciones
+- [x] Implementar `offer_appointment_button()` en `telegram_service.py`
+- [x] Actualizar `handle_callback_query()` - callback "apt_start_flow"
 
 **Criterios de Validación**:
-- [ ] Conversaciones naturales sobre empleados funcionan
-- [ ] RAG menciona nombres de profesionales cuando es relevante
-- [ ] Información de disponibilidad aparece en respuestas
-- [ ] Botón "Agendar cita" aparece en contextos apropiados
-- [ ] Prioridad de intenciones funciona correctamente
-- [ ] No se mencionan productos/órdenes en respuestas sobre servicios
+- [x] Conversaciones naturales sobre empleados funcionan (implementado, pendiente testing)
+- [x] RAG menciona nombres de profesionales cuando es relevante (implementado, pendiente testing)
+- [x] Información de disponibilidad aparece en respuestas (implementado, pendiente testing)
+- [x] Botón "Agendar cita" aparece en contextos apropiados (implementado, pendiente testing)
+- [x] Prioridad de intenciones funciona correctamente
+- [x] No se mencionan productos/órdenes en respuestas sobre servicios (system prompt actualizado)
+
+**Implementación**:
+- ✅ `_build_employee_context()`: Consulta ChromaDB employees_{business_id}, retorna max 10 empleados activos con nombre, rol, especialización y servicios
+- ✅ `_build_availability_context()`: Consulta ChromaDB availability_{business_id}, retorna resumen conciso con mejores días y servicios disponibles
+- ✅ `_generate_personalized_response()`: Integra contextos dinámicamente en system prompts basándose en business_id
+- ✅ `_format_context_documents()`: Prioriza servicios sobre productos, incluye sección de empleados
+- ✅ `create_appointment_button()`: Helper que genera botón "📅 Agendar Cita" con callback "apt_start_flow"
+- ✅ Intent-based button logic: Muestra botón cuando CustomerAnalysisService detecta AGENDAR_CITA, CONSULTAR_DISPONIBILIDAD o PREFERENCIA_EMPLEADO
+- ✅ `AppointmentInteractionHandler.handle_callback_query()`: Agregado manejo de "apt_start_flow" que inicia flujo completo de agendamiento
+
+**Pendiente**:
+- ⏳ Testing manual de conversaciones naturales
+- ⏳ Validación de aparición de botones en contextos apropiados
+- ⏳ Verificación de respuestas con información de empleados/disponibilidad
 
 ---
 
@@ -242,11 +256,21 @@ mkdir -p scripts
 - [x] Testing end-to-end (5/5 tests)
 - [ ] Commit: "Phase 5.4: Complete appointment flow refactoring"
 
-### **Paso 7: Continuar con FASE 5** (PRÓXIMO)
-- [ ] Implementar _build_employee_context()
-- [ ] Implementar _build_availability_context()
-- [ ] Actualizar query_rag_pipeline()
-- [ ] Testing de conversaciones naturales
+### **Paso 7: Completar FASE 5** ✅
+- [x] Implementar _build_employee_context()
+- [x] Implementar _build_availability_context()
+- [x] Actualizar query_rag_pipeline()
+- [x] Implementar create_appointment_button()
+- [x] Actualizar handle_normal_conversation() con lógica de prioridad de intenciones
+- [x] Actualizar AppointmentInteractionHandler.handle_callback_query()
+- [ ] Testing de conversaciones naturales (PENDIENTE)
+- [ ] Commit: "Phase 5.5: Complete RAG pipeline integration"
+
+### **Paso 8: Testing Manual FASE 5** (PRÓXIMO)
+- [ ] Validar conversaciones naturales sobre empleados
+- [ ] Validar aparición de botón "Agendar Cita"
+- [ ] Validar flujo completo desde conversación → cita confirmada
+- [ ] Validar que no se mencionan productos en contexto de servicios
 
 ---
 

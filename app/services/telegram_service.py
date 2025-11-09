@@ -198,7 +198,9 @@ async def send_typing_action(chat_id: int, telegram_api_url: str):
 
 
 # ==================== MESSAGE PROCESSORS ====================
-async def send_structured_conversational_messages(chat_id: int, structured_response: dict, telegram_api_url: str):
+async def send_structured_conversational_messages(chat_id: int, structured_response: dict, 
+                                                 telegram_api_url: str, 
+                                                 reply_markup: Optional[Dict] = None):
     """Envía mensajes estructurados del AI simulando conversación natural"""
     try:
         messages = structured_response.get("messages", [])
@@ -226,8 +228,11 @@ async def send_structured_conversational_messages(chat_id: int, structured_respo
             if delay_seconds > 0:
                 await asyncio.sleep(delay_seconds)
 
+            # Solo el último mensaje lleva reply_markup (botones)
+            markup = reply_markup if i == len(messages) - 1 else None
+            
             # Enviar mensaje
-            await send_message(chat_id, content, telegram_api_url)
+            await send_message(chat_id, content, telegram_api_url, markup)
             
             _logger.debug(f"Mensaje {i+1}/{len(messages)} enviado - Tipo: {message_type}, Delay: {delay_seconds}s")
             
@@ -355,7 +360,20 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     # Agregar respuesta completa al contexto
     context.append({"role": "assistant", "content": full_response_content})
 
-    # LÓGICA SIMPLE: MOSTRAR BOTÓN SOLO CUANDO PERSONA = SOCIO
+    # Determinar si mostrar botón de agendamiento
+    appointment_button = None
+    from app.services.customer_analysis_service import CustomerIntention
+    
+    # Mostrar botón si la intención es agendar cita o consultar disponibilidad
+    if customer_analysis.intention in [
+        CustomerIntention.AGENDAR_CITA, 
+        CustomerIntention.CONSULTAR_DISPONIBILIDAD,
+        CustomerIntention.PREFERENCIA_EMPLEADO
+    ]:
+        appointment_button = create_appointment_button()
+        _logger.info(f"Mostrando botón AGENDAR CITA para {chat_id} - Intención: {customer_analysis.intention.value}")
+    
+    # LÓGICA SIMPLE: MOSTRAR BOTÓN SOLO CUANDO PERSONA = SOCIO (legacy - productos)
     order_button = None
     # if customer_analysis.show_order_button:  # True solo cuando persona == SOCIO
     #     order_button = OrderInteractionHandler.create_order_button()
@@ -367,7 +385,8 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
             await send_structured_conversational_messages(
                 chat_id=chat_id,
                 structured_response=structured_response,
-                telegram_api_url=bot_instance.telegram_api_url
+                telegram_api_url=bot_instance.telegram_api_url,
+                reply_markup=appointment_button  # Agregar botón de agendamiento si aplica
             )
         else:
             # Fallback a método legacy si la respuesta no está estructurada
@@ -678,6 +697,24 @@ async def start_all_bots():
 
     # Iniciar bots usando el manager
     await TelegramBotManager.start_all_bots(handle_update)
+
+
+def create_appointment_button() -> Dict:
+    """
+    Crea un botón inline para agendar cita
+    Returns:
+        Dict con estructura de botón inline para Telegram
+    """
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "📅 Agendar Cita",
+                    "callback_data": "apt_start_flow"
+                }
+            ]
+        ]
+    }
 
 
 async def start_single_bot(business_id: int):

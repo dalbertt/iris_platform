@@ -1360,6 +1360,121 @@ class RAGService:
         except Exception as e:
             _logger.error(f"Error actualizando disponibilidad para servicio {service_id}: {e}")
 
+    def _build_employee_context(self, business_id: int) -> str:
+        """
+        Construye contexto de empleados desde ChromaDB para incluir en prompts.
+        Consulta la colección employees_{business_id} y retorna información legible.
+        
+        Returns:
+            str: Contexto formateado de empleados o string vacío si no hay datos
+        """
+        try:
+            persist_directory = f"./chroma_db/business_{business_id}"
+            vector_store = Chroma(
+                collection_name=f"employees_{business_id}",
+                embedding_function=self.embeddings,
+                persist_directory=persist_directory
+            )
+            
+            # Obtener todos los empleados activos (máximo 10)
+            results = vector_store.similarity_search(
+                "empleados profesionales especialistas",
+                k=10,
+                filter={"status": "active"}
+            )
+            
+            if not results:
+                return ""
+            
+            # Construir contexto legible
+            context = "👥 PROFESIONALES DISPONIBLES:\n"
+            
+            for doc in results:
+                metadata = doc.metadata
+                employee_name = metadata.get("full_name", "Profesional")
+                role = metadata.get("role", "").replace("_", " ").title()
+                specialization = metadata.get("specialization", "")
+                service_count = metadata.get("service_count", 0)
+                
+                # Extraer servicios del contenido del documento
+                content_lines = doc.page_content.split('\n')
+                services_line = [line for line in content_lines if line.startswith('🔧')]
+                
+                context += f"\n• {employee_name} ({role})"
+                if specialization:
+                    context += f" - {specialization}"
+                if service_count > 0:
+                    context += f" | {service_count} servicio(s)"
+                if services_line:
+                    # Mostrar primera línea de servicios (sin emoji)
+                    services_text = services_line[0].replace('🔧 SERVICIOS: ', '').strip()
+                    if len(services_text) > 80:
+                        services_text = services_text[:80] + "..."
+                    context += f"\n  Servicios: {services_text}"
+            
+            _logger.info(f"Contexto de empleados construido: {len(results)} profesionales")
+            return context
+            
+        except Exception as e:
+            _logger.warning(f"No se pudo construir contexto de empleados para negocio {business_id}: {e}")
+            return ""
+    
+    def _build_availability_context(self, business_id: int) -> str:
+        """
+        Construye contexto de disponibilidad desde ChromaDB para incluir en prompts.
+        Consulta la colección availability_{business_id} y retorna resumen legible.
+        
+        Returns:
+            str: Contexto formateado de disponibilidad o string vacío si no hay datos
+        """
+        try:
+            persist_directory = f"./chroma_db/business_{business_id}"
+            vector_store = Chroma(
+                collection_name=f"availability_{business_id}",
+                embedding_function=self.embeddings,
+                persist_directory=persist_directory
+            )
+            
+            # Obtener documento de disponibilidad (solo hay 1 consolidado)
+            results = vector_store.similarity_search(
+                "disponibilidad horarios citas",
+                k=1,
+                filter={"type": "availability"}
+            )
+            
+            if not results:
+                return ""
+            
+            doc = results[0]
+            metadata = doc.metadata
+            total_services = metadata.get("total_services", 0)
+            
+            # Extraer información clave del documento
+            content = doc.page_content
+            
+            # Construir resumen conciso (máximo 250 caracteres)
+            context = "📅 DISPONIBILIDAD ESTA SEMANA:\n"
+            
+            # Buscar líneas con "Mejores días" o "horarios"
+            lines = content.split('\n')
+            best_days_line = [line for line in lines if 'Mejores días' in line or 'MEJORES DÍAS' in line]
+            
+            if best_days_line:
+                context += f"• {best_days_line[0].strip()}\n"
+            
+            # Agregar info de servicios
+            context += f"• {total_services} servicio(s) con citas disponibles\n"
+            
+            # Agregar nota sobre consulta
+            context += "• Para horarios específicos, el cliente puede agendar y ver opciones"
+            
+            _logger.info(f"Contexto de disponibilidad construido para {total_services} servicios")
+            return context
+            
+        except Exception as e:
+            _logger.warning(f"No se pudo construir contexto de disponibilidad para negocio {business_id}: {e}")
+            return ""
+
     async def retrieve_for_order_extraction(self, query: str, business_id: int, k: int = 20) -> list[Document]:
         """
         Recupera datos para extracción de órdenes - NO usa filtrado inteligente
@@ -1731,6 +1846,22 @@ RESPUESTA DE IRIS:"""
         """
         if not self.llm:
             return await self._generate_fallback_response(context_docs)
+        
+        # Obtener business_id del contexto de análisis (asumimos que está disponible)
+        # Si no está disponible en customer_analysis, necesitamos pasarlo como parámetro
+        # Por ahora, extraerlo del metadata de los documentos si existe
+        business_id = None
+        if context_docs and len(context_docs) > 0:
+            business_id = context_docs[0].metadata.get("business_id")
+        
+        # Construir contextos de empleados y disponibilidad
+        employee_context = ""
+        availability_context = ""
+        
+        if business_id:
+            employee_context = self._build_employee_context(business_id)
+            availability_context = self._build_availability_context(business_id)
+        
         # Obtener instrucciones específicas de la persona
         persona_instructions = customer_analysis_service.get_persona_instructions(
             customer_analysis.recommended_persona, 
@@ -1739,66 +1870,94 @@ RESPUESTA DE IRIS:"""
 
         formatted_context = self._format_context_documents(context_docs)
 
+        # Construir sección de empleados si existe
+        employee_section = ""
+        if employee_context:
+            employee_section = f"""
+{employee_context}
+
+INSTRUCCIONES SOBRE EMPLEADOS:
+- Menciona empleados por nombre cuando sea relevante su especialización
+- Si el cliente pregunta por un profesional específico, proporciona su información
+- Sugiere empleados apropiados basándote en la consulta del cliente
+"""
+
+        # Construir sección de disponibilidad si existe
+        availability_section = ""
+        if availability_context:
+            availability_section = f"""
+{availability_context}
+
+INSTRUCCIONES SOBRE DISPONIBILIDAD:
+- Cuando pregunten por horarios, menciona los mejores días disponibles
+- NO inventes horarios específicos - usa solo la información proporcionada
+- Si el cliente muestra interés en agendar, invítalo de forma natural
+- Sugiere agendar cita si la consulta es sobre disponibilidad o servicios específicos
+"""
+
         system_content = f"""Eres Iris, asistente virtual de ventas especializada en guiar clientes hacia servicios exitosos.
 
-    ANÁLISIS DEL CLIENTE ACTUAL:
-    {persona_instructions}
+ANÁLISIS DEL CLIENTE ACTUAL:
+{persona_instructions}
 
-    ESTRATEGIA DE RESPUESTA PERSONALIZADA:
-    - Tono recomendado: {customer_analysis.response_strategy.get('tone', 'neutral y servicial')}
-    - Enfoque principal: {customer_analysis.response_strategy.get('focus', 'proporcionar información')}
-    - Acción sugerida: {customer_analysis.response_strategy.get('action', 'responder directamente')}
+ESTRATEGIA DE RESPUESTA PERSONALIZADA:
+- Tono recomendado: {customer_analysis.response_strategy.get('tone', 'neutral y servicial')}
+- Enfoque principal: {customer_analysis.response_strategy.get('focus', 'proporcionar información')}
+- Acción sugerida: {customer_analysis.response_strategy.get('action', 'responder directamente')}
 
-    FACTORES DE RIESGO DETECTADOS: {', '.join(customer_analysis.risk_factors) if customer_analysis.risk_factors else 'Ninguno'}
+FACTORES DE RIESGO DETECTADOS: {', '.join(customer_analysis.risk_factors) if customer_analysis.risk_factors else 'Ninguno'}
+{employee_section}
+{availability_section}
+CATÁLOGO DE SERVICIOS E INFORMACIÓN DISPONIBLE:
+{formatted_context if formatted_context else "SIN INFORMACIÓN ESPECÍFICA DISPONIBLE"}
 
-    CATÁLOGO DE SERVICIOS E INFORMACIÓN DISPONIBLE:
-    {formatted_context if formatted_context else "SIN INFORMACIÓN ESPECÍFICA DISPONIBLE"}
+INSTRUCCIONES CRÍTICAS:
+- Usa SOLO la información del catálogo proporcionada
+- NO inventes servicios, precios o disponibilidad
+- Adapta tu respuesta a la persona y estrategia asignada
+- Si hay factores de riesgo, prioriza gestión empática de la situación
+- Mantén respuestas concisas pero completas (máximo 80 palabras)
+- **IMPORTANTE**: Este es un negocio de SERVICIOS PROFESIONALES, no de productos
+- Vocabulario: "agendar cita", "reservar horario" (NO "comprar", "agregar al carrito")
+- Prioriza información sobre empleados, especialidades y disponibilidad
 
-    INSTRUCCIONES CRÍTICAS:
-    - Usa SOLO la información del catálogo proporcionada
-    - NO inventes servicios, precios o disponibilidad
-    - Adapta tu respuesta a la persona y estrategia asignada
-    - Si hay factores de riesgo, prioriza gestión empática de la situación
-    - Mantén respuestas concisas pero completas (máximo 80 palabras)
-    - Guía hacia "CREAR PEDIDO" solo cuando tengas información completa del cliente
+FORMATO DE RESPUESTA REQUERIDO:
+Debes responder EXCLUSIVAMENTE con un JSON válido siguiendo esta estructura:
 
-    FORMATO DE RESPUESTA REQUERIDO:
-    Debes responder EXCLUSIVAMENTE con un JSON válido siguiendo esta estructura:
-
+{{
+"messages": [
     {{
-    "messages": [
-        {{
-        "content": "Texto del primer mensaje (máximo 40 palabras)",
-        "type": "greeting|information|question|call_to_action|clarification",
-        "delay_seconds": 1.0
-        }},
-        {{
-        "content": "Texto del segundo mensaje si es necesario (máximo 40 palabras)",
-        "type": "information|question|call_to_action",
-        "delay_seconds": 1.5
-        }}
-    ],
-    "requires_user_input": true|false,
-    "suggested_actions": ["CREAR PEDIDO", "Ver más productos", etc.],
-    "context_summary": "Resumen breve para próxima interacción"
+    "content": "Texto del primer mensaje (máximo 40 palabras)",
+    "type": "greeting|information|question|call_to_action|clarification",
+    "delay_seconds": 1.0
+    }},
+    {{
+    "content": "Texto del segundo mensaje si es necesario (máximo 40 palabras)",
+    "type": "information|question|call_to_action",
+    "delay_seconds": 1.5
     }}
+],
+"requires_user_input": true|false,
+"suggested_actions": ["Agendar cita", "Ver profesionales", etc.],
+"context_summary": "Resumen breve para próxima interacción"
+}}
 
-    REGLAS PARA DIVISIÓN DE MENSAJES:
-    1. MENSAJE ÚNICO (1): Saludos simples, respuestas cortas, despedidas
-    2. DOS MENSAJES (2): Información + pregunta/acción, explicación + clarificación
-    3. TRES MENSAJES (3): Saludo + información detallada + llamada a acción
+REGLAS PARA DIVISIÓN DE MENSAJES:
+1. MENSAJE ÚNICO (1): Saludos simples, respuestas cortas, despedidas
+2. DOS MENSAJES (2): Información + pregunta/acción, explicación + clarificación
+3. TRES MENSAJES (3): Saludo + información detallada + llamada a acción
 
-    TIPOS DE MENSAJE:
-    - "greeting": Saludos iniciales, presentaciones
-    - "information": Datos de productos, precios, especificaciones
-    - "question": Preguntas para recopilar información del cliente
-    - "call_to_action": Invitaciones a crear pedido o siguiente paso
-    - "clarification": Aclaraciones o confirmaciones
+TIPOS DE MENSAJE:
+- "greeting": Saludos iniciales, presentaciones
+- "information": Datos de servicios, profesionales, horarios
+- "question": Preguntas para recopilar información del cliente
+- "call_to_action": Invitaciones a agendar cita o siguiente paso
+- "clarification": Aclaraciones o confirmaciones
 
-    CONTEXTO DE CONVERSACIÓN PREVIA:
-    {conversation_context if conversation_context else "Nueva conversación"}
+CONTEXTO DE CONVERSACIÓN PREVIA:
+{conversation_context if conversation_context else "Nueva conversación"}
 
-    RESPONDE COMO IRIS SIGUIENDO LA ESTRATEGIA PERSONALIZADA:""" 
+RESPONDE COMO IRIS SIGUIENDO LA ESTRATEGIA PERSONALIZADA:""" 
         
         human_content = f"Cliente dice: '{user_query}'"
 
@@ -1824,15 +1983,35 @@ RESPUESTA DE IRIS:"""
         
         formatted_context = ""
         
-        # Separar por tipos de documentos
+        # Separar por tipos de documentos (prioridad para servicios)
+        service_docs = [doc for doc in context_docs if doc.metadata.get("type") == "service"]
         product_docs = [doc for doc in context_docs if doc.metadata.get("type") == "product"]
+        employee_docs = [doc for doc in context_docs if doc.metadata.get("type") == "employee"]
         knowledge_docs = [doc for doc in context_docs if doc.metadata.get("type") == "knowledge"]
         business_docs = [doc for doc in context_docs if doc.metadata.get("type") == "business"]
         
-        if product_docs:
-            formatted_context += "🛍️ SERVICIOS DISPONIBLES:\n"
-            for doc in product_docs[:3]:  # Máximo 3 servicios
+        # Servicios tienen prioridad (negocio de servicios profesionales)
+        if service_docs:
+            formatted_context += "🔧 SERVICIOS PROFESIONALES DISPONIBLES:\n"
+            for doc in service_docs[:3]:  # Máximo 3 servicios
                 formatted_context += f"• {doc.page_content}\n\n"
+        
+        # Productos (legacy - solo si no hay servicios)
+        if product_docs and not service_docs:
+            formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
+            for doc in product_docs[:3]:  # Máximo 3 productos
+                formatted_context += f"• {doc.page_content}\n\n"
+        
+        # Empleados (información contextual)
+        if employee_docs:
+            if formatted_context:
+                formatted_context += "\n"
+            formatted_context += "👥 PROFESIONALES:\n"
+            for doc in employee_docs[:3]:  # Máximo 3 empleados
+                # Extraer solo nombre y especialización del contenido
+                content_lines = doc.page_content.split('\n')
+                if content_lines:
+                    formatted_context += f"• {content_lines[0]}\n"  # Primera línea (nombre + rol)
         
         if knowledge_docs:
             if formatted_context:

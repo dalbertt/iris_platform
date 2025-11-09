@@ -1,0 +1,954 @@
+{% extends "base.html" %}
+
+{% block title %}{{ business.name }} - Configuración del Negocio{% endblock %}
+
+{% block head %}
+<style>
+/* Estilos para configuración de negocio */
+.settings-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    background: var(--tg-theme-bg-color);
+    min-height: 100vh;
+}
+
+.settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--tg-theme-button-color);
+}
+
+.settings-header h1 {
+    color: var(--tg-theme-text-color);
+    font-size: 2rem;
+    margin: 0;
+    font-weight: 600;
+}
+
+.back-button {
+    background: var(--tg-theme-secondary-bg-color);
+    color: var(--tg-theme-text-color);
+    padding: 10px 20px;
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 8px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.back-button:hover {
+    background: var(--tg-theme-button-color);
+    color: var(--tg-theme-button-text-color);
+}
+
+/* Tabs de navegación */
+.tabs-container {
+    background: var(--tg-theme-bg-color);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.tabs {
+    display: flex;
+    border-bottom: 2px solid rgba(0,0,0,0.1);
+    background: var(--tg-theme-secondary-bg-color);
+    overflow-x: auto;
+}
+
+.tab-button {
+    flex: 1;
+    padding: 15px 20px;
+    background: transparent;
+    border: none;
+    color: var(--tg-theme-hint-color);
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.tab-button:hover {
+    background: rgba(0,0,0,0.05);
+}
+
+.tab-button.active {
+    background: var(--tg-theme-bg-color);
+    color: var(--tg-theme-button-color);
+    border-bottom: 3px solid var(--tg-theme-button-color);
+}
+
+.tab-content {
+    display: none;
+    padding: 30px;
+    animation: fadeIn 0.3s ease;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Formularios */
+.form-section {
+    margin-bottom: 30px;
+}
+
+.form-section h3 {
+    color: var(--tg-theme-text-color);
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    color: var(--tg-theme-text-color);
+    font-weight: 500;
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+}
+
+.form-group .label-hint {
+    color: var(--tg-theme-hint-color);
+    font-size: 0.85rem;
+    font-weight: normal;
+    margin-left: 8px;
+}
+
+.form-control {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 8px;
+    font-size: 1rem;
+    background: var(--tg-theme-bg-color);
+    color: var(--tg-theme-text-color);
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--tg-theme-button-color);
+    box-shadow: 0 0 0 3px rgba(36, 129, 204, 0.1);
+}
+
+.form-control:disabled {
+    background: rgba(0,0,0,0.05);
+    cursor: not-allowed;
+}
+
+textarea.form-control {
+    min-height: 100px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+select.form-control {
+    cursor: pointer;
+}
+
+/* Toggle switch */
+.toggle-group {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 15px;
+    background: rgba(0,0,0,0.02);
+    border-radius: 8px;
+}
+
+.toggle-switch {
+    position: relative;
+    width: 50px;
+    height: 26px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    transition: 0.4s;
+    border-radius: 26px;
+}
+
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 4px;
+    bottom: 4px;
+    background-color: white;
+    transition: 0.4s;
+    border-radius: 50%;
+}
+
+input:checked + .toggle-slider {
+    background-color: var(--tg-theme-button-color);
+}
+
+input:checked + .toggle-slider:before {
+    transform: translateX(24px);
+}
+
+.toggle-label {
+    color: var(--tg-theme-text-color);
+    font-weight: 500;
+}
+
+/* Botones de acción */
+.actions-container {
+    display: flex;
+    gap: 15px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(0,0,0,0.1);
+    margin-top: 30px;
+}
+
+.btn-save {
+    background: var(--tg-theme-button-color);
+    color: var(--tg-theme-button-text-color);
+    padding: 14px 30px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-save:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+.btn-cancel {
+    background: transparent;
+    color: var(--tg-theme-text-color);
+    padding: 14px 30px;
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-cancel:hover {
+    background: rgba(0,0,0,0.05);
+}
+
+/* Alertas y notificaciones */
+.alert {
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.alert.show {
+    display: flex;
+}
+
+.alert-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.alert-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.alert-info {
+    background: #d1ecf1;
+    color: #0c5460;
+    border: 1px solid #bee5eb;
+}
+
+/* Info cards */
+.info-card {
+    background: rgba(36, 129, 204, 0.1);
+    border-left: 4px solid var(--tg-theme-button-color);
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.info-card p {
+    margin: 0;
+    color: var(--tg-theme-text-color);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+/* Status badges */
+.status-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.status-active {
+    background: #d4edda;
+    color: #155724;
+}
+
+.status-inactive {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .settings-container {
+        padding: 15px;
+    }
+    
+    .settings-header {
+        flex-direction: column;
+        gap: 15px;
+        align-items: flex-start;
+    }
+    
+    .tabs {
+        flex-wrap: wrap;
+    }
+    
+    .tab-button {
+        font-size: 0.9rem;
+        padding: 12px 15px;
+    }
+    
+    .tab-content {
+        padding: 20px;
+    }
+    
+    .actions-container {
+        flex-direction: column;
+    }
+    
+    .btn-save, .btn-cancel {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* Loading spinner */
+.loading {
+    display: none;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.btn-save.saving .loading {
+    display: inline-block;
+}
+
+.btn-save.saving .btn-text {
+    display: none;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="settings-container">
+    <!-- Header -->
+    <div class="settings-header">
+        <h1>⚙️ Configuración del Negocio</h1>
+        <a href="/webapp?business_id={{ business_id }}" class="back-button">
+            ← Volver al Dashboard
+        </a>
+    </div>
+
+    <!-- Alertas -->
+    <div id="alertContainer"></div>
+
+    <!-- Tabs Container -->
+    <div class="tabs-container">
+        <!-- Navegación de Tabs -->
+        <div class="tabs">
+            <button class="tab-button active" data-tab="basic">
+                📋 Información Básica
+            </button>
+            <button class="tab-button" data-tab="telegram">
+                🤖 Configuración Telegram
+            </button>
+            <button class="tab-button" data-tab="chatbot">
+                💬 Configuración Chatbot
+            </button>
+            <button class="tab-button" data-tab="notifications">
+                🔔 Notificaciones
+            </button>
+        </div>
+
+        <!-- Tab 1: Información Básica -->
+        <div id="tab-basic" class="tab-content active">
+            <form id="formBasicInfo">
+                <div class="form-section">
+                    <h3>📋 Información General</h3>
+                    
+                    <div class="form-group">
+                        <label for="name">
+                            Nombre del Negocio
+                            <span class="label-hint">(requerido)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="name" 
+                            name="name" 
+                            class="form-control" 
+                            value="{{ business.name }}"
+                            required
+                            maxlength="255"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="business_type">
+                            Tipo de Negocio
+                        </label>
+                        <select id="business_type" name="business_type" class="form-control">
+                            <option value="restaurant" {% if business.business_type.value == 'restaurant' %}selected{% endif %}>🍽️ Restaurante</option>
+                            <option value="reatil" {% if business.business_type.value == 'reatil' %}selected{% endif %}>🛍️ Tienda Retail</option>
+                            <option value="service" {% if business.business_type.value == 'service' %}selected{% endif %}>💼 Servicios</option>
+                            <option value="ecommerce" {% if business.business_type.value == 'ecommerce' %}selected{% endif %}>🛒 E-commerce</option>
+                            <option value="other" {% if business.business_type.value == 'other' %}selected{% endif %}>📦 Otro</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="description">
+                            Descripción
+                        </label>
+                        <textarea 
+                            id="description" 
+                            name="description" 
+                            class="form-control"
+                            placeholder="Describe tu negocio..."
+                        >{{ business.description or '' }}</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="status">
+                            Estado del Negocio
+                        </label>
+                        <select id="status" name="status" class="form-control">
+                            <option value="active" {% if business.status.value == 'active' %}selected{% endif %}>✅ Activo</option>
+                            <option value="inactive" {% if business.status.value == 'inactive' %}selected{% endif %}>⏸️ Inactivo</option>
+                            <option value="suspended" {% if business.status.value == 'suspended' %}selected{% endif %}>🚫 Suspendido</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📞 Información de Contacto</h3>
+                    
+                    <div class="form-group">
+                        <label for="email">
+                            Email
+                            <span class="label-hint">(requerido, único)</span>
+                        </label>
+                        <input 
+                            type="email" 
+                            id="email" 
+                            name="email" 
+                            class="form-control" 
+                            value="{{ business.email }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone">
+                            Teléfono
+                        </label>
+                        <input 
+                            type="tel" 
+                            id="phone" 
+                            name="phone" 
+                            class="form-control" 
+                            value="{{ business.phone or '' }}"
+                            maxlength="20"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="address">
+                            Dirección
+                        </label>
+                        <textarea 
+                            id="address" 
+                            name="address" 
+                            class="form-control"
+                            placeholder="Dirección completa del negocio..."
+                        >{{ business.address or '' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="actions-container">
+                    <button type="submit" class="btn-save">
+                        <span class="btn-text">💾 Guardar Cambios</span>
+                        <div class="loading"></div>
+                    </button>
+                    <button type="button" class="btn-cancel" onclick="window.location.reload()">
+                        ❌ Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 2: Configuración Telegram -->
+        <div id="tab-telegram" class="tab-content">
+            <form id="formTelegram">
+                <div class="info-card">
+                    <p>
+                        <strong>ℹ️ Instrucciones:</strong> Para configurar tu bot de Telegram:
+                        <br>1. Habla con @BotFather en Telegram
+                        <br>2. Crea un nuevo bot con el comando /newbot
+                        <br>3. Copia el token que te proporciona
+                        <br>4. Pégalo en el campo de abajo
+                    </p>
+                </div>
+
+                <div class="form-section">
+                    <h3>🤖 Configuración del Bot</h3>
+                    
+                    <div class="form-group">
+                        <label for="telegram_bot_token">
+                            Token del Bot de Telegram
+                            <span class="label-hint">(requerido, único)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="telegram_bot_token" 
+                            name="telegram_bot_token" 
+                            class="form-control" 
+                            value="{{ business.telegram_bot_token or '' }}"
+                            placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="telegram_bot_username">
+                            Nombre de Usuario del Bot
+                            <span class="label-hint">(opcional, ejemplo: @mibotbot)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="telegram_bot_username" 
+                            name="telegram_bot_username" 
+                            class="form-control" 
+                            value="{{ business.telegram_bot_username or '' }}"
+                            placeholder="@mibotbot"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="telegram_webhook_url">
+                            URL del Webhook
+                            <span class="label-hint">(configurado automáticamente)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="telegram_webhook_url" 
+                            name="telegram_webhook_url" 
+                            class="form-control" 
+                            value="{{ business.telegram_webhook_url or '' }}"
+                            placeholder="https://tu-dominio.com/webhook/telegram"
+                            disabled
+                        >
+                        <small style="color: var(--tg-theme-hint-color); margin-top: 5px; display: block;">
+                            Este campo se configura automáticamente al guardar el token del bot.
+                        </small>
+                    </div>
+                </div>
+
+                <div class="actions-container">
+                    <button type="submit" class="btn-save">
+                        <span class="btn-text">💾 Guardar Configuración</span>
+                        <div class="loading"></div>
+                    </button>
+                    <button type="button" class="btn-cancel" onclick="window.location.reload()">
+                        ❌ Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 3: Configuración Chatbot -->
+        <div id="tab-chatbot" class="tab-content">
+            <form id="formChatbot">
+                <div class="form-section">
+                    <h3>💬 Configuración del Chatbot</h3>
+                    
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input 
+                                type="checkbox" 
+                                id="chatbot_enabled" 
+                                name="chatbot_enabled"
+                                {% if business.chatbot_enabled %}checked{% endif %}
+                            >
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label for="chatbot_enabled" class="toggle-label">
+                            Chatbot Habilitado
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="welcome_message">
+                            Mensaje de Bienvenida
+                        </label>
+                        <textarea 
+                            id="welcome_message" 
+                            name="welcome_message" 
+                            class="form-control"
+                            placeholder="¡Bienvenido! ¿En qué puedo ayudarte?"
+                        >{{ business.welcome_message or '¡Bienvenido! ¿En qué puedo ayudarte?' }}</textarea>
+                        <small style="color: var(--tg-theme-hint-color); margin-top: 5px; display: block;">
+                            Este mensaje se mostrará cuando un usuario inicie una conversación con tu bot.
+                        </small>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>📱 Integraciones Multi-canal</h3>
+                    
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input 
+                                type="checkbox" 
+                                id="manychat_enabled" 
+                                name="manychat_enabled"
+                                {% if business.manychat_enabled %}checked{% endif %}
+                            >
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label for="manychat_enabled" class="toggle-label">
+                            Integración con Instagram (Manychat)
+                        </label>
+                    </div>
+
+                    <div class="info-card">
+                        <p>
+                            <strong>ℹ️ Sobre Manychat:</strong> Habilita esta opción si deseas que tu chatbot también responda mensajes de Instagram a través de Manychat.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="actions-container">
+                    <button type="submit" class="btn-save">
+                        <span class="btn-text">💾 Guardar Configuración</span>
+                        <div class="loading"></div>
+                    </button>
+                    <button type="button" class="btn-cancel" onclick="window.location.reload()">
+                        ❌ Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 4: Notificaciones -->
+        <div id="tab-notifications" class="tab-content">
+            <form id="formNotifications">
+                <div class="form-section">
+                    <h3>🔔 Notificaciones de Ventas</h3>
+                    
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input 
+                                type="checkbox" 
+                                id="sales_notification_enabled" 
+                                name="sales_notification_enabled"
+                                {% if business.sales_notification_enabled %}checked{% endif %}
+                            >
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label for="sales_notification_enabled" class="toggle-label">
+                            Notificaciones de Ventas Habilitadas
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales_notification_chat_id">
+                            Chat ID para Notificaciones
+                            <span class="label-hint">(ID de Telegram donde recibirás alertas)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="sales_notification_chat_id" 
+                            name="sales_notification_chat_id" 
+                            class="form-control" 
+                            value="{{ business.sales_notification_chat_id or '' }}"
+                            placeholder="123456789"
+                        >
+                        <small style="color: var(--tg-theme-hint-color); margin-top: 5px; display: block;">
+                            Para obtener tu Chat ID, habla con el bot @userinfobot en Telegram.
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales_notification_channel">
+                            Canal de Notificaciones
+                            <span class="label-hint">(opcional, nombre del canal de Telegram)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="sales_notification_channel" 
+                            name="sales_notification_channel" 
+                            class="form-control" 
+                            value="{{ business.sales_notification_channel or '' }}"
+                            placeholder="@mi_canal_ventas"
+                        >
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>🤖 Detección Automática</h3>
+                    
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input 
+                                type="checkbox" 
+                                id="auto_order_detection" 
+                                name="auto_order_detection"
+                                {% if business.auto_order_detection %}checked{% endif %}
+                            >
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label for="auto_order_detection" class="toggle-label">
+                            Detección Automática de Órdenes
+                        </label>
+                    </div>
+
+                    <div class="info-card">
+                        <p>
+                            <strong>ℹ️ Sobre la detección automática:</strong> Cuando está habilitada, el chatbot detecta automáticamente intenciones de compra en las conversaciones y crea órdenes pendientes.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="actions-container">
+                    <button type="submit" class="btn-save">
+                        <span class="btn-text">💾 Guardar Configuración</span>
+                        <div class="loading"></div>
+                    </button>
+                    <button type="button" class="btn-cancel" onclick="window.location.reload()">
+                        ❌ Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+// Gestión de tabs
+document.querySelectorAll('.tab-button').forEach(button => {
+    button.addEventListener('click', () => {
+        // Remover clase active de todos los tabs
+        document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        
+        // Agregar clase active al tab seleccionado
+        button.classList.add('active');
+        const tabId = button.getAttribute('data-tab');
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+    });
+});
+
+// Función para mostrar alertas
+function showAlert(message, type = 'success') {
+    const alertContainer = document.getElementById('alertContainer');
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} show`;
+    alert.innerHTML = `
+        <span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span>
+        <span>${message}</span>
+    `;
+    alertContainer.appendChild(alert);
+    
+    setTimeout(() => {
+        alert.classList.remove('show');
+        setTimeout(() => alert.remove(), 300);
+    }, 5000);
+}
+
+// Función genérica para enviar formularios
+async function submitForm(formId, endpoint, data) {
+    const form = document.getElementById(formId);
+    const submitBtn = form.querySelector('.btn-save');
+    
+    try {
+        submitBtn.classList.add('saving');
+        submitBtn.disabled = true;
+        
+        const response = await fetch(endpoint, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.detail || 'Error al guardar los cambios');
+        }
+        
+        const result = await response.json();
+        showAlert('✅ Cambios guardados exitosamente', 'success');
+        
+        // Recargar después de 1.5 segundos para reflejar cambios
+        setTimeout(() => window.location.reload(), 1500);
+        
+    } catch (error) {
+        console.error('Error:', error);
+        showAlert(`❌ Error: ${error.message}`, 'error');
+    } finally {
+        submitBtn.classList.remove('saving');
+        submitBtn.disabled = false;
+    }
+}
+
+// Handler para información básica
+document.getElementById('formBasicInfo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const emailValue = formData.get('email');
+    const data = {
+        name: formData.get('name'),
+        business_type: formData.get('business_type'),
+        description: formData.get('description') || null,
+        status: formData.get('status'),
+        email: emailValue && emailValue.trim() !== '' ? emailValue : null,
+        phone: formData.get('phone') || null,
+        address: formData.get('address') || null
+    };
+    console.log(data)
+    await submitForm('formBasicInfo', '/api/v1/businesses/{{ business_id }}', data);
+});
+
+// Handler para configuración de Telegram
+document.getElementById('formTelegram').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const tokenValue = formData.get('telegram_bot_token');
+    const usernameValue = formData.get('telegram_bot_username');
+    
+    const data = {
+        telegram_bot_token: tokenValue && tokenValue.trim() !== '' ? tokenValue : null,
+        telegram_bot_username: usernameValue && usernameValue.trim() !== '' ? usernameValue : null
+    };
+    console.log(data)
+    await submitForm('formTelegram', '/api/v1/businesses/{{ business_id }}', data);
+});
+
+// Handler para configuración de chatbot
+document.getElementById('formChatbot').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const welcomeMsg = formData.get('welcome_message');
+    
+    const data = {
+        chatbot_enabled: document.getElementById('chatbot_enabled').checked,
+        welcome_message: welcomeMsg && welcomeMsg.trim() !== '' ? welcomeMsg : '¡Bienvenido! ¿En qué puedo ayudarte?',
+        manychat_enabled: document.getElementById('manychat_enabled').checked
+    };
+    console.log(data)
+    await submitForm('formChatbot', '/api/v1/businesses/{{ business_id }}', data);
+});
+
+// Handler para notificaciones
+document.getElementById('formNotifications').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const chatId = formData.get('sales_notification_chat_id');
+    const channel = formData.get('sales_notification_channel');
+    
+    const data = {
+        sales_notification_enabled: document.getElementById('sales_notification_enabled').checked,
+        sales_notification_chat_id: chatId && chatId.trim() !== '' ? chatId : null,
+        sales_notification_channel: channel && channel.trim() !== '' ? channel : null,
+        auto_order_detection: document.getElementById('auto_order_detection').checked
+    };
+
+    console.log(data)
+    
+    await submitForm('formNotifications', '/api/v1/businesses/{{ business_id }}', data);
+});
+
+// Inicializar Telegram Web App
+if (window.Telegram && window.Telegram.WebApp) {
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+}
+</script>
+{% endblock %}
+{% endblock %}

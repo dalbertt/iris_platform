@@ -1,11 +1,11 @@
 from typing import Optional
-from fastapi import APIRouter, Request, HTTPException, Depends, Query
+from fastapi import APIRouter, Request, HTTPException, Depends, Query, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.models import Business, Product
-from app.models.business_user import BusinessUser
+from app.models.business_user import BusinessUser, BusinessRole
 from app.api.dependencies.auth import get_current_user_webapp, BusinessAccessDep
 import os
 import logging
@@ -270,4 +270,59 @@ async def get_services_webapp(
         
     except Exception as e:
         logger.error(f"Error sirviendo webapp de servicios: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@router.get("/webapp/business/settings/{business_id}", response_class=HTMLResponse)
+async def get_business_settings(
+    request: Request,
+    business_id: int,
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
+    db: Session = Depends(get_database)
+):
+    """
+    Sirve la página de configuración del negocio (requiere acceso ADMIN)
+    Permite editar información básica, configuración de Telegram, chatbot y notificaciones
+    """
+    # Verificar autenticación
+    if current_user is None:
+        current_url = str(request.url)
+        login_url = f"/api/v1/auth/login?next={current_url}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    # Verificar acceso al negocio
+    if not current_user.is_platform_admin():
+        # Usuario regular: solo puede acceder a SU negocio
+        if current_user.business_id != business_id:
+            logger.warning(f"Usuario {current_user.email} intentó acceder a negocio {business_id} sin autorización")
+            return RedirectResponse(url=f"/webapp/business/settings/{current_user.business_id}", status_code=302)
+        
+        # Verificar rol mínimo ADMIN
+        if current_user.role not in [BusinessRole.ADMIN, BusinessRole.OWNER]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Se requiere rol ADMIN o OWNER para acceder a configuración del negocio"
+            )
+    
+    logger.info(f"Usuario {current_user.email} accediendo a configuración del negocio ID: {business_id}")
+    
+    try:
+        # Obtener información completa del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        
+        if not business:
+            logger.error(f"Negocio {business_id} no encontrado")
+            raise HTTPException(status_code=404, detail="Negocio no encontrado")
+        
+        return templates.TemplateResponse("business/settings.html", {
+            "request": request,
+            "business": business,
+            "business_id": business_id,
+            "user": current_user
+        })
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error sirviendo configuración de negocio: {e}")
         raise HTTPException(status_code=500, detail="Error interno del servidor")

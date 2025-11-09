@@ -217,6 +217,13 @@ class AppointmentInteractionHandler:
             if callback_data == 'noop':
                 return True
             
+            # Iniciar flujo de agendamiento desde botón RAG
+            if callback_data == 'apt_start_flow':
+                await AppointmentInteractionHandler._start_appointment_flow(
+                    chat_id, business_id, send_message_func
+                )
+                return True
+            
             # Cancelar flujo
             if callback_data == 'apt_cancel':
                 await AppointmentInteractionHandler._handle_cancel(chat_id, send_message_func)
