@@ -18,12 +18,10 @@ from ..database import get_database
 from ..config import settings
 from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
 from app.services.conversation_context_service import conversation_context_service
-from app.services.order_interaction_handler import OrderInteractionHandler
 from app.services.appointment_interaction_handler import AppointmentInteractionHandler
-from .order_service import order_service
 from app.services.audio_service import audio_service
 from app.services.customer_service import CustomerService
-from app.models import Business, Order
+from app.models import Business
 
 _logger = logging.getLogger(__name__)
 
@@ -280,22 +278,7 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
         context = conversation_context_service.get_context(chat_id)
         context.append({"role": "user", "content": user_message})
 
-        # Verificar modo pedido manual usando OrderInteractionHandler
-        if OrderInteractionHandler.is_in_manual_order_mode(chat_id):
-            success = await OrderInteractionHandler.process_manual_order(
-                user_message=user_message,
-                chat_id=chat_id,
-                telegram_user=telegram_user,
-                bot_instance=bot_instance,
-                context=context,
-                db=db,
-                send_message_func=lambda chat_id, text, buttons=None: send_message(
-                    chat_id, text, bot_instance.telegram_api_url, buttons
-                )
-            )
-            _logger.info(f"Pedido manual procesado para {chat_id}: {'exitoso' if success else 'fallido'}")
-        else:
-            await handle_normal_conversation(user_message, chat_id, bot_instance, context)
+        await handle_normal_conversation(user_message, chat_id, bot_instance, context)
 
         # Guardar contexto actualizado
         conversation_context_service.save_context(chat_id, context)
@@ -313,15 +296,7 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
 
 async def handle_normal_conversation(user_message: str, chat_id: int, bot_instance: BotInstance, 
                                    context: List[Dict]):
-    """Maneja el procesamiento de conversación normal (no en modo pedido)"""
-    # Verificar si hay una orden pendiente usando OrderInteractionHandler
-    pending_order_id = OrderInteractionHandler.check_pending_order_state(chat_id)
-    
-    if pending_order_id:
-        response = f"Tienes el pedido #{pending_order_id} pendiente de confirmación. Por favor confirma o cancela antes de continuar."
-        await send_message(chat_id, response, bot_instance.telegram_api_url)
-        context.append({"role": "assistant", "content": response})
-        return
+    """Maneja el procesamiento de conversación normal"""
 
     # Detección de intenciones de citas ANTES del RAG pipeline
     appointment_intent_detected = await AppointmentInteractionHandler.handle_appointment_intent(
@@ -342,8 +317,8 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     structured_response, customer_analysis = await process_with_rag(user_message, bot_instance, context, chat_id)
     _logger.info(f"Respuesta AI para {chat_id}: {structured_response}")
     _logger.info(f"Persona: {customer_analysis.recommended_persona.value}, "
-                f"Botón: {customer_analysis.show_order_button}, "
-                f"Razón: {customer_analysis.order_button_reasoning}")
+                f"Botón: {customer_analysis.show_appointment_button}, "
+                f"Razón: {customer_analysis.appointment_button_reasoning}")
     
     # Agregar respuesta al contexto
     # context.append({"role": "assistant", "content": ai_response})
@@ -372,12 +347,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     ]:
         appointment_button = create_appointment_button()
         _logger.info(f"Mostrando botón AGENDAR CITA para {chat_id} - Intención: {customer_analysis.intention.value}")
-    
-    # LÓGICA SIMPLE: MOSTRAR BOTÓN SOLO CUANDO PERSONA = SOCIO (legacy - productos)
-    order_button = None
-    # if customer_analysis.show_order_button:  # True solo cuando persona == SOCIO
-    #     order_button = OrderInteractionHandler.create_order_button()
-    #     _logger.info(f"Mostrando botón CREAR PEDIDO para {chat_id} - Cliente en etapa ACCION")
     
     # Enviar mensajes divididos con timing natural
     try:
@@ -514,19 +483,8 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
     # Responder callback inmediatamente
     await answer_callback_query(callback_query_id, bot_instance.telegram_api_url)
     
-    # Intentar procesar con OrderInteractionHandler primero
-    order_callback_handled = await OrderInteractionHandler.handle_callback_query(
-        callback_data=callback_data,
-        chat_id=chat_id,
-        bot_instance=bot_instance,
-        send_message_func=lambda chat_id, text: send_message(chat_id, text, bot_instance.telegram_api_url),
-        send_immediate_message_func=send_immediate_message
-    )
-    
-    # Si no fue procesado por OrderInteractionHandler, intentar con AppointmentInteractionHandler
-    appointment_callback_handled = False
-    if not order_callback_handled:
-        appointment_callback_handled = await AppointmentInteractionHandler.handle_callback_query(
+    # Intentar procesar con AppointmentInteractionHandler
+    appointment_callback_handled = await AppointmentInteractionHandler.handle_callback_query(
             callback_data=callback_data,
             chat_id=chat_id,
             business_id=bot_instance.business_id,
@@ -534,7 +492,7 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
         )
     
     # Si ningún handler procesó el callback, mostrar error
-    if not order_callback_handled and not appointment_callback_handled:
+    if not appointment_callback_handled:
         _logger.warning(f"Callback no reconocido: {callback_data}")
         await send_message(
             chat_id,
@@ -558,9 +516,6 @@ async def handle_start_command(chat_id: int, telegram_user: dict, bot_instance: 
         )
 
         welcome_msg = f"Hola {telegram_user.get('first_name', '')}! ¿En qué puedo ayudarte?"
-        
-        # Usar botón del OrderInteractionHandler
-        # order_button = OrderInteractionHandler.create_order_button()
         
         await send_message(chat_id, welcome_msg, bot_instance.telegram_api_url)
         
@@ -655,9 +610,9 @@ async def handle_update(update: dict, bot_instance: BotInstance):
         await process_user_message(user_message, chat_id, telegram_user, bot_instance)
 
 
-# ==================== ORDER NOTIFICATIONS ====================
-async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: Session):
-    """Notifica al manager sobre una nueva orden confirmada"""
+# ==================== APPOINTMENT NOTIFICATIONS ====================
+async def notify_manager_new_appointment(appointment, bot_instance: BotInstance, db: Session):
+    """Notifica al manager sobre una nueva cita confirmada"""
     try:
         business = db.query(Business).filter(Business.id == bot_instance.business_id).first()
         
@@ -665,8 +620,31 @@ async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: 
             _logger.warning(f"No se configuró chat de notificaciones para negocio {bot_instance.business_id}")
             return
         
-        summary = order_service.format_order_summary(order)
-        notification = f"🔔 <b>NUEVO PEDIDO CONFIRMADO</b>\n\n{summary}"
+        # Formatear información de la cita
+        from datetime import datetime
+        
+        appointment_date = appointment.appointment_datetime.strftime("%d/%m/%Y")
+        appointment_time = appointment.appointment_datetime.strftime("%H:%M")
+        service_name = appointment.service.name if appointment.service else "Servicio"
+        employee_name = appointment.employee.name if appointment.employee else "No asignado"
+        
+        notification = f"""🔔 <b>NUEVA CITA CONFIRMADA</b>
+
+📅 <b>Fecha:</b> {appointment_date}
+🕐 <b>Hora:</b> {appointment_time}
+⏱️ <b>Duración:</b> {appointment.duration_formatted}
+
+💼 <b>Servicio:</b> {service_name}
+👤 <b>Profesional:</b> {employee_name}
+
+👥 <b>Cliente:</b> {appointment.client_name}
+📞 <b>Teléfono:</b> {appointment.client_phone or 'No proporcionado'}
+📧 <b>Email:</b> {appointment.client_email or 'No proporcionado'}"""
+
+        if appointment.client_notes:
+            notification += f"\n\n📝 <b>Notas del cliente:</b>\n{appointment.client_notes}"
+        
+        notification += f"\n\n🆔 <b>ID Cita:</b> #{appointment.id}"
         
         await send_immediate_message(
             business.sales_notification_chat_id,
@@ -674,10 +652,10 @@ async def notify_manager_new_order(order: Order, bot_instance: BotInstance, db: 
             bot_instance.telegram_api_url
         )
         
-        _logger.info(f"Notificación de orden {order.id} enviada al manager")
+        _logger.info(f"Notificación de cita {appointment.id} enviada al manager")
         
     except Exception as e:
-        _logger.error(f"Error notificando orden {order.id} al manager: {e}")
+        _logger.error(f"Error notificando cita {appointment.id} al manager: {e}")
 
 
 # ==================== STARTUP FUNCTIONS ====================

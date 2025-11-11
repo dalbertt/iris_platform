@@ -995,6 +995,20 @@ class AppointmentInteractionHandler:
                     
                     await send_message_func(chat_id, message)
                     
+                    # Notificar al manager sobre la nueva cita
+                    try:
+                        from ..services.telegram_service import notify_manager_new_appointment
+                        from ..services.telegram_bot_manager import active_bots
+                        
+                        bot_instance = active_bots.get(business_id)
+                        if bot_instance:
+                            await notify_manager_new_appointment(appointment, bot_instance, db)
+                        else:
+                            _logger.warning(f"No se encontró bot activo para business_id {business_id}, notificación al manager omitida")
+                    except Exception as notify_error:
+                        _logger.error(f"Error notificando al manager sobre cita {appointment.id}: {notify_error}")
+                        # No interrumpir el flujo si falla la notificación
+                    
                     # Log detallado para administración
                     _logger.info(
                         f"✅ Nueva cita creada - ID: {appointment.id}, "
