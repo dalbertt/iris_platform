@@ -133,7 +133,7 @@ class AppointmentInteractionHandler:
                     else:
                         # Fallback basado en persona recomendada
                         if persona == 'EXPERTO':
-                            intro = "� Te ayudo a agendar tu cita. Aquí están nuestros servicios especializados:"
+                            intro = "😊 Te ayudo a agendar tu cita. Aquí están nuestros servicios especializados:"
                         elif persona == 'CONSULTOR':
                             intro = "🤝 ¡Perfecto! Te guío para encontrar el servicio ideal para ti:"
                         elif persona == 'SOCIO':
