@@ -43,7 +43,7 @@ class CustomerIntention(Enum):
     CANCELAR_CITA = "cancelar_cita"            # Quiere cancelar cita existente
     EXPRESAR_OBJECION = "expresar_objecion"
     SOLICITAR_DEMO = "solicitar_demo"
-    CONFIRMAR_COMPRA = "confirmar_compra"
+    CONFIRMAR_CITA = "confirmar_cita"
     SALUDO_INICIAL = "saludo_inicial"
     DESPEDIDA = "despedida"
     CONSULTA_TECNICA = "consulta_tecnica"
@@ -71,8 +71,8 @@ class CustomerAnalysis:
     suggested_search_terms: List[str]  # Términos optimizados para búsqueda vectorial
     response_strategy: Dict[str, str]  # Estrategias específicas para la respuesta
     risk_factors: List[str]           # Factores de riesgo detectados
-    show_order_button: bool
-    order_button_reasoning: str
+    show_appointment_button: bool
+    appointment_button_reasoning: str
     information_completeness: float
 
 
@@ -181,7 +181,7 @@ INTENCIONES POSIBLES:
 - cancelar_cita: Quiere cancelar una cita previamente agendada
 - expresar_objecion: Expresa dudas, preocupaciones o resistencia
 - solicitar_demo: Quiere probar o ver demostración del servicio
-- confirmar_compra: Confirma decisión de proceder con la compra/servicio
+- confirmar_cita: Confirma decisión de proceder con el agendamiento del servicio
 - saludo_inicial: Saludo de inicio de conversación
 - despedida: Despedida o cierre de conversación
 - consulta_tecnica: Pregunta técnica sobre procedimientos o metodología
@@ -259,28 +259,20 @@ Analiza este mensaje y responde con el JSON solicitado."""
                 suggested_search_terms=analysis_data["suggested_search_terms"],
                 response_strategy=analysis_data["response_strategy"],
                 risk_factors=[],  # Se evalúa posteriormente
-                show_order_button=False,
-                order_button_reasoning="",
+                show_appointment_button=False,
+                appointment_button_reasoning="",
                 information_completeness=0.0
             )
         
-            # DECIDIR BOTÓN BASÁNDOSE EN PERSONA SOCIO
-            if analysis.recommended_persona == AssistantPersona.SOCIO:
-                analysis.show_order_button = True
-                analysis.order_button_reasoning = "Cliente en etapa ACCION con persona SOCIO"
-                analysis.information_completeness = 0.9  # Alta completeness si llegó a SOCIO
-            else:
-                analysis.show_order_button = False
-                analysis.order_button_reasoning = f"Cliente en persona {analysis.recommended_persona.value}, aún no listo"
-                # Estimar completeness basándose en la etapa
-                completeness_by_stage = {
-                    CustomerStage.AWARENESS: 0.1,
-                    CustomerStage.EDUCATION: 0.3,
-                    CustomerStage.EVALUATION: 0.6,
-                    CustomerStage.NEGOTIATION: 0.8,
-                    CustomerStage.ACTION: 0.9
-                }
-                analysis.information_completeness = completeness_by_stage.get(analysis.stage, 0.2)
+            # Estimar completeness basándose en la etapa
+            completeness_by_stage = {
+                CustomerStage.AWARENESS: 0.1,
+                CustomerStage.EDUCATION: 0.3,
+                CustomerStage.EVALUATION: 0.6,
+                CustomerStage.NEGOTIATION: 0.8,
+                CustomerStage.ACTION: 0.9
+            }
+            analysis.information_completeness = completeness_by_stage.get(analysis.stage, 0.2)
             
             return analysis
         except (KeyError, ValueError, TypeError) as e:
