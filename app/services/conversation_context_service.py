@@ -24,8 +24,8 @@ class ConversationContextService:
     # Constantes de configuración
     MAX_CONTEXT_MESSAGES = 10
     CONTEXT_TTL_HOURS = 24
-    ORDER_MODE_TTL_HOURS = 1
-    PENDING_ORDER_TTL_HOURS = 1
+    # ORDER_MODE_TTL_HOURS = 1  # DEPRECATED: Sistema pivotado a servicios
+    # PENDING_ORDER_TTL_HOURS = 1  # DEPRECATED: Sistema pivotado a servicios
     
     def __init__(self):
         """Inicializa la conexión con Redis"""
@@ -185,148 +185,152 @@ class ConversationContextService:
         return formatted
     
     # ==================== GESTIÓN DE MODO PEDIDO MANUAL ====================
+    # DEPRECATED: Sistema pivotado a servicios profesionales con citas
+    # Métodos mantenidos para compatibilidad pero no utilizados en flujo principal
     
-    def set_manual_order_mode(self, chat_id: int, enabled: bool) -> bool:
-        """
-        Activa o desactiva el modo de pedido manual para un usuario
-        Args:
-            chat_id: ID del chat de Telegram
-            enabled: True para activar, False para desactivar
-        Returns:
-            True si se configuró exitosamente
-        """
-        if not self.redis_client:
-            _logger.warning("Redis no disponible, no se pudo configurar modo pedido")
-            return False
-        
-        try:
-            key = f"manual_order_mode:{chat_id}"
-            
-            if enabled:
-                self.redis_client.set(key, "1", ex=timedelta(hours=self.ORDER_MODE_TTL_HOURS))
-                _logger.info(f"Modo pedido manual activado para {chat_id}")
-            else:
-                self.redis_client.delete(key)
-                _logger.info(f"Modo pedido manual desactivado para {chat_id}")
-            
-            return True
-            
-        except Exception as e:
-            _logger.error(f"Error configurando modo pedido para {chat_id}: {e}")
-            return False
+    # def set_manual_order_mode(self, chat_id: int, enabled: bool) -> bool:
+    #     """
+    #     Activa o desactiva el modo de pedido manual para un usuario
+    #     Args:
+    #         chat_id: ID del chat de Telegram
+    #         enabled: True para activar, False para desactivar
+    #     Returns:
+    #         True si se configuró exitosamente
+    #     """
+    #     if not self.redis_client:
+    #         _logger.warning("Redis no disponible, no se pudo configurar modo pedido")
+    #         return False
+    #     
+    #     try:
+    #         key = f"manual_order_mode:{chat_id}"
+    #         
+    #         if enabled:
+    #             self.redis_client.set(key, "1", ex=timedelta(hours=1))
+    #             _logger.info(f"Modo pedido manual activado para {chat_id}")
+    #         else:
+    #             self.redis_client.delete(key)
+    #             _logger.info(f"Modo pedido manual desactivado para {chat_id}")
+    #         
+    #         return True
+    #         
+    #     except Exception as e:
+    #         _logger.error(f"Error configurando modo pedido para {chat_id}: {e}")
+    #         return False
     
-    def is_manual_order_mode(self, chat_id: int) -> bool:
-        """
-        Verifica si el usuario está en modo pedido manual
-        Args:
-            chat_id: ID del chat de Telegram
-        Returns:
-            True si está en modo pedido manual
-        """
-        if not self.redis_client:
-            return False
-        
-        try:
-            key = f"manual_order_mode:{chat_id}"
-            return self.redis_client.exists(key) > 0
-            
-        except Exception as e:
-            _logger.error(f"Error verificando modo pedido para {chat_id}: {e}")
-            return False
+    # def is_manual_order_mode(self, chat_id: int) -> bool:
+    #     """
+    #     Verifica si el usuario está en modo pedido manual
+    #     Args:
+    #         chat_id: ID del chat de Telegram
+    #     Returns:
+    #         True si está en modo pedido manual
+    #     """
+    #     if not self.redis_client:
+    #         return False
+    #     
+    #     try:
+    #         key = f"manual_order_mode:{chat_id}"
+    #         return self.redis_client.exists(key) > 0
+    #         
+    #     except Exception as e:
+    #         _logger.error(f"Error verificando modo pedido para {chat_id}: {e}")
+    #         return False
     
     # ==================== GESTIÓN DE ÓRDENES PENDIENTES ====================
+    # DEPRECATED: Sistema pivotado a servicios profesionales con citas
+    # Métodos mantenidos para compatibilidad pero no utilizados en flujo principal
     
-    def set_pending_order(self, chat_id: int, order_id: int) -> bool:
-        """
-        Marca una orden como pendiente de confirmación para un usuario
-        Args:
-            chat_id: ID del chat de Telegram
-            order_id: ID de la orden pendiente
-        Returns:
-            True si se guardó exitosamente
-        """
-        if not self.redis_client:
-            _logger.warning("Redis no disponible, no se pudo guardar orden pendiente")
-            return False
-        
-        try:
-            key = f"pending_order:{chat_id}"
-            self.redis_client.set(
-                key,
-                str(order_id),
-                ex=timedelta(hours=self.PENDING_ORDER_TTL_HOURS)
-            )
-            _logger.info(f"Orden {order_id} marcada como pendiente para {chat_id}")
-            return True
-            
-        except Exception as e:
-            _logger.error(f"Error guardando orden pendiente para {chat_id}: {e}")
-            return False
-    
-    def get_pending_order(self, chat_id: int) -> Optional[int]:
-        """
-        Obtiene el ID de la orden pendiente de un usuario
-        Args:
-            chat_id: ID del chat de Telegram
-        Returns:
-            ID de la orden pendiente o None si no existe
-        """
-        if not self.redis_client:
-            return None
-        
-        try:
-            key = f"pending_order:{chat_id}"
-            order_id_str = self.redis_client.get(key)
-            
-            if order_id_str:
-                return int(order_id_str)
-            
-            return None
-            
-        except Exception as e:
-            _logger.error(f"Error obteniendo orden pendiente para {chat_id}: {e}")
-            return None
-    
-    def has_pending_order(self, chat_id: int) -> bool:
-        """
-        Verifica si hay una orden pendiente de confirmación
-        Args:
-            chat_id: ID del chat de Telegram
-        Returns:
-            True si existe una orden pendiente
-        """
-        if not self.redis_client:
-            return False
-        
-        try:
-            key = f"pending_order:{chat_id}"
-            return self.redis_client.exists(key) > 0
-            
-        except Exception as e:
-            _logger.error(f"Error verificando orden pendiente para {chat_id}: {e}")
-            return False
-    
-    def clear_pending_order(self, chat_id: int) -> bool:
-        """
-        Elimina la orden pendiente de un usuario
-        Args:
-            chat_id: ID del chat de Telegram
-        Returns:
-            True si se eliminó exitosamente
-        """
-        if not self.redis_client:
-            _logger.warning("Redis no disponible, no se pudo limpiar orden pendiente")
-            return False
-        
-        try:
-            key = f"pending_order:{chat_id}"
-            self.redis_client.delete(key)
-            _logger.info(f"Orden pendiente eliminada para {chat_id}")
-            return True
-            
-        except Exception as e:
-            _logger.error(f"Error limpiando orden pendiente para {chat_id}: {e}")
-            return False
+    # def set_pending_order(self, chat_id: int, order_id: int) -> bool:
+    #     """
+    #     Marca una orden como pendiente de confirmación para un usuario
+    #     Args:
+    #         chat_id: ID del chat de Telegram
+    #         order_id: ID de la orden pendiente
+    #     Returns:
+    #         True si se guardó exitosamente
+    #     """
+    #     if not self.redis_client:
+    #         _logger.warning("Redis no disponible, no se pudo guardar orden pendiente")
+    #         return False
+    #     
+    #     try:
+    #         key = f"pending_order:{chat_id}"
+    #         self.redis_client.set(
+    #             key,
+    #             str(order_id),
+    #             ex=timedelta(hours=1)
+    #         )
+    #         _logger.info(f"Orden {order_id} marcada como pendiente para {chat_id}")
+    #         return True
+    #         
+    #     except Exception as e:
+    #         _logger.error(f"Error guardando orden pendiente para {chat_id}: {e}")
+    #         return False
+    # 
+    # def get_pending_order(self, chat_id: int) -> Optional[int]:
+    #     """
+    #     Obtiene el ID de la orden pendiente de un usuario
+    #     Args:
+    #         chat_id: ID del chat de Telegram
+    #     Returns:
+    #         ID de la orden pendiente o None si no existe
+    #     """
+    #     if not self.redis_client:
+    #         return None
+    #     
+    #     try:
+    #         key = f"pending_order:{chat_id}"
+    #         order_id_str = self.redis_client.get(key)
+    #         
+    #         if order_id_str:
+    #             return int(order_id_str)
+    #         
+    #         return None
+    #         
+    #     except Exception as e:
+    #         _logger.error(f"Error obteniendo orden pendiente para {chat_id}: {e}")
+    #         return None
+    # 
+    # def has_pending_order(self, chat_id: int) -> bool:
+    #     """
+    #     Verifica si hay una orden pendiente de confirmación
+    #     Args:
+    #         chat_id: ID del chat de Telegram
+    #     Returns:
+    #         True si existe una orden pendiente
+    #     """
+    #     if not self.redis_client:
+    #         return False
+    #     
+    #     try:
+    #         key = f"pending_order:{chat_id}"
+    #         return self.redis_client.exists(key) > 0
+    #         
+    #     except Exception as e:
+    #         _logger.error(f"Error verificando orden pendiente para {chat_id}: {e}")
+    #         return False
+    # 
+    # def clear_pending_order(self, chat_id: int) -> bool:
+    #     """
+    #     Elimina la orden pendiente de un usuario
+    #     Args:
+    #         chat_id: ID del chat de Telegram
+    #     Returns:
+    #         True si se eliminó exitosamente
+    #     """
+    #     if not self.redis_client:
+    #         _logger.warning("Redis no disponible, no se pudo limpiar orden pendiente")
+    #         return False
+    #     
+    #     try:
+    #         key = f"pending_order:{chat_id}"
+    #         self.redis_client.delete(key)
+    #         _logger.info(f"Orden pendiente eliminada para {chat_id}")
+    #         return True
+    #         
+    #     except Exception as e:
+    #         _logger.error(f"Error limpiando orden pendiente para {chat_id}: {e}")
+    #         return False
     
     # ==================== UTILIDADES ====================
     
@@ -370,10 +374,8 @@ class ConversationContextService:
         
         return {
             "chat_id": chat_id,
-            "message_count": len(context),
-            "is_manual_order_mode": self.is_manual_order_mode(chat_id),
-            "has_pending_order": self.has_pending_order(chat_id),
-            "pending_order_id": self.get_pending_order(chat_id)
+            "message_count": len(context)
+            # DEPRECATED: order_mode y pending_orders removidos (sistema pivotado a servicios)
         }
 
 

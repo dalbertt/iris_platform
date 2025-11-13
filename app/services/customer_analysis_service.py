@@ -339,8 +339,8 @@ Analiza este mensaje y responde con el JSON solicitado."""
                 "action": "responder pregunta directamente"
             },
             risk_factors=["analisis_fallback"],
-            show_order_button=False,
-            order_button_reasoning="Análisis por defecto, no se muestra botón",
+            show_appointment_button=False,
+            appointment_button_reasoning="Análisis por defecto, no se muestra botón",
             information_completeness=0.2
         )
     
