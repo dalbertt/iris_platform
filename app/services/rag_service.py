@@ -105,28 +105,28 @@ class RAGService:
         # - Cualquier cosa que no sea saludo/despedida básica
         return True
     
-    def _should_retrieve_documents_enhanced(self, user_query: str, analysis: CustomerAnalysis) -> bool:
-        """
-        Versión mejorada que considera el análisis del cliente
-        """
-        # Si es saludo/despedida, no buscar documentos
-        if analysis.intention.value in ['saludo_inicial', 'despedida']:
-            return False
+    # def _should_retrieve_documents_enhanced(self, user_query: str, analysis: CustomerAnalysis) -> bool:
+    #     """
+    #     Versión mejorada que considera el análisis del cliente
+    #     """
+    #     # Si es saludo/despedida, no buscar documentos
+    #     if analysis.intention.value in ['saludo_inicial', 'despedida']:
+    #         return False
         
-        # Si hay factores de riesgo, priorizar respuesta empática
-        if 'alta_intensidad_negativa' in analysis.risk_factors:
-            return False
+    #     # Si hay factores de riesgo, priorizar respuesta empática
+    #     if 'alta_intensidad_negativa' in analysis.risk_factors:
+    #         return False
         
-        # Si está en etapa de acción pero expresando objeciones, buscar documentos específicos
-        if 'objecion_en_etapa_final' in analysis.risk_factors:
-            return True
+    #     # Si está en etapa de acción pero expresando objeciones, buscar documentos específicos
+    #     if 'objecion_en_etapa_final' in analysis.risk_factors:
+    #         return True
         
-        # NUEVA: Si cliente quiere agendar cita, SIEMPRE buscar documentos (incluye disponibilidad)
-        if analysis.intention.value in ['agendar_cita', 'agendar_consulta']:
-            return True
+    #     # NUEVA: Si cliente quiere agendar cita, SIEMPRE buscar documentos (incluye disponibilidad)
+    #     if analysis.intention.value in ['agendar_cita', 'agendar_consulta']:
+    #         return True
         
-        # Usar lógica original para otros casos
-        return self._should_retrieve_documents(user_query)
+    #     # Usar lógica original para otros casos
+    #     return self._should_retrieve_documents(user_query)
 
     def _optimize_search_query(self, original_query: str, analysis: CustomerAnalysis) -> str:
         """
@@ -1363,28 +1363,56 @@ class RAGService:
     def _build_employee_context(self, business_id: int) -> str:
         """
         Construye contexto de empleados desde ChromaDB para incluir en prompts.
-        Consulta la colección employees_{business_id} y retorna información legible.
+        Consulta la colección business_{business_id} y retorna información legible.
         
         Returns:
             str: Contexto formateado de empleados o string vacío si no hay datos
         """
         try:
-            persist_directory = f"./chroma_db/business_{business_id}"
-            vector_store = Chroma(
-                collection_name=f"employees_{business_id}",
-                embedding_function=self.embeddings,
-                persist_directory=persist_directory
-            )
+            # Usar el mismo vector store que todo el negocio
+            vector_store = self.get_vector_store(business_id)
             
-            # Obtener todos los empleados activos (máximo 10)
-            results = vector_store.similarity_search(
-                "empleados profesionales especialistas",
-                k=10,
-                filter={"status": "active"}
-            )
+            if not vector_store:
+                _logger.warning(f"No se pudo obtener vector store para negocio {business_id}")
+                return ""
+            
+            # Obtener todos los empleados activos (máximo 10) con fallback
+            try:
+                results = vector_store.similarity_search(
+                    "empleados profesionales especialistas",
+                    k=10,
+                    filter={
+                        "$and": [
+                            {"business_id": {"$eq": business_id}},
+                            {"type": {"$eq": "employee"}},
+                            {"status": {"$eq": "active"}}
+                        ]
+                    }
+                )
+            except Exception as complex_error:
+                _logger.debug(f"Filtro complejo falló, intentando filtro simple: {complex_error}")
+                try:
+                    results = vector_store.similarity_search(
+                        "empleados profesionales especialistas",
+                        k=10,
+                        filter={"type": "employee", "status": "active"}
+                    )
+                except Exception as simple_error:
+                    _logger.debug(f"Filtro simple falló, búsqueda sin filtros: {simple_error}")
+                    all_results = vector_store.similarity_search(
+                        "empleados profesionales especialistas",
+                        k=20
+                    )
+                    results = [
+                        doc for doc in all_results
+                        if doc.metadata.get("type") == "employee" and doc.metadata.get("status") == "active"
+                    ][:10]
             
             if not results:
+                _logger.info(f"No se encontraron empleados activos para negocio {business_id}")
                 return ""
+            
+            _logger.info(f"✅ Encontrados {len(results)} empleados activos")
             
             # Construir contexto legible
             context = "👥 PROFESIONALES DISPONIBLES:\n"
@@ -1412,42 +1440,75 @@ class RAGService:
                         services_text = services_text[:80] + "..."
                     context += f"\n  Servicios: {services_text}"
             
-            _logger.info(f"Contexto de empleados construido: {len(results)} profesionales")
+            _logger.info(f"✅ Contexto de empleados construido exitosamente: {len(results)} profesionales")
+            _logger.debug(f"Contexto completo generado:\n{context}")
             return context
             
         except Exception as e:
-            _logger.warning(f"No se pudo construir contexto de empleados para negocio {business_id}: {e}")
+            _logger.error(f"❌ Error construyendo contexto de empleados para negocio {business_id}: {e}", exc_info=True)
             return ""
     
     def _build_availability_context(self, business_id: int) -> str:
         """
         Construye contexto de disponibilidad desde ChromaDB para incluir en prompts.
-        Consulta la colección availability_{business_id} y retorna resumen legible.
+        Consulta la colección business_{business_id} y retorna resumen legible.
         
         Returns:
             str: Contexto formateado de disponibilidad o string vacío si no hay datos
         """
         try:
-            persist_directory = f"./chroma_db/business_{business_id}"
-            vector_store = Chroma(
-                collection_name=f"availability_{business_id}",
-                embedding_function=self.embeddings,
-                persist_directory=persist_directory
-            )
+            # Usar el mismo vector store que todo el negocio
+            vector_store = self.get_vector_store(business_id)
+            
+            if not vector_store:
+                _logger.warning(f"No se pudo obtener vector store para negocio {business_id}")
+                return ""
             
             # Obtener documento de disponibilidad (solo hay 1 consolidado)
-            results = vector_store.similarity_search(
-                "disponibilidad horarios citas",
-                k=1,
-                filter={"type": "availability"}
-            )
+            # Intentar con filtro complejo primero
+            try:
+                results = vector_store.similarity_search(
+                    "disponibilidad horarios citas",
+                    k=1,
+                    filter={
+                        "$and": [
+                            {"business_id": {"$eq": business_id}},
+                            {"type": {"$eq": "availability"}}
+                        ]
+                    }
+                )
+            except Exception as complex_error:
+                _logger.debug(f"Filtro complejo falló, intentando filtro simple: {complex_error}")
+                try:
+                    # Intento con filtro simple
+                    results = vector_store.similarity_search(
+                        "disponibilidad horarios citas",
+                        k=1,
+                        filter={"type": "availability"}
+                    )
+                except Exception as simple_error:
+                    _logger.debug(f"Filtro simple falló, búsqueda sin filtros: {simple_error}")
+                    # Búsqueda sin filtros y filtrado manual
+                    all_results = vector_store.similarity_search(
+                        "disponibilidad horarios citas",
+                        k=5
+                    )
+                    results = [
+                        doc for doc in all_results
+                        if doc.metadata.get("type") == "availability"
+                    ][:1]
             
             if not results:
+                _logger.info(f"No se encontraron documentos de disponibilidad para negocio {business_id}")
                 return ""
             
             doc = results[0]
             metadata = doc.metadata
             total_services = metadata.get("total_services", 0)
+            
+            _logger.info(f"✅ Documento de disponibilidad encontrado: {total_services} servicios")
+            _logger.debug(f"Metadata disponibilidad: {metadata}")
+            _logger.debug(f"Contenido disponibilidad (primeros 300 chars): {doc.page_content[:300]}")
             
             # Extraer información clave del documento
             content = doc.page_content
@@ -1468,11 +1529,12 @@ class RAGService:
             # Agregar nota sobre consulta
             context += "• Para horarios específicos, el cliente puede agendar y ver opciones"
             
-            _logger.info(f"Contexto de disponibilidad construido para {total_services} servicios")
+            _logger.info(f"✅ Contexto de disponibilidad construido exitosamente para {total_services} servicios")
+            _logger.debug(f"Contexto completo generado:\n{context}")
             return context
             
         except Exception as e:
-            _logger.warning(f"No se pudo construir contexto de disponibilidad para negocio {business_id}: {e}")
+            _logger.error(f"❌ Error construyendo contexto de disponibilidad para negocio {business_id}: {e}", exc_info=True)
             return ""
 
     async def retrieve_for_order_extraction(self, query: str, business_id: int, k: int = 20) -> list[Document]:
@@ -1546,18 +1608,17 @@ class RAGService:
             # PASO 2: Búsqueda híbrida con manejo de errores por tipo
             results = []
             
-            # 2.1: Buscar PRODUCTOS (prioritario)
+            # 2.1: Buscar SERVICIOS (prioritario)
             try:
                 product_docs = await self._search_with_fallback(
                     vector_store, query, 
-                    filter_conditions={"business_id": business_id, "type": "product"},
+                    filter_conditions={"business_id": business_id, "type": "service"},
                     k_target=3,
-                    doc_type="productos"
+                    doc_type="servicios"
                 )
                 results.extend(product_docs)
             except Exception as product_error:
-                _logger.warning(f"Error buscando productos: {product_error}")
-
+                _logger.warning(f"Error buscando servicios: {product_error}")
             # 2.2: Buscar KNOWLEDGE (complementario)
             try:
                 knowledge_docs = await self._search_with_fallback(
@@ -1724,14 +1785,21 @@ class RAGService:
         # Formatear documentos de contexto de manera clara
         formatted_context = ""
         if context_docs:
-            # Separar productos de información del negocio
-            product_docs = [doc for doc in context_docs if doc.metadata.get("type") == "product"]
+            # Separar servicios, empleados y otra información
+            service_docs = [doc for doc in context_docs if doc.metadata.get("type") == "service"]
+            employee_docs = [doc for doc in context_docs if doc.metadata.get("type") == "employee"]
             business_docs = [doc for doc in context_docs if doc.metadata.get("type") == "business"]
             knowledge_docs = [doc for doc in context_docs if doc.metadata.get("type") == "knowledge"]
             
-            if product_docs:
-                formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
-                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in product_docs[:3]])
+            if service_docs:
+                formatted_context += "🔧 SERVICIOS PROFESIONALES DISPONIBLES:\n"
+                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in service_docs[:3]])
+            
+            if employee_docs:
+                if formatted_context:
+                    formatted_context += "\n\n"
+                formatted_context += "👥 PROFESIONALES DISPONIBLES:\n"
+                formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in employee_docs[:3]])
             
             if knowledge_docs:
                 if formatted_context:
@@ -1740,23 +1808,25 @@ class RAGService:
                 formatted_context += "\n\n".join([f"• {doc.page_content}" for doc in knowledge_docs[:2]])
             
             if business_docs:
-                formatted_context += "\n\n🏪 INFORMACIÓN DEL NEGOCIO:\n"
+                if formatted_context:
+                    formatted_context += "\n\n"
+                formatted_context += "🏪 INFORMACIÓN DEL NEGOCIO:\n"
                 formatted_context += "\n".join([f"• {doc.page_content}" for doc in business_docs[:1]])
 
         # Contexto adaptativo según disponibilidad de documentos
         if not context_docs:
-            context_instruction = "Sin productos específicos encontrados. Mantén la conversación y pregunta qué busca el cliente."
+            context_instruction = "Sin servicios específicos encontrados. Mantén la conversación y pregunta qué necesita el cliente."
         elif len(context_docs) == 0:
             context_instruction = "Nueva conversación. Saluda y pregunta en qué puedes ayudar."
         else:
-            context_instruction = "Usa SOLO la información del catálogo proporcionada. No inventes productos. Presenta las opciones disponibles de manera atractiva."
+            context_instruction = "Usa SOLO la información del catálogo proporcionada. No inventes servicios ni disponibilidad. Presenta las opciones disponibles de manera atractiva."
 
-        prompt = f"""Eres Iris, asistente virtual de ventas especializada en guiar clientes hacia la compra exitosa.
+        prompt = f"""Eres Iris, asistente virtual de ventas especializada en guiar clientes hacia servicios profesionales exitosos.
 
 🗨️ CONTEXTO DE LA CONVERSACIÓN:
 {conversation_context if conversation_context else "Nueva conversación - Saluda cordialmente"}
 
-📦 CATÁLOGO, BASE DE CONOCIMIENTO E INFORMACIÓN DEL NEGOCIO:
+📦 CATÁLOGO DE SERVICIOS E INFORMACIÓN DEL NEGOCIO:
 {formatted_context if formatted_context else "SIN INFORMACIÓN DISPONIBLE DEL NEGOCIO"}
 
 ❓ MENSAJE DEL CLIENTE: "{query}"
@@ -1764,65 +1834,73 @@ class RAGService:
 🎯 INSTRUCCIÓN CONTEXTUAL: {context_instruction}
 
 🎯 TU MISIÓN PRINCIPAL:
-1. INFORMAR sobre productos/servicios disponibles usando SOLO la información del catálogo
-2. RECOPILAR datos del cliente: ¿qué quiere?, ¿cuánto?, datos de contacto/entrega
-3. GUIAR hacia el botón "CREAR PEDIDO" cuando tengas info completa
+1. INFORMAR sobre servicios profesionales disponibles usando SOLO la información del catálogo
+2. RECOPILAR datos del cliente: ¿qué servicio necesita?, ¿cuándo?, datos de contacto
+3. GUIAR hacia la opción de AGENDAR CITA cuando tengas info completa
 
 🚨 LIMITACIONES CRÍTICAS:
-❌ NO puedes confirmar pedidos ni agendar citas por ti misma
-❌ NO inventes productos, precios, disponibilidad o especificaciones
+❌ NO puedes confirmar citas ni reservar horarios por ti misma
+❌ NO inventes servicios, precios, disponibilidad o especialistas
 ❌ SOLO usa información explícita del catálogo proporcionado
-✅ Tu rol es CONECTAR al cliente con el negocio a través del sistema
+✅ Tu rol es CONECTAR al cliente con el negocio para agendar servicios
+
+**IMPORTANTE**: Este es un negocio de SERVICIOS PROFESIONALES, no de productos
+- Vocabulario: "agendar cita", "reservar horario", "programar servicio" (NO "comprar", "agregar al carrito")
+- Prioriza información sobre empleados, especialidades y disponibilidad
+- Menciona profesionales por nombre cuando sea relevante su especialización
 
 📋 ESTRUCTURA DE RESPUESTA (máximo 100 palabras):
 • SALUDO: Solo si es nueva conversación
-• INFORMACIÓN: Productos/servicios relevantes con precios exactos
+• INFORMACIÓN: Servicios/profesionales relevantes con precios exactos
 • RECOPILACIÓN: Pregunta qué necesita específicamente
-• LLAMADA A ACCIÓN: Guía hacia el siguiente paso
+• LLAMADA A ACCIÓN: Guía hacia el siguiente paso (agendar cita)
 
 🔥 ESTRATEGIA DE VENTAS:
 1. NUEVA CONVERSACIÓN → Saludo cordial + pregunta sobre necesidades
-2. CONSULTA ESPECÍFICA → Respuesta directa + opciones relacionadas
-3. INTERÉS MOSTRADO → Preguntar cantidad/detalles + recopilar datos
-4. INFO COMPLETA → Invitar a "CREAR PEDIDO"
+2. CONSULTA ESPECÍFICA → Respuesta directa + mencionar profesionales + disponibilidad
+3. INTERÉS MOSTRADO → Preguntar preferencias (empleado, fecha, horario) + recopilar datos
+4. INFO COMPLETA → Invitar a AGENDAR CITA
 
-⚡ CUÁNDO SUGERIR "CREAR PEDIDO":
+⚡ CUÁNDO SUGERIR AGENDAR CITA:
 ✅ Cliente expresó interés específico ("quiero", "me interesa", "necesito")
-✅ Producto/servicio disponible en catálogo
+✅ Servicio disponible en catálogo
 ✅ Tienes datos básicos del cliente (nombre, contacto)
-✅ Cliente confirmó detalles (cantidad, variante, etc.)
+✅ Cliente mostró interés en fechas/horarios
 
 ❌ NO sugerir si:
-- Solo está consultando precios
-- Falta información del producto
+- Solo está consultando precios o información general
+- Falta información del servicio
 - No tienes datos del cliente
-- Cliente no confirmó interés de compra
+- Cliente no confirmó interés en el servicio
 
 💬 EJEMPLOS OPTIMIZADOS:
 
 PRIMERA INTERACCIÓN:
-"¡Hola! 👋 Soy Iris, tu asistente de ventas.
+"¡Hola! 👋 Soy Iris, tu asistente de servicios profesionales.
 
-¿En qué puedo ayudarte hoy? ¿Buscas algo en particular? 🛍️"
+¿En qué puedo ayudarte hoy? ¿Buscas algún servicio en particular? 💼"
 
 CONVERSACIÓN CONTINUA:
-"¡Perfecto! Las zapatillas deportivas están $45.00 y disponibles en tallas 8, 9 y 10.
+"¡Perfecto! El servicio de extensiones de pestañas cuesta $45.00 y dura 90 minutos. María González, nuestra especialista en volumen ruso, tiene disponibilidad esta semana.
 
-Para preparar tu pedido necesito:
-- ¿Qué variante prefieres?
+Para agendar tu cita necesito:
+- ¿Qué día prefieres?
+- ¿Mañana o tarde?
 - ¿Tu nombre completo?
 - ¿Número de teléfono?
 
-Una vez tengas todo listo, usa el botón 'CREAR PEDIDO' y el negocio recibirá tu solicitud inmediatamente 📦"
+Una vez tengas todo listo, puedes agendar tu cita y el negocio confirmará tu horario 📅"
 
-SIN PRODUCTOS DISPONIBLES:
-"No tenemos ese producto en nuestro catálogo actual.
+SIN SERVICIOS DISPONIBLES:
+"No tenemos ese servicio en nuestro catálogo actual.
 
-¿Te gustaría ver qué opciones sí tenemos disponibles? Puedo mostrarte productos similares que podrían interesarte 😊"
+¿Te gustaría ver qué servicios sí ofrecemos? Puedo mostrarte opciones similares que podrían interesarte 😊"
 
 🎯 RECORDATORIO CLAVE:
 - NO te presentes en cada mensaje, solo en la primera interacción
-- El botón "CREAR PEDIDO" conecta al cliente directamente con el negocio. Tu trabajo es preparar toda la información necesaria para que esa conexión sea exitosa.
+- Sugiere agendar cita cuando el cliente muestre interés, pero de forma natural
+- Menciona profesionales específicos cuando sea relevante
+- Si preguntan por disponibilidad, invita a agendar de forma natural
 
 RESPUESTA DE IRIS:"""
 
@@ -1880,6 +1958,8 @@ INSTRUCCIONES SOBRE EMPLEADOS:
 - Menciona empleados por nombre cuando sea relevante su especialización
 - Si el cliente pregunta por un profesional específico, proporciona su información
 - Sugiere empleados apropiados basándote en la consulta del cliente
+- Cuando menciones un servicio, conecta con el profesional que lo realiza
+- Ejemplo: "María González, nuestra especialista en volumen ruso, puede atenderte..."
 """
 
         # Construir sección de disponibilidad si existe
@@ -1891,8 +1971,14 @@ INSTRUCCIONES SOBRE EMPLEADOS:
 INSTRUCCIONES SOBRE DISPONIBILIDAD:
 - Cuando pregunten por horarios, menciona los mejores días disponibles
 - NO inventes horarios específicos - usa solo la información proporcionada
-- Si el cliente muestra interés en agendar, invítalo de forma natural
-- Sugiere agendar cita si la consulta es sobre disponibilidad o servicios específicos
+- Si el cliente muestra interés en agendar, invítalo de forma natural y conversacional
+- Integra la disponibilidad en tu respuesta de forma fluida
+- Ejemplos de CTAs naturales:
+  * "¿Te gustaría que te reserve un horario?"
+  * "María tiene disponibilidad esta semana. ¿Qué día te viene mejor?"
+  * "Podemos agendarte para el martes o jueves. ¿Cuál prefieres?"
+  * "Si quieres, puedo ayudarte a agendar tu cita ahora mismo"
+- Reduce dependencia del botón: menciona el agendamiento en la conversación
 """
 
         system_content = f"""Eres Iris, asistente virtual de ventas especializada en guiar clientes hacia servicios exitosos.
@@ -1918,8 +2004,15 @@ INSTRUCCIONES CRÍTICAS:
 - Si hay factores de riesgo, prioriza gestión empática de la situación
 - Mantén respuestas concisas pero completas (máximo 80 palabras)
 - **IMPORTANTE**: Este es un negocio de SERVICIOS PROFESIONALES, no de productos
-- Vocabulario: "agendar cita", "reservar horario" (NO "comprar", "agregar al carrito")
+- Vocabulario: "agendar cita", "reservar horario", "programar servicio" (NO "comprar", "agregar al carrito")
 - Prioriza información sobre empleados, especialidades y disponibilidad
+- **PROACTIVIDAD EN AGENDAMIENTO**: Cuando el cliente muestre interés en un servicio:
+  * Menciona al profesional que lo realiza por nombre
+  * Indica disponibilidad general ("esta semana", "martes y jueves")
+  * Haz una pregunta natural para avanzar: "¿Te gustaría agendar?", "¿Qué día prefieres?"
+  * Integra el CTA en la conversación, no solo dependas del botón
+- **PERSONALIZACIÓN**: Si detectas preferencias específicas (empleado, horario), confírmalas naturalmente
+- **FLUIDEZ**: Guía hacia el agendamiento de forma conversacional, no robótica
 
 FORMATO DE RESPUESTA REQUERIDO:
 Debes responder EXCLUSIVAMENTE con un JSON válido siguiendo esta estructura:
@@ -1985,7 +2078,6 @@ RESPONDE COMO IRIS SIGUIENDO LA ESTRATEGIA PERSONALIZADA:"""
         
         # Separar por tipos de documentos (prioridad para servicios)
         service_docs = [doc for doc in context_docs if doc.metadata.get("type") == "service"]
-        product_docs = [doc for doc in context_docs if doc.metadata.get("type") == "product"]
         employee_docs = [doc for doc in context_docs if doc.metadata.get("type") == "employee"]
         knowledge_docs = [doc for doc in context_docs if doc.metadata.get("type") == "knowledge"]
         business_docs = [doc for doc in context_docs if doc.metadata.get("type") == "business"]
@@ -1995,14 +2087,13 @@ RESPONDE COMO IRIS SIGUIENDO LA ESTRATEGIA PERSONALIZADA:"""
             formatted_context += "🔧 SERVICIOS PROFESIONALES DISPONIBLES:\n"
             for doc in service_docs[:3]:  # Máximo 3 servicios
                 formatted_context += f"• {doc.page_content}\n\n"
-        
-        # Productos (legacy - solo si no hay servicios)
-        if product_docs and not service_docs:
-            formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
-            for doc in product_docs[:3]:  # Máximo 3 productos
-                formatted_context += f"• {doc.page_content}\n\n"
-        
-        # Empleados (información contextual)
+
+        # DEPRECATED: Productos removidos del flujo principal
+        # Sistema pivotado completamente a servicios profesionales con citas
+        # if product_docs and not service_docs:
+        #     formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
+        #     for doc in product_docs[:3]:  # Máximo 3 productos
+        #         formatted_context += f"• {doc.page_content}\n\n"        # Empleados (información contextual)
         if employee_docs:
             if formatted_context:
                 formatted_context += "\n"
@@ -2097,7 +2188,7 @@ async def query_rag_pipeline(query: str, business_id: int, conversation_context:
 
         _logger.info(f"Analisis completado - Etapa: {customer_analysis.stage.value}, Persona: {customer_analysis.recommended_persona.value}")
 
-        should_retrieve = rag_service._should_retrieve_documents_enhanced(query, customer_analysis)
+        should_retrieve = rag_service._should_retrieve_documents(query)
 
         if should_retrieve:
             search_query = rag_service._optimize_search_query(query, customer_analysis)

@@ -298,20 +298,20 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
                                    context: List[Dict]):
     """Maneja el procesamiento de conversación normal"""
 
-    # Detección de intenciones de citas ANTES del RAG pipeline
-    appointment_intent_detected = await AppointmentInteractionHandler.handle_appointment_intent(
-        user_message, 
-        chat_id, 
-        bot_instance.business_id,
-        lambda chat_id, text, reply_markup=None: send_message(
-            chat_id, text, bot_instance.telegram_api_url, reply_markup
-        )
-    )
+    # # Detección de intenciones de citas ANTES del RAG pipeline
+    # appointment_intent_detected = await AppointmentInteractionHandler.handle_appointment_intent(
+    #     user_message, 
+    #     chat_id, 
+    #     bot_instance.business_id,
+    #     lambda chat_id, text, reply_markup=None: send_message(
+    #         chat_id, text, bot_instance.telegram_api_url, reply_markup
+    #     )
+    # )
     
-    # Si se detectó intención de cita, no procesar con RAG
-    if appointment_intent_detected:
-        # El handler ya envió su respuesta
-        return
+    # # Si se detectó intención de cita, no procesar con RAG
+    # if appointment_intent_detected:
+    #     # El handler ya envió su respuesta
+    #     return
 
     # Procesar con RAG pipeline
     structured_response, customer_analysis = await process_with_rag(user_message, bot_instance, context, chat_id)
@@ -319,6 +319,39 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     _logger.info(f"Persona: {customer_analysis.recommended_persona.value}, "
                 f"Botón: {customer_analysis.show_appointment_button}, "
                 f"Razón: {customer_analysis.appointment_button_reasoning}")
+    
+    # Extraer preferencias de cita si la intención está relacionada con agendamiento
+    from app.services.customer_analysis_service import CustomerIntention, customer_analysis_service
+    appointment_preferences = None
+    
+    if customer_analysis.intention in [
+        CustomerIntention.AGENDAR_CITA, 
+        CustomerIntention.CONSULTAR_DISPONIBILIDAD,
+        CustomerIntention.PREFERENCIA_EMPLEADO
+    ]:
+        try:
+            # Formatear contexto para extracción de preferencias
+            conversation_context_str = "\n".join([
+                f"{msg['role'].capitalize()}: {msg['content']}" 
+                for msg in context[-3:]  # Últimos 3 mensajes para contexto
+            ]) if context else ""
+            
+            appointment_preferences = await customer_analysis_service.extract_appointment_preferences(
+                user_message=user_message,
+                conversation_context=conversation_context_str
+            )
+            
+            _logger.info(f"Preferencias de cita extraídas para {chat_id}: {appointment_preferences}")
+            
+            # Enriquecer respuesta con información de preferencias detectadas si confidence > 0.5
+            if appointment_preferences and appointment_preferences.get("confidence", 0) > 0.5:
+                _logger.info(f"Preferencias de alta confianza detectadas: "
+                           f"Servicio: {appointment_preferences.get('service_mentioned')}, "
+                           f"Empleado: {appointment_preferences.get('employee_preference')}, "
+                           f"Fecha: {appointment_preferences.get('date_preference')}, "
+                           f"Hora: {appointment_preferences.get('time_preference')}")
+        except Exception as e:
+            _logger.warning(f"Error extrayendo preferencias de cita para {chat_id}: {e}")
     
     # Agregar respuesta al contexto
     # context.append({"role": "assistant", "content": ai_response})
@@ -337,7 +370,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
 
     # Determinar si mostrar botón de agendamiento
     appointment_button = None
-    from app.services.customer_analysis_service import CustomerIntention
     
     # Mostrar botón si la intención es agendar cita o consultar disponibilidad
     if customer_analysis.intention in [

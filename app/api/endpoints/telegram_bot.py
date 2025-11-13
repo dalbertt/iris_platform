@@ -67,8 +67,8 @@ async def clear_telegram_context(
             )
         
         # También limpiar modos especiales (pedido manual y orden pendiente)
-        conversation_context_service.set_manual_order_mode(chat_id, False)
-        conversation_context_service.clear_pending_order(chat_id)
+        # conversation_context_service.set_manual_order_mode(chat_id, False)
+        # conversation_context_service.clear_pending_order(chat_id)
         
         _logger.info(f"Contexto limpiado para chat {chat_id} en negocio {business_id}")
         
@@ -121,14 +121,14 @@ async def get_telegram_context(
                 ttl_info["conversation_ttl_hours"] = round(context_ttl / 3600, 2) if context_ttl > 0 else None
                 
                 # TTL del modo pedido manual
-                order_mode_key = f"manual_order_mode:{chat_id}"
-                order_mode_ttl = conversation_context_service.redis_client.ttl(order_mode_key)
-                ttl_info["order_mode_ttl_seconds"] = order_mode_ttl if order_mode_ttl > 0 else None
+                # order_mode_key = f"manual_order_mode:{chat_id}"
+                # order_mode_ttl = conversation_context_service.redis_client.ttl(order_mode_key)
+                # ttl_info["order_mode_ttl_seconds"] = order_mode_ttl if order_mode_ttl > 0 else None
                 
-                # TTL de orden pendiente
-                pending_order_key = f"pending_order:{chat_id}"
-                pending_order_ttl = conversation_context_service.redis_client.ttl(pending_order_key)
-                ttl_info["pending_order_ttl_seconds"] = pending_order_ttl if pending_order_ttl > 0 else None
+                # # TTL de orden pendiente
+                # pending_order_key = f"pending_order:{chat_id}"
+                # pending_order_ttl = conversation_context_service.redis_client.ttl(pending_order_key)
+                # ttl_info["pending_order_ttl_seconds"] = pending_order_ttl if pending_order_ttl > 0 else None
             except Exception as e:
                 _logger.warning(f"Error obteniendo TTL: {e}")
         
@@ -139,15 +139,15 @@ async def get_telegram_context(
                 "messages_count": len(context_messages),
                 **ttl_info
             } if context_messages else None,
-            "order_mode": {
-                "active": stats["is_manual_order_mode"],
-                "ttl_seconds": ttl_info.get("order_mode_ttl_seconds")
-            },
-            "pending_order": {
-                "order_id": stats["pending_order_id"],
-                "has_pending": stats["has_pending_order"],
-                "ttl_seconds": ttl_info.get("pending_order_ttl_seconds")
-            }
+            # "order_mode": {
+            #     "active": stats["is_manual_order_mode"],
+            #     "ttl_seconds": ttl_info.get("order_mode_ttl_seconds")
+            # },
+            # "pending_order": {
+            #     "order_id": stats["pending_order_id"],
+            #     "has_pending": stats["has_pending_order"],
+            #     "ttl_seconds": ttl_info.get("pending_order_ttl_seconds")
+            # }
         }
         
         return {
@@ -157,8 +157,8 @@ async def get_telegram_context(
             "chat_id": chat_id,
             "context": context_data,
             "has_active_conversation": bool(context_messages),
-            "is_in_order_mode": stats["is_manual_order_mode"],
-            "has_pending_order": stats["has_pending_order"]
+            # "is_in_order_mode": stats["is_manual_order_mode"],
+            # "has_pending_order": stats["has_pending_order"]
         }
         
     except Exception as e:
