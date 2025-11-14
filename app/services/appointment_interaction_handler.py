@@ -143,29 +143,14 @@ class AppointmentInteractionHandler:
                 else:
                     intro = "😊 ¡Perfecto! Te ayudo a agendar una cita. Primero, elige el servicio que te interesa:"
                 
-                # Crear botones inline para servicios
-                keyboard = []
-                for service in services[:10]:  # Límite de 10 servicios para no sobrecargar
-                    duration_text = f" ({service.duration_minutes}min)" if service.duration_minutes else ""
-                    price_text = f" - ${service.price}" if service.price else ""
-                    button_text = f"{service.name}{duration_text}{price_text}"
-                    
-                    # Limitar longitud del texto del botón
-                    if len(button_text) > 40:
-                        button_text = button_text[:37] + "..."
-                    
-                    keyboard.append([{
-                        "text": button_text,
-                        "callback_data": f"apt_service_{service.id}"
-                    }])
+                # 🆕 REFACTOR: Usar AppointmentUIBuilder para construir botones de servicios
+                from app.services.appointment_ui_builder import AppointmentUIBuilder
                 
-                # Botón para cancelar
-                keyboard.append([{
-                    "text": "❌ Cancelar",
-                    "callback_data": "apt_cancel"
-                }])
-                
-                reply_markup = {"inline_keyboard": keyboard}
+                reply_markup = AppointmentUIBuilder.build_service_selection_buttons(
+                    services=services,
+                    business_id=business_id,
+                    max_services=10
+                )
                 
                 await send_message_func(
                     chat_id, 
@@ -347,6 +332,7 @@ class AppointmentInteractionHandler:
             from ..models import Service, EmployeeService, Employee
             from ..models.employee import EmployeeStatus
             from sqlalchemy.orm import joinedload
+            from app.services.appointment_ui_builder import AppointmentUIBuilder
             
             db_gen = get_database()
             db = next(db_gen)
@@ -385,48 +371,12 @@ class AppointmentInteractionHandler:
                     f"¿Con quién prefieres agendar?"
                 )
                 
-                keyboard = []
-                
-                # Botón para "Cualquier profesional disponible" (auto-asignación)
-                if len(employee_services) > 1:
-                    keyboard.append([{
-                        "text": "✨ El primero disponible (más rápido)",
-                        "callback_data": f"apt_employee_any_{service_id}"
-                    }])
-                
-                # Botones para cada empleado
-                for emp_service in employee_services:
-                    employee = emp_service.employee
-                    
-                    # Construir texto del botón con expertise level
-                    expertise_emoji = {
-                        "JUNIOR": "🌱",
-                        "INTERMEDIATE": "⭐",
-                        "ADVANCED": "⭐⭐",
-                        "EXPERT": "⭐⭐⭐",
-                        "MASTER": "👑"
-                    }
-                    
-                    expertise = expertise_emoji.get(emp_service.expertise_level, "⭐")
-                    
-                    button_text = f"{expertise} {employee.full_name}"
-                    
-                    # Añadir especialización si existe
-                    if employee.specialization:
-                        button_text += f" - {employee.specialization[:20]}"
-                    
-                    keyboard.append([{
-                        "text": button_text,
-                        "callback_data": f"apt_employee_{employee.id}_{service_id}"
-                    }])
-                
-                # Botón para volver
-                keyboard.append([{
-                    "text": "⬅️ Volver a servicios",
-                    "callback_data": "apt_back_services"
-                }])
-                
-                reply_markup = {"inline_keyboard": keyboard}
+                # 🆕 REFACTOR: Usar AppointmentUIBuilder para construir botones de empleados
+                reply_markup = AppointmentUIBuilder.build_employee_selection_buttons(
+                    employee_services=employee_services,
+                    service_id=service_id,
+                    include_any_option=len(employee_services) > 1  # Solo si hay múltiples opciones
+                )
                 
                 await send_message_func(chat_id, message, reply_markup)
                 
@@ -486,43 +436,16 @@ class AppointmentInteractionHandler:
                         f"📅 Elige la fecha que prefieras:"
                     )
                 
-                # Mostrar próximos 7 días como opciones
-                keyboard = []
-                today = datetime.now(timezone.utc)
+                # 🆕 REFACTOR: Usar AppointmentUIBuilder para construir botones de fechas
+                from app.services.appointment_ui_builder import AppointmentUIBuilder
                 
-                day_names_es = {
-                    'Monday': 'Lunes', 'Tuesday': 'Martes', 'Wednesday': 'Miércoles',
-                    'Thursday': 'Jueves', 'Friday': 'Viernes', 'Saturday': 'Sábado', 'Sunday': 'Domingo'
-                }
-                
-                # Generar próximos 7 días
-                for i in range(7):
-                    date = today + timedelta(days=i+1)  # Empezar desde mañana
-                    date_str = date.strftime('%Y-%m-%d')
-                    day_name = date.strftime('%A')
-                    day_name_es = day_names_es.get(day_name, day_name)
-                    
-                    # Verificar si hay disponibilidad para esta fecha
-                    # (Opcional: podríamos filtrar días sin disponibilidad)
-                    
-                    button_text = f"{day_name_es} {date.strftime('%d/%m')}"
-                    
-                    # Callback data incluye employee_id (o "any")
-                    emp_param = str(employee_id) if employee_id else "any"
-                    callback_data = f"apt_date_{date_str}_{service_id}_{emp_param}"
-                    
-                    keyboard.append([{
-                        "text": button_text,
-                        "callback_data": callback_data
-                    }])
-                
-                # Botón para volver a selección de empleado
-                keyboard.append([{
-                    "text": "⬅️ Cambiar profesional",
-                    "callback_data": f"apt_service_{service_id}"
-                }])
-                
-                reply_markup = {"inline_keyboard": keyboard}
+                emp_param = str(employee_id) if employee_id else "any"
+                reply_markup = AppointmentUIBuilder.build_date_selection_buttons(
+                    service_id=service_id,
+                    employee_id=emp_param,
+                    days_ahead=7,
+                    start_offset=1  # Empezar desde mañana
+                )
                 
                 await send_message_func(chat_id, message, reply_markup)
                 
@@ -637,29 +560,10 @@ class AppointmentInteractionHandler:
                     await send_message_func(chat_id, message, reply_markup)
                     return
                 
-                # Agrupar slots por turno (mañana/tarde/noche)
-                def get_shift(time_str):
-                    """Determina el turno basado en la hora"""
-                    hour = int(time_str.split(':')[0])
-                    if hour < 12:
-                        return "mañana", 1
-                    elif hour < 18:
-                        return "tarde", 2
-                    else:
-                        return "noche", 3
+                # 🆕 REFACTOR: Usar AppointmentUIBuilder para construir botones de horarios
+                from app.services.appointment_ui_builder import AppointmentUIBuilder
                 
-                slots_by_shift = {}
-                for slot in all_slots:
-                    shift_name, shift_order = get_shift(slot["time"])
-                    if shift_name not in slots_by_shift:
-                        slots_by_shift[shift_name] = {"order": shift_order, "slots": []}
-                    slots_by_shift[shift_name]["slots"].append(slot)
-                
-                # Ordenar slots dentro de cada turno
-                for shift_data in slots_by_shift.values():
-                    shift_data["slots"].sort(key=lambda x: x["time"])
-                
-                # Construir mensaje
+                # Formatear día en español
                 day_names_es = {
                     'Monday': 'Lunes', 'Tuesday': 'Martes', 'Wednesday': 'Miércoles',
                     'Thursday': 'Jueves', 'Friday': 'Viernes', 'Saturday': 'Sábado', 'Sunday': 'Domingo'
@@ -672,52 +576,14 @@ class AppointmentInteractionHandler:
                     f"Elige el horario que prefieras:"
                 )
                 
-                keyboard = []
-                
-                # Añadir slots agrupados por turno
-                shift_emoji = {"mañana": "🌅", "tarde": "☀️", "noche": "🌙"}
-                
-                for shift_name in sorted(slots_by_shift.keys(), key=lambda x: slots_by_shift[x]["order"]):
-                    shift_data = slots_by_shift[shift_name]
-                    
-                    # Header del turno (solo si hay múltiples turnos)
-                    if len(slots_by_shift) > 1:
-                        keyboard.append([{
-                            "text": f"{shift_emoji.get(shift_name, '')} {shift_name.upper()}",
-                            "callback_data": "noop"  # No hace nada, solo visual
-                        }])
-                    
-                    # Botones de horarios (máximo 3 por fila)
-                    row = []
-                    for i, slot in enumerate(shift_data["slots"][:12]):  # Max 12 slots por turno
-                        emp_param = str(slot["employee_id"])
-                        slot_param = str(slot["slot_id"])
-                        
-                        button_text = f"🕒 {slot['time']}"
-                        
-                        # Si hay múltiples empleados, mostrar nombre
-                        if len(slots_data["employees"]) > 1 and not employee_id:
-                            button_text += f" ({slot['employee_name'].split()[0]})"
-                        
-                        callback_data = f"apt_time_{date_str}_{service_id}_{emp_param}_{slot_param}"
-                        
-                        row.append({
-                            "text": button_text,
-                            "callback_data": callback_data
-                        })
-                        
-                        # Añadir fila cada 3 botones
-                        if len(row) == 3 or i == len(shift_data["slots"]) - 1:
-                            keyboard.append(row)
-                            row = []
-                
-                # Botón para volver
-                keyboard.append([{
-                    "text": "⬅️ Cambiar fecha",
-                    "callback_data": f"apt_employee_{employee_id if employee_id else 'any'}_{service_id}"
-                }])
-                
-                reply_markup = {"inline_keyboard": keyboard}
+                emp_param = str(employee_id) if employee_id else "any"
+                reply_markup = AppointmentUIBuilder.build_time_selection_buttons(
+                    slots=all_slots,
+                    date_str=date_str,
+                    service_id=service_id,
+                    employee_id=emp_param,
+                    group_by_shift=True  # Agrupar por mañana/tarde/noche
+                )
                 
                 await send_message_func(chat_id, message, reply_markup)
                 
@@ -837,28 +703,16 @@ class AppointmentInteractionHandler:
                 message += f"🕐 **Hora:** {slot.slot_time.strftime('%H:%M')}\n\n"
                 message += "¿Todo listo para confirmar tu cita? 😊"
                 
-                # Crear botones de confirmación
-                # Formato: apt_confirm_{service_id}_{employee_id}_{slot_id}_{date_str}
-                keyboard = [
-                    [{
-                        "text": "✅ Sí, confirmar cita",
-                        "callback_data": f"apt_confirm_{service_id}_{employee_id}_{slot_id}_{date_str}"
-                    }],
-                    [{
-                        "text": "⬅️ Cambiar horario",
-                        "callback_data": f"apt_date_{date_str}_{service_id}_{employee_id}"
-                    }],
-                    [{
-                        "text": "👥 Cambiar profesional",
-                        "callback_data": f"apt_service_{service_id}"
-                    }],
-                    [{
-                        "text": "❌ Cancelar",
-                        "callback_data": "apt_cancel"
-                    }]
-                ]
+                # 🆕 REFACTOR: Usar AppointmentUIBuilder para construir botones de confirmación
+                from app.services.appointment_ui_builder import AppointmentUIBuilder
                 
-                reply_markup = {"inline_keyboard": keyboard}
+                reply_markup = AppointmentUIBuilder.build_confirmation_buttons(
+                    service_id=service_id,
+                    employee_id=employee_id,
+                    slot_id=slot_id,
+                    date_str=date_str
+                )
+                
                 await send_message_func(chat_id, message, reply_markup)
                 
             finally:

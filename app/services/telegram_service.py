@@ -296,108 +296,119 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
 
 async def handle_normal_conversation(user_message: str, chat_id: int, bot_instance: BotInstance, 
                                    context: List[Dict]):
-    """Maneja el procesamiento de conversación normal"""
-
-    # # Detección de intenciones de citas ANTES del RAG pipeline
-    # appointment_intent_detected = await AppointmentInteractionHandler.handle_appointment_intent(
-    #     user_message, 
-    #     chat_id, 
-    #     bot_instance.business_id,
-    #     lambda chat_id, text, reply_markup=None: send_message(
-    #         chat_id, text, bot_instance.telegram_api_url, reply_markup
-    #     )
-    # )
+    """Maneja el procesamiento de conversación normal con sistema unificado"""
     
-    # # Si se detectó intención de cita, no procesar con RAG
-    # if appointment_intent_detected:
-    #     # El handler ya envió su respuesta
-    #     return
-
-    # Procesar con RAG pipeline
-    structured_response, customer_analysis = await process_with_rag(user_message, bot_instance, context, chat_id)
-    _logger.info(f"Respuesta AI para {chat_id}: {structured_response}")
-    _logger.info(f"Persona: {customer_analysis.recommended_persona.value}, "
-                f"Botón: {customer_analysis.show_appointment_button}, "
-                f"Razón: {customer_analysis.appointment_button_reasoning}")
+    # IMPORTAR AQUÍ PARA EVITAR CIRCULAR IMPORT
+    from app.services.unified_conversation_service import unified_conversation_service
+    from app.services.appointment_button_resolver import appointment_button_resolver
+    from app.services.rag_service import rag_service
     
-    # Extraer preferencias de cita si la intención está relacionada con agendamiento
-    from app.services.customer_analysis_service import CustomerIntention, customer_analysis_service
-    appointment_preferences = None
+    # Formatear contexto para el servicio unificado
+    conversation_context = conversation_context_service.get_formatted_context(
+        chat_id=chat_id,
+        max_messages=5
+    ) if context else ""
     
-    if customer_analysis.intention in [
-        CustomerIntention.AGENDAR_CITA, 
-        CustomerIntention.CONSULTAR_DISPONIBILIDAD,
-        CustomerIntention.PREFERENCIA_EMPLEADO
-    ]:
-        try:
-            # Formatear contexto para extracción de preferencias
-            conversation_context_str = "\n".join([
-                f"{msg['role'].capitalize()}: {msg['content']}" 
-                for msg in context[-3:]  # Últimos 3 mensajes para contexto
-            ]) if context else ""
-            
-            appointment_preferences = await customer_analysis_service.extract_appointment_preferences(
-                user_message=user_message,
-                conversation_context=conversation_context_str
-            )
-            
-            _logger.info(f"Preferencias de cita extraídas para {chat_id}: {appointment_preferences}")
-            
-            # Enriquecer respuesta con información de preferencias detectadas si confidence > 0.5
-            if appointment_preferences and appointment_preferences.get("confidence", 0) > 0.5:
-                _logger.info(f"Preferencias de alta confianza detectadas: "
-                           f"Servicio: {appointment_preferences.get('service_mentioned')}, "
-                           f"Empleado: {appointment_preferences.get('employee_preference')}, "
-                           f"Fecha: {appointment_preferences.get('date_preference')}, "
-                           f"Hora: {appointment_preferences.get('time_preference')}")
-        except Exception as e:
-            _logger.warning(f"Error extrayendo preferencias de cita para {chat_id}: {e}")
-    
-    # Agregar respuesta al contexto
-    # context.append({"role": "assistant", "content": ai_response})
-     # Extraer contenido completo para el contexto (concatenar todos los mensajes)
-    full_response_content = ""
-    if isinstance(structured_response, dict) and "messages" in structured_response:
-        full_response_content = " ".join([
-            msg.get("content", "") for msg in structured_response["messages"]
+    # Si no hay contexto previo, formatear manualmente los últimos mensajes
+    if not conversation_context and context:
+        conversation_context = "\n".join([
+            f"{msg['role'].capitalize()}: {msg['content']}" 
+            for msg in context[-5:]
         ])
-    else:
-        # Fallback si no es estructura válida
-        full_response_content = str(structured_response)
+    
+    # Recuperar documentos de ChromaDB (si aplica)
+    retrieved_documents = []
+    try:
+        # Solo recuperar documentos si el mensaje no es saludo/despedida
+        if rag_service._should_retrieve_documents(user_message):
+            # 🆕 ENRIQUECER QUERY: Combinar mensaje actual + contexto conversacional reciente
+            # Esto mejora la relevancia de la búsqueda vectorial
+            search_query = user_message
+            
+            if conversation_context:
+                # Agregar últimos 2-3 mensajes del contexto para enriquecer la búsqueda
+                context_lines = conversation_context.strip().split('\n')
+                recent_context = ' '.join(context_lines[-6:])  # Últimas 3 interacciones (user + assistant)
+                search_query = f"{recent_context} {user_message}"
+                _logger.info(f"Query enriquecida con contexto: '{search_query[:100]}...'")
+            
+            retrieved_documents = await rag_service.retrieve_from_vector_db(
+                search_query, 
+                bot_instance.business_id,
+                k=10  # Aumentado para incluir: services(3) + availability(2) + employees(2) + knowledge(2) + business(1)
+            )
+            _logger.info(f"Documentos recuperados de ChromaDB: {len(retrieved_documents)} para búsqueda enriquecida")
+            
+            # Logging detallado de tipos de documentos recuperados
+            if retrieved_documents:
+                doc_types = {}
+                for doc in retrieved_documents:
+                    doc_type = doc.metadata.get('type', 'unknown')
+                    doc_types[doc_type] = doc_types.get(doc_type, 0) + 1
+                _logger.info(f"Tipos de documentos recuperados: {doc_types}")
+            else:
+                _logger.warning(f"⚠️ NO se recuperaron documentos de ChromaDB para la query")
+    except Exception as e:
+        _logger.warning(f"Error recuperando documentos de RAG para {chat_id}: {e}")
+    
+    # 🆕 PROCESAMIENTO UNIFICADO: Una sola llamada LLM que retorna análisis + respuesta + decisión UI
+    unified_response = await unified_conversation_service.process_message(
+        user_message=user_message,
+        conversation_context=conversation_context,
+        business_id=bot_instance.business_id,
+        chat_id=chat_id,
+        retrieved_documents=retrieved_documents
+    )
+    
+    _logger.info(f"Respuesta unificada para {chat_id}:")
+    _logger.info(f"  • Etapa: {unified_response.stage}")
+    _logger.info(f"  • Intención: {unified_response.intention}")
+    _logger.info(f"  • Persona: {unified_response.persona}")
+    _logger.info(f"  • Acción UI: {unified_response.ui_action_type}")
+    _logger.info(f"  • Servicio mencionado: {unified_response.ui_service_name or 'N/A'}")
+    
+    # Extraer contenido completo para el contexto (concatenar todos los mensajes)
+    # La estructura es: unified_response.messages es una lista de dicts
+    full_response_content = " ".join([
+        msg["content"] for msg in unified_response.messages
+    ])
     
     # Agregar respuesta completa al contexto
     context.append({"role": "assistant", "content": full_response_content})
 
-    # Determinar si mostrar botón de agendamiento
+    # 🆕 RESOLVER ACCIÓN UI: Convertir decisión del LLM en botones concretos
     appointment_button = None
     
-    # Mostrar botón si la intención es agendar cita o consultar disponibilidad
-    if customer_analysis.intention in [
-        CustomerIntention.AGENDAR_CITA, 
-        CustomerIntention.CONSULTAR_DISPONIBILIDAD,
-        CustomerIntention.PREFERENCIA_EMPLEADO
-    ]:
-        appointment_button = create_appointment_button()
-        _logger.info(f"Mostrando botón AGENDAR CITA para {chat_id} - Intención: {customer_analysis.intention.value}")
+    if unified_response.ui_action_type != "none":
+        try:
+            appointment_button = await appointment_button_resolver.resolve_ui_action_to_buttons(
+                ui_action_type=unified_response.ui_action_type,
+                business_id=bot_instance.business_id,
+                service_id=unified_response.ui_service_id,
+                service_name=unified_response.ui_service_name,
+                # employee_id=unified_response.ui_action.employee_id
+            )
+            _logger.info(f"Botones de cita resueltos para {chat_id}: {unified_response.ui_action_type}")
+        except Exception as e:
+            _logger.error(f"Error resolviendo botones para {chat_id}: {e}")
+            # Fallback: Usar botón genérico si falla la resolución
+            if unified_response.ui_fallback_text:
+                _logger.info(f"Usando mensaje fallback: {unified_response.ui_fallback_text}")
     
     # Enviar mensajes divididos con timing natural
     try:
-        if isinstance(structured_response, dict) and "messages" in structured_response:
-            await send_structured_conversational_messages(
-                chat_id=chat_id,
-                structured_response=structured_response,
-                telegram_api_url=bot_instance.telegram_api_url,
-                reply_markup=appointment_button  # Agregar botón de agendamiento si aplica
-            )
-        else:
-            # Fallback a método legacy si la respuesta no está estructurada
-            _logger.warning(f"Respuesta no estructurada para {chat_id}, usando método legacy")
-            await send_conversational_messages(
-                chat_id=chat_id,
-                text=str(structured_response),
-                telegram_api_url=bot_instance.telegram_api_url,
-                typing_delay=0.6
-            )
+        # 🆕 CONVERSIÓN: UnifiedResponse → estructura de mensajes para envío
+        # unified_response.messages ya es una lista de dicts con la estructura correcta
+        structured_response = {
+            "messages": unified_response.messages  # Ya viene con content, type, delay_seconds
+        }
+        
+        await send_structured_conversational_messages(
+            chat_id=chat_id,
+            structured_response=structured_response,
+            telegram_api_url=bot_instance.telegram_api_url,
+            reply_markup=appointment_button  # Agregar botones de cita si el LLM decidió mostrarlos
+        )
     except Exception as e:
         _logger.error(f"Error enviando respuesta estructurada a {chat_id}: {e}")
         # Fallback de emergencia
@@ -406,13 +417,7 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
             "Disculpa, hubo un problema procesando tu consulta. ¿Podrías intentar de nuevo?", 
             bot_instance.telegram_api_url
         )
-    # await send_conversational_messages(
-    #     chat_id=chat_id, 
-    #     text=ai_response, 
-    #     telegram_api_url=bot_instance.telegram_api_url,
-    #     reply_markup=order_button,
-    #     typing_delay=0.6  # Más rápido para negocio ágil
-    # )
+
 
 
 async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict], chat_id: int) -> tuple[dict, CustomerAnalysis]:

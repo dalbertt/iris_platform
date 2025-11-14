@@ -1,3 +1,5 @@
+El siguiente archivo tiene varios documentos almacenados en ChromaDB. Aqui se colocaron uno debajo de otro separados por ======
+
 👤 PROFESIONAL: Wendy Wendy - Lashista
 🔧 SERVICIOS QUE PRESTA:
   • Extensiones de pestañas (EXPERT) - $10.00, 60min
@@ -8,6 +10,8 @@
 ⭐ ESTADO: ACTIVO
 📞 Contacto: +56912345678
 
+===================================================================
+
 👤 PROFESIONAL: Gretel Gretel - Facialista
 🔧 SERVICIOS QUE PRESTA:
   • Dermoabrasión (EXPERT) - $10.00, 45min
@@ -17,6 +21,8 @@
 📅 DISPONIBILIDAD: Martes a las 09:00. Además: Lunes a las 11:00; Lunes a las 15:00
 ⭐ ESTADO: ACTIVO
 📞 Contacto: +56998571537
+
+====================================================================
 
 🔧 SERVICIO: Extensiones de pestañas
 💰 Precio: $10.00
@@ -32,6 +38,8 @@
 📞 IMPORTANTE: Requiere cita previa - Contacta para agendar
 🗓️ Para agendar una cita menciona: 'quiero agendar', 'disponibilidad', 'horarios libres'
 
+====================================================================================
+
 🔧 SERVICIO: Limpieza facial
 💰 Precio: $8.00
 ⏱️ Duración: 1h
@@ -45,6 +53,8 @@
 ⏰ Duración estimada: 1h
 📞 IMPORTANTE: Requiere cita previa - Contacta para agendar
 🗓️ Para agendar una cita menciona: 'quiero agendar', 'disponibilidad', 'horarios libres'
+
+====================================================================================
 
 📅 DISPONIBILIDAD SEMANAL - Negocio de Prueba
 Actualizado: 2025-11-08
