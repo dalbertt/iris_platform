@@ -296,12 +296,13 @@ async def process_user_message(user_message: str, chat_id: int, telegram_user: d
 
 async def handle_normal_conversation(user_message: str, chat_id: int, bot_instance: BotInstance, 
                                    context: List[Dict]):
-    """Maneja el procesamiento de conversación normal con sistema unificado"""
+    """Maneja el procesamiento de conversación normal con sistema unificado + análisis pre-retrieval"""
     
     # IMPORTAR AQUÍ PARA EVITAR CIRCULAR IMPORT
     from app.services.unified_conversation_service import unified_conversation_service
-    from app.services.appointment_button_resolver import appointment_button_resolver
     from app.services.rag_service import rag_service
+    from app.services.intent_analyzer import intent_analyzer
+    from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities, get_k_for_doc_type
     
     # Formatear contexto para el servicio unificado
     conversation_context = conversation_context_service.get_formatted_context(
@@ -316,56 +317,185 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
             for msg in context[-5:]
         ])
     
-    # Recuperar documentos de ChromaDB (si aplica)
+    # ═══════════════════════════════════════════════════════════════
+    # 🆕 PASO 1: ANÁLISIS DE INTENCIÓN PRE-RETRIEVAL
+    # ═══════════════════════════════════════════════════════════════
+    
+    _logger.info(f"[Conversation] Iniciando análisis pre-retrieval para chat {chat_id}")
+    
+    intent_analysis = await intent_analyzer.analyze_light(
+        user_message=user_message,
+        conversation_context=context[-3:] if context else []  # Últimos 3 mensajes
+    )
+    
+    _logger.info(
+        f"[Conversation] Intención detectada: {intent_analysis.intention} "
+        f"(confianza: {intent_analysis.confidence:.2f})"
+    )
+    _logger.info(f"[Conversation] Entidades extraídas: {intent_analysis.entities}")
+    _logger.info(f"[Conversation] Query expandida: '{intent_analysis.expanded_query}'")
+    
+    # ═══════════════════════════════════════════════════════════════
+    # 🆕 PASO 2: CONFIGURAR ESTRATEGIA DE RECUPERACIÓN
+    # ═══════════════════════════════════════════════════════════════
+    
+    # Obtener configuración base para la intención
+    retrieval_config = get_retrieval_config(intent_analysis.intention)
+    
+    # Enriquecer con filtros basados en entidades
+    retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
+    
+    _logger.info(
+        f"[Conversation] Estrategia RAG: doc_types={retrieval_config.doc_types}, "
+        f"k={retrieval_config.k}, skip={retrieval_config.skip_retrieval}"
+    )
+    
+    # ═══════════════════════════════════════════════════════════════
+    # 🆕 PASO 3: RECUPERACIÓN DIRIGIDA (solo si es necesario)
+    # ═══════════════════════════════════════════════════════════════
+    
     retrieved_documents = []
-    try:
-        # Solo recuperar documentos si el mensaje no es saludo/despedida
-        if rag_service._should_retrieve_documents(user_message):
-            # 🆕 ENRIQUECER QUERY: Combinar mensaje actual + contexto conversacional reciente
-            # Esto mejora la relevancia de la búsqueda vectorial
-            search_query = user_message
+    
+    if not retrieval_config.skip_retrieval:
+        try:
+            _logger.info(f"[Conversation] Recuperando documentos con query expandida...")
             
-            if conversation_context:
-                # Agregar últimos 2-3 mensajes del contexto para enriquecer la búsqueda
-                context_lines = conversation_context.strip().split('\n')
-                recent_context = ' '.join(context_lines[-6:])  # Últimas 3 interacciones (user + assistant)
-                search_query = f"{recent_context} {user_message}"
-                _logger.info(f"Query enriquecida con contexto: '{search_query[:100]}...'")
+            # Preparar k_distribution para retrieve_from_vector_db
+            k_distribution = None
+            if retrieval_config.k_distribution:
+                k_distribution = retrieval_config.k_distribution
             
             retrieved_documents = await rag_service.retrieve_from_vector_db(
-                search_query, 
-                bot_instance.business_id,
-                k=10  # Aumentado para incluir: services(3) + availability(2) + employees(2) + knowledge(2) + business(1)
+                query=intent_analysis.expanded_query,  # 🎯 Query expandida con contexto
+                business_id=bot_instance.business_id,
+                k=retrieval_config.k,
+                doc_types=retrieval_config.doc_types,  # 🎯 Tipos dirigidos por intención
+                metadata_filters=retrieval_config.metadata_filters,  # 🎯 Filtros específicos
+                k_distribution=k_distribution  # 🎯 Distribución personalizada
             )
-            _logger.info(f"Documentos recuperados de ChromaDB: {len(retrieved_documents)} para búsqueda enriquecida")
+            
+            _logger.info(f"[Conversation] ✅ Documentos recuperados: {len(retrieved_documents)}")
             
             # Logging detallado de tipos de documentos recuperados
             if retrieved_documents:
-                doc_types = {}
+                doc_types_retrieved = {}
                 for doc in retrieved_documents:
                     doc_type = doc.metadata.get('type', 'unknown')
-                    doc_types[doc_type] = doc_types.get(doc_type, 0) + 1
-                _logger.info(f"Tipos de documentos recuperados: {doc_types}")
+                    doc_types_retrieved[doc_type] = doc_types_retrieved.get(doc_type, 0) + 1
+                _logger.info(f"[Conversation] Distribución de docs: {doc_types_retrieved}")
             else:
-                _logger.warning(f"⚠️ NO se recuperaron documentos de ChromaDB para la query")
-    except Exception as e:
-        _logger.warning(f"Error recuperando documentos de RAG para {chat_id}: {e}")
+                _logger.warning(f"[Conversation] ⚠️ NO se recuperaron documentos")
+                
+        except Exception as e:
+            _logger.warning(f"Error recuperando documentos de RAG para {chat_id}: {e}")
+    else:
+        _logger.info(f"[Conversation] Saltando recuperación (intención: {intent_analysis.intention})")
     
-    # 🆕 PROCESAMIENTO UNIFICADO: Una sola llamada LLM que retorna análisis + respuesta + decisión UI
+    # ═══════════════════════════════════════════════════════════════
+    # PASO 4: PROCESAMIENTO UNIFICADO (con intent_analysis integrado)
+    # ═══════════════════════════════════════════════════════════════
+    
     unified_response = await unified_conversation_service.process_message(
         user_message=user_message,
         conversation_context=conversation_context,
         business_id=bot_instance.business_id,
         chat_id=chat_id,
-        retrieved_documents=retrieved_documents
+        retrieved_documents=retrieved_documents,
+        intent_analysis=intent_analysis  # 🆕 Pasar análisis para reutilización
     )
     
     _logger.info(f"Respuesta unificada para {chat_id}:")
     _logger.info(f"  • Etapa: {unified_response.stage}")
     _logger.info(f"  • Intención: {unified_response.intention}")
     _logger.info(f"  • Persona: {unified_response.persona}")
-    _logger.info(f"  • Acción UI: {unified_response.ui_action_type}")
     _logger.info(f"  • Servicio mencionado: {unified_response.ui_service_name or 'N/A'}")
+    _logger.info(f"  • 🆕 Booking status: {unified_response.booking_confirmation.status.value}")
+    
+    # ═══════════════════════════════════════════════════════════════
+    # 🆕 PASO 5: DETECTAR Y EJECUTAR CONFIRMACIÓN DE CITA
+    # ═══════════════════════════════════════════════════════════════
+    
+    from app.services.appointment_booking_orchestrator import AppointmentBookingOrchestrator
+    from app.schemas.booking_details import BookingStatus
+    
+    booking_conf = unified_response.booking_confirmation
+    
+    if booking_conf.status == BookingStatus.READY_TO_CREATE:
+        _logger.info(
+            f"[Appointment] Confirmación detectada para chat {chat_id} "
+            f"(confianza: {booking_conf.confidence:.2f}, "
+            f"servicio: {booking_conf.details.service_name if booking_conf.details else 'N/A'})"
+        )
+        
+        # Validación de seguridad
+        is_valid, error_msg = AppointmentBookingOrchestrator.validate_booking_safety(booking_conf)
+        
+        if not is_valid:
+            _logger.warning(f"[Appointment] Validación falló: {error_msg}")
+            
+            # Downgrade a PENDING y solicitar aclaración
+            unified_response.messages = [
+                {
+                    "content": f"😅 Disculpa, necesito confirmar algunos detalles antes de agendar tu cita.\n\n{error_msg}\n\n¿Podrías ayudarme a aclarar esto?",
+                    "type": "clarification",
+                    "delay_seconds": 1.0
+                }
+            ]
+        else:
+            # Crear cita
+            try:
+                db = next(get_database())
+                
+                appointment, success_message = await AppointmentBookingOrchestrator.create_appointment_from_conversation(
+                    booking_details=booking_conf.details,
+                    chat_id=chat_id,
+                    business_id=bot_instance.business_id,
+                    db=db
+                )
+                
+                # REEMPLAZAR mensaje del LLM con confirmación real
+                unified_response.messages = [
+                    {
+                        "content": success_message,
+                        "type": "confirmation",
+                        "delay_seconds": 1.5
+                    }
+                ]
+                
+                # Notificar al negocio
+                await notify_manager_new_appointment(appointment, bot_instance, db)
+                
+                _logger.info(
+                    f"[Appointment] ✅ Cita #{appointment.id} creada exitosamente - "
+                    f"Servicio: {booking_conf.details.service_name}, "
+                    f"Fecha: {booking_conf.details.date} {booking_conf.details.time}, "
+                    f"Cliente: {appointment.client_name}"
+                )
+                
+            except ValueError as ve:
+                # Error de validación del AppointmentManagementService
+                _logger.warning(f"[Appointment] Error validación servicio: {ve}")
+                
+                unified_response.messages = [
+                    {
+                        "content": f"😔 {str(ve)}\n\n💡 ¿Quieres intentar con otro horario o servicio?",
+                        "type": "error",
+                        "delay_seconds": 1.0
+                    }
+                ]
+                
+            except Exception as e:
+                _logger.error(f"[Appointment] Error inesperado creando cita: {e}", exc_info=True)
+                
+                unified_response.messages = [
+                    {
+                        "content": "😔 Hubo un problema al confirmar tu cita. Por favor intenta de nuevo o contáctanos directamente.",
+                        "type": "error",
+                        "delay_seconds": 1.0
+                    }
+                ]
+            finally:
+                db.close()
     
     # Extraer contenido completo para el contexto (concatenar todos los mensajes)
     # La estructura es: unified_response.messages es una lista de dicts
@@ -375,25 +505,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     
     # Agregar respuesta completa al contexto
     context.append({"role": "assistant", "content": full_response_content})
-
-    # 🆕 RESOLVER ACCIÓN UI: Convertir decisión del LLM en botones concretos
-    appointment_button = None
-    
-    if unified_response.ui_action_type != "none":
-        try:
-            appointment_button = await appointment_button_resolver.resolve_ui_action_to_buttons(
-                ui_action_type=unified_response.ui_action_type,
-                business_id=bot_instance.business_id,
-                service_id=unified_response.ui_service_id,
-                service_name=unified_response.ui_service_name,
-                # employee_id=unified_response.ui_action.employee_id
-            )
-            _logger.info(f"Botones de cita resueltos para {chat_id}: {unified_response.ui_action_type}")
-        except Exception as e:
-            _logger.error(f"Error resolviendo botones para {chat_id}: {e}")
-            # Fallback: Usar botón genérico si falla la resolución
-            if unified_response.ui_fallback_text:
-                _logger.info(f"Usando mensaje fallback: {unified_response.ui_fallback_text}")
     
     # Enviar mensajes divididos con timing natural
     try:
@@ -407,7 +518,7 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
             chat_id=chat_id,
             structured_response=structured_response,
             telegram_api_url=bot_instance.telegram_api_url,
-            reply_markup=appointment_button  # Agregar botones de cita si el LLM decidió mostrarlos
+            reply_markup=None
         )
     except Exception as e:
         _logger.error(f"Error enviando respuesta estructurada a {chat_id}: {e}")
@@ -663,7 +774,7 @@ async def notify_manager_new_appointment(appointment, bot_instance: BotInstance,
         appointment_date = appointment.appointment_datetime.strftime("%d/%m/%Y")
         appointment_time = appointment.appointment_datetime.strftime("%H:%M")
         service_name = appointment.service.name if appointment.service else "Servicio"
-        employee_name = appointment.employee.name if appointment.employee else "No asignado"
+        employee_name = appointment.employee.first_name if appointment.employee else "No asignado"
         
         notification = f"""🔔 <b>NUEVA CITA CONFIRMADA</b>
 

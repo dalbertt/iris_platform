@@ -71,8 +71,6 @@ class CustomerAnalysis:
     suggested_search_terms: List[str]  # Términos optimizados para búsqueda vectorial
     response_strategy: Dict[str, str]  # Estrategias específicas para la respuesta
     risk_factors: List[str]           # Factores de riesgo detectados
-    show_appointment_button: bool
-    appointment_button_reasoning: str
     information_completeness: float
 
 
@@ -259,8 +257,6 @@ Analiza este mensaje y responde con el JSON solicitado."""
                 suggested_search_terms=analysis_data["suggested_search_terms"],
                 response_strategy=analysis_data["response_strategy"],
                 risk_factors=[],  # Se evalúa posteriormente
-                show_appointment_button=False,
-                appointment_button_reasoning="",
                 information_completeness=0.0
             )
         
@@ -339,8 +335,6 @@ Analiza este mensaje y responde con el JSON solicitado."""
                 "action": "responder pregunta directamente"
             },
             risk_factors=["analisis_fallback"],
-            show_appointment_button=False,
-            appointment_button_reasoning="Análisis por defecto, no se muestra botón",
             information_completeness=0.2
         )
     

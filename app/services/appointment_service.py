@@ -749,6 +749,8 @@ class AppointmentManagementService:
             desc(EmployeeService.priority),  # Mayor prioridad primero
             EmployeeService.expertise_level  # Luego por expertise
         ).all()
+
+        _logger.info(f"Detalles de empleados: {[emp_service.employee.first_name for emp_service in employee_services]}")
         
         if not employee_services:
             _logger.warning(f"No hay empleados activos que puedan prestar el servicio {service_id}")
@@ -771,20 +773,20 @@ class AppointmentManagementService:
             
             if not matching_slot:
                 _logger.debug(
-                    f"Empleado {employee.full_name} no tiene slot para {day_of_week.value} "
+                    f"Empleado {employee.first_name} no tiene slot para {day_of_week.value} "
                     f"a las {appointment_time.strftime('%H:%M')}"
                 )
                 continue
             
             # 2.2. Verificar vigencia del slot para esta fecha
             if not matching_slot.is_available_for_date(appointment_date):
-                _logger.debug(f"Slot de {employee.full_name} no vigente para fecha {appointment_date}")
+                _logger.debug(f"Slot de {employee.first_name} no vigente para fecha {appointment_date}")
                 continue
             
             # 2.3. Verificar que el servicio cabe en el slot
             if not matching_slot.can_accommodate_service(service_duration):
                 _logger.debug(
-                    f"Slot de {employee.full_name} no permite servicio de {service_duration} minutos"
+                    f"Slot de {employee.first_name} no permite servicio de {service_duration} minutos"
                 )
                 continue
             
@@ -799,10 +801,10 @@ class AppointmentManagementService:
                     ])
                 )
             ).first()
-            
+
             if conflicting_appointment:
                 _logger.debug(
-                    f"Empleado {employee.full_name} ya tiene cita a las "
+                    f"Empleado {employee.first_name} ya tiene cita a las "
                     f"{appointment_time.strftime('%H:%M')}"
                 )
                 continue
