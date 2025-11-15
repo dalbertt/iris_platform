@@ -12,7 +12,7 @@ from ..models.product import Product, ProductStatus
 from app.services.customer_analysis_service import customer_analysis_service, CustomerAnalysis
 
 from dotenv import load_dotenv
-from typing import List
+from typing import List, Dict, Optional
 import logging
 import os
 import time
@@ -1569,16 +1569,32 @@ class RAGService:
             _logger.info(f"Error en búsqueda vectorial para orden: {e}")
             return []
     
-    async def retrieve_from_vector_db(self, query: str, business_id: int, k: int = 5) -> list[Document]:
+    async def retrieve_from_vector_db(
+        self, 
+        query: str, 
+        business_id: int, 
+        k: int = 5,
+        doc_types: List[str] = None,
+        metadata_filters: Dict = None,
+        k_distribution: Dict[str, int] = None
+    ) -> list[Document]:
         """
-        Recupera datos relevantes de ChromaDB con filtrado inteligente
+        Recuperación DIRIGIDA de documentos basada en configuración de intención
+        
+        Args:
+            query: Query de búsqueda (preferiblemente expandida con contexto)
+            business_id: ID del negocio
+            k: Número total de documentos a recuperar
+            doc_types: Lista de tipos a buscar (None = todos). Orden = prioridad
+            metadata_filters: Filtros adicionales de metadata
+            k_distribution: Distribución específica de k por tipo de documento
+        
+        Returns:
+            Lista de documentos relevantes ordenados por tipo y relevancia
         """
 
-        # if not self._should_retrieve_documents(query):
-        #     _logger.info(f"Query '{query}' no requiere búsqueda en vector DB.")
-        #     return []
-
-        _logger.info(f"Buscando '{query}' en catálogo y base de conocimiento del negocio {business_id}...")
+        _logger.info(f"[RAG] Buscando '{query[:60]}...' en negocio {business_id}")
+        _logger.info(f"[RAG] Configuración: doc_types={doc_types}, k={k}, filters={metadata_filters}")
         
         vector_store = self.get_vector_store(business_id)
 
@@ -1587,10 +1603,16 @@ class RAGService:
             return []
         
         try:
-            # PASO 1: Verificar contenido de la colección
+            # PASO 1: Determinar tipos de documentos a buscar
+            if doc_types is None:
+                # Si no se especifican, buscar en todos los tipos (comportamiento legacy)
+                doc_types = ["service", "knowledge", "business"]
+                _logger.info(f"[RAG] Sin doc_types especificados, usando: {doc_types}")
+            
+            # PASO 2: Verificar contenido de la colección
             try:
                 total_docs = vector_store._collection.count()
-                _logger.info(f"Total documentos en colección: {total_docs}")
+                _logger.info(f"[RAG] Total documentos en colección: {total_docs}")
                 
                 if total_docs == 0:
                     _logger.warning(f"Colección vacía para business_id: {business_id}")
@@ -1599,54 +1621,60 @@ class RAGService:
                 # Obtener muestra de documentos para verificar metadatos
                 sample_docs = vector_store._collection.get(limit=min(5, total_docs))
                 if sample_docs and sample_docs.get('metadatas'):
-                    _logger.info(f"Tipos de documentos encontrados: {set(meta.get('type', 'unknown') for meta in sample_docs['metadatas'])}")
+                    _logger.info(f"Tipos de documentos en DB: {set(meta.get('type', 'unknown') for meta in sample_docs['metadatas'])}")
                 
             except Exception as count_error:
                 _logger.warning(f"No se pudo verificar colección: {count_error}")
                 total_docs = 10  # Asumir contenido para continuar
 
-            # PASO 2: Búsqueda híbrida con manejo de errores por tipo
+            # PASO 3: Búsqueda dirigida por tipo de documento
             results = []
             
-            # 2.1: Buscar SERVICIOS (prioritario)
-            try:
-                product_docs = await self._search_with_fallback(
-                    vector_store, query, 
-                    filter_conditions={"business_id": business_id, "type": "service"},
-                    k_target=3,
-                    doc_type="servicios"
-                )
-                results.extend(product_docs)
-            except Exception as product_error:
-                _logger.warning(f"Error buscando servicios: {product_error}")
-            # 2.2: Buscar KNOWLEDGE (complementario)
-            try:
-                knowledge_docs = await self._search_with_fallback(
-                    vector_store, query,
-                    filter_conditions={"business_id": business_id, "type": "knowledge"},
-                    k_target=2,
-                    doc_type="conocimiento"
-                )
-                results.extend(knowledge_docs)
-            except Exception as knowledge_error:
-                _logger.warning(f"Error buscando documentos de conocimiento: {knowledge_error}")
-
-            # 2.3: Buscar BUSINESS (si faltan resultados)
-            if len(results) < k:
+            for doc_type in doc_types:
+                # Determinar k para este tipo específico
+                if k_distribution and doc_type in k_distribution:
+                    k_target = k_distribution[doc_type]
+                else:
+                    # Distribuir equitativamente si no hay distribución personalizada
+                    k_target = max(1, k // len(doc_types))
+                
+                if k_target == 0:
+                    continue
+                
                 try:
-                    business_docs = await self._search_with_fallback(
-                        vector_store, query,
-                        filter_conditions={"business_id": business_id, "type": "business"},
-                        k_target=1,
-                        doc_type="negocio"
+                    # Construir filtros combinados
+                    filters = {
+                        "business_id": business_id,
+                        "type": doc_type
+                    }
+                    
+                    # Agregar filtros adicionales de metadata si existen
+                    if metadata_filters:
+                        # Filtrar solo los que sean aplicables a este tipo de documento
+                        for key, value in metadata_filters.items():
+                            if key not in ["business_id", "type"]:  # No sobrescribir filtros base
+                                filters[key] = value
+                    
+                    _logger.info(f"[RAG] Buscando {k_target} docs tipo '{doc_type}' con filtros: {filters}")
+                    
+                    # Búsqueda con fallback
+                    docs = await self._search_with_fallback(
+                        vector_store, 
+                        query,
+                        filter_conditions=filters,
+                        k_target=k_target,
+                        doc_type=doc_type
                     )
-                    results.extend(business_docs)
-                except Exception as business_error:
-                    _logger.warning(f"Error buscando información del negocio: {business_error}")
+                    
+                    results.extend(docs)
+                    _logger.info(f"[RAG] Recuperados {len(docs)} documentos de tipo '{doc_type}'")
+                    
+                except Exception as doc_type_error:
+                    _logger.warning(f"Error buscando tipo '{doc_type}': {doc_type_error}")
 
-            # PASO 3: Fallback final si no hay resultados
+            # PASO 4: Fallback final si no hay resultados
             if not results:
-                _logger.warning("Sin resultados con filtros, intentando búsqueda sin filtros...")
+                _logger.warning("[RAG] Sin resultados con filtros, intentando búsqueda sin filtros...")
                 try:
                     fallback_docs = vector_store.similarity_search(query, k=min(k, total_docs))
                     # Filtrar manualmente por business_id
@@ -1655,12 +1683,22 @@ class RAGService:
                         if doc.metadata.get("business_id") == business_id
                     ]
                     results.extend(filtered_fallback)
-                    _logger.info(f"Fallback exitoso: {len(filtered_fallback)} documentos")
+                    _logger.info(f"[RAG] Fallback exitoso: {len(filtered_fallback)} documentos")
                 except Exception as fallback_error:
                     _logger.error(f"Error en fallback final: {fallback_error}")
             
+            # PASO 5: Limitar a k total y registrar tipos recuperados
             final_results = results[:k]
-            _logger.info(f"Recuperados {len(final_results)} documentos para query: '{query}'")
+            
+            if final_results:
+                doc_types_retrieved = {}
+                for doc in final_results:
+                    doc_type = doc.metadata.get('type', 'unknown')
+                    doc_types_retrieved[doc_type] = doc_types_retrieved.get(doc_type, 0) + 1
+                _logger.info(f"[RAG] ✅ Recuperados {len(final_results)} documentos: {doc_types_retrieved}")
+            else:
+                _logger.warning(f"[RAG] ⚠️ NO se recuperaron documentos para query: '{query[:50]}...'")
+            
             return final_results
 
             # Busqueda híbrida: productos prioritarios

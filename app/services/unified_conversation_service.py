@@ -13,12 +13,15 @@ import logging
 import json
 from typing import Dict, List, Optional
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from langchain_openai import ChatOpenAI
 from langchain.schema import SystemMessage, HumanMessage
 
 from app.config import settings
 from app.database import get_database
 from app.models import Business
+from app.schemas.booking_details import BookingConfirmation, BookingDetails, BookingStatus
 
 _logger = logging.getLogger(__name__)
 
@@ -50,18 +53,13 @@ class UnifiedResponse:
     # Conversación
     messages: List[Dict]  # [{"content": str, "type": str, "delay_seconds": float}]
     
-    # Decisión de UI
-    ui_action_type: str  # show_service_selection | show_employee_selection | none
-    ui_trigger_timing: str
-    ui_service_id: Optional[int]
-    ui_service_name: Optional[str]
-    ui_reasoning: str
-    ui_fallback_text: Optional[str]
-    
     # Memoria de contexto
     context_key_points: List[str]
     next_expected_input: str
     conversation_phase: str
+    
+    # 🆕 Confirmación de cita
+    booking_confirmation: BookingConfirmation
 
 
 class UnifiedConversationService:
@@ -79,13 +77,27 @@ class UnifiedConversationService:
             self.llm = None
             _logger.warning("OpenAI API key no configurada - UnifiedConversationService en modo fallback")
     
+    def _get_spanish_day(self, weekday: int) -> str:
+        """Convierte número de día (0=lunes) a nombre en español"""
+        days = {
+            0: "lunes",
+            1: "martes",
+            2: "miércoles",
+            3: "jueves",
+            4: "viernes",
+            5: "sábado",
+            6: "domingo"
+        }
+        return days.get(weekday, "desconocido")
+    
     async def process_message(
         self,
         user_message: str,
         conversation_context: str,
         business_id: int,
         chat_id: int,
-        retrieved_documents: List = None
+        retrieved_documents: List = None,
+        intent_analysis = None  # 🆕 Opcional: reutilizar análisis del IntentAnalyzer
     ) -> UnifiedResponse:
         """
         Procesa mensaje del usuario con análisis + respuesta + UI decision en UNA llamada
@@ -96,6 +108,7 @@ class UnifiedConversationService:
             business_id: ID del negocio
             chat_id: ID del chat
             retrieved_documents: Documentos del RAG (servicios, empleados, etc.)
+            intent_analysis: (NUEVO) Análisis previo del IntentAnalyzer (opcional)
         
         Returns:
             UnifiedResponse con toda la información necesaria
@@ -111,12 +124,27 @@ class UnifiedConversationService:
             employees_context = self._format_employees_context(retrieved_documents)
             availability_context = self._format_availability_context(retrieved_documents)
             
+            # 🆕 Si hay análisis previo, agregarlo como hint al prompt
+            intent_hint = ""
+            if intent_analysis:
+                intent_hint = f"""
+ANÁLISIS PRE-RETRIEVAL DETECTADO:
+- Intención probable: {intent_analysis.intention}
+- Entidades detectadas: {intent_analysis.entities}
+- Confianza: {intent_analysis.confidence:.2f}
+- Razonamiento: {intent_analysis.reasoning}
+
+(Usa esto como referencia, pero puedes ajustar si el análisis profundo revela otra cosa)
+"""
+                _logger.info(f"[UnifiedService] Reutilizando intent_analysis: {intent_analysis.intention}")
+            
             # Construir prompt unificado
             system_prompt = self._build_unified_prompt(
                 business_context=business_context,
                 services_context=services_context,
                 employees_context=employees_context,
-                availability_context=availability_context
+                availability_context=availability_context,
+                intent_hint=intent_hint  # 🆕 Agregar hint de intención
             )
             
             human_prompt = f"""CONTEXTO DE CONVERSACIÓN PREVIA:
@@ -160,7 +188,6 @@ Analiza y responde en formato JSON siguiendo la estructura especificada."""
                 f"[UnifiedService] Procesado exitosamente - "
                 f"Stage: {unified_response.stage}, "
                 f"Intention: {unified_response.intention}, "
-                f"UI Action: {unified_response.ui_action_type}"
             )
             
             return unified_response
@@ -179,13 +206,16 @@ Analiza y responde en formato JSON siguiendo la estructura especificada."""
         business_context: str,
         services_context: str,
         employees_context: str,
-        availability_context: str
+        availability_context: str,
+        intent_hint: str = ""  # 🆕 Hint opcional del análisis previo
     ) -> str:
         """Construye el prompt unificado maestro"""
         
         return f"""Eres Iris, asistente virtual experta en ventas conversacionales para servicios de belleza y bienestar.
 
 Tu objetivo es guiar al cliente hacia una experiencia de agendamiento fluida y natural, combinando conversación empática con interfaces visuales inteligentes.
+
+{intent_hint}
 
 ═══════════════════════════════════════════════════════════════
 PARTE 1: ANÁLISIS DEL CLIENTE (SIEMPRE PRIMERO)
@@ -254,30 +284,7 @@ Basándote en el análisis, adopta la PERSONA adecuada:
 - Si emotional_intensity = high: Más pausas entre mensajes, tono calmado
 
 ═══════════════════════════════════════════════════════════════
-PARTE 3: DECISIÓN DE INTERFAZ INTELIGENTE
-═══════════════════════════════════════════════════════════════
-
-Decide CUÁNDO mostrar botones vs continuar conversación:
-
-✅ MOSTRAR BOTONES cuando:
-- Cliente menciona servicio específico → botones de EMPLEADOS
-- Cliente dice "quiero agendar" sin especificar servicio → botones de SERVICIOS
-- Cliente pide ver opciones: "¿qué profesionales tienen?"
-- Pregunta ambigua que se responde mejor visualmente
-
-❌ NO mostrar botones cuando:
-- Cliente hace pregunta abierta: "¿Qué me recomiendas?"
-- Expresa objeción o duda que requiere conversación
-- Saludo inicial o despedida
-- Ya está en un flujo de selección (confiaría en callbacks)
-
-📊 TIPOS DE UI ACTIONS:
-1. show_service_selection: Muestra todos los servicios disponibles
-2. show_employee_selection: Muestra profesionales para servicio específico
-3. none: Solo conversación, sin botones
-
-═══════════════════════════════════════════════════════════════
-PARTE 4: CONTEXTO DEL NEGOCIO
+PARTE 3: CONTEXTO DEL NEGOCIO
 ═══════════════════════════════════════════════════════════════
 
 {business_context}
@@ -290,6 +297,76 @@ PROFESIONALES:
 
 DISPONIBILIDAD GENERAL:
 {availability_context}
+
+═══════════════════════════════════════════════════════════════
+PARTE 4: DETECCIÓN DE CONFIRMACIÓN DE CITA (CRÍTICO)
+═══════════════════════════════════════════════════════════════
+
+**OBJETIVO**: Detectar cuando el usuario está CONFIRMANDO una cita para crearla en la base de datos.
+
+**PROCESO DE ANÁLISIS**:
+
+1. **VERIFICAR CONTEXTO PREVIO**:
+   - ¿Se mencionó servicio específico en la conversación?
+   - ¿Se mencionó fecha o día (lunes, martes, "mañana", etc.)?
+   - ¿Se mencionó hora específica?
+
+2. **ANALIZAR MENSAJE ACTUAL**:
+   - ¿Es una AFIRMACIÓN sin condiciones?
+   - ¿Responde a pregunta de CONFIRMACIÓN de cita?
+   - ¿NO contiene negaciones ni condiciones ("pero", "aunque", "sin embargo")?
+   - ¿NO es respuesta a otra pregunta diferente (email, recordatorios, etc.)?
+
+3. **DECIDIR ESTADO DE booking_confirmation**:
+
+**READY_TO_CREATE** (crear cita AHORA) - Usar SOLO cuando se cumplan TODOS estos criterios:
+✓ Contexto previo menciona servicio + fecha + hora ESPECÍFICOS
+✓ Mensaje actual es afirmación EXPLÍCITA: "sí", "confirmar", "ok", "dale", "perfecto", "adelante"
+✓ NO hay condiciones: "pero", "solo si", "aunque", "sin embargo"
+✓ Última pregunta del asistente era sobre CONFIRMAR LA CITA (no sobre otra cosa)
+✓ Usuario NO está proponiendo cambios: "mejor...", "prefiero...", "cambiar..."
+
+**PENDING_CONFIRMATION** (falta información o esperando confirmación):
+✓ Usuario expresa intención de agendar
+✓ Pero falta algún detalle: servicio, fecha u hora
+✓ O usuario propone cambio: "mejor el viernes", "con otra persona"
+✓ O hay condición sin validar: "solo si es con Wendy"
+
+**CANCELLED**:
+✓ Usuario rechaza explícitamente: "no", "cancelar", "mejor no", "no me interesa"
+
+**NONE** (sin intención de agendar):
+✓ Conversación no relacionada con citas
+✓ Usuario cambió de tema
+
+4. **SI ESTADO = READY_TO_CREATE**:
+   
+Extraer detalles completos y estructurados.
+
+**CONTEXTO TEMPORAL ACTUAL** (Zona horaria: America/Havana - Cuba):
+- Fecha de hoy: {datetime.now(ZoneInfo("America/Havana")).date()}
+- Día de la semana actual: {datetime.now(ZoneInfo("America/Havana")).strftime("%A")} (en español: {self._get_spanish_day(datetime.now(ZoneInfo("America/Havana")).weekday())})
+- Hora actual: {datetime.now(ZoneInfo("America/Havana")).strftime("%H:%M")}
+
+**REGLAS DE EXTRACCIÓN**:
+
+- **service_name**: Nombre EXACTO como aparece en contexto (no abrevies, no cambies)
+- **employee_name**: Solo si se mencionó EXPLÍCITAMENTE, sino null
+- **date**: Calcular fecha absoluta en YYYY-MM-DD (zona horaria: America/Havana)
+  * Si menciona día de semana ("jueves", "viernes"):
+    - Si es el MISMO día de hoy → usar fecha de hoy
+    - Si es día FUTURO de esta semana → usar fecha de ese día
+    - Si ya pasó en esta semana → usar PRÓXIMA semana
+  * Ejemplos desde HOY ({datetime.now(ZoneInfo("America/Havana")).strftime("%A %d/%m/%Y")}):
+    - "hoy" → {datetime.now(ZoneInfo("America/Havana")).date()}
+    - "mañana" → {(datetime.now(ZoneInfo("America/Havana")) + timedelta(days=1)).date()}
+    - "jueves" → calcular próximo jueves desde hoy
+    - "15 de noviembre" → "2025-11-15"
+- **time**: Formato HH:MM (24 horas)
+  * "11" o "11am" → "11:00"
+  * "3pm" → "15:00"
+  * "11:30" → "11:30"
+- **client_notes**: Preferencias/notas mencionadas (null si ninguna)
 
 ═══════════════════════════════════════════════════════════════
 INSTRUCCIONES DE GENERACIÓN
@@ -330,31 +407,35 @@ Genera respuesta en formato JSON con esta estructura EXACTA:
     ]
   }},
   
-  "ui_action": {{
-    "action_type": "show_service_selection|show_employee_selection|none",
-    "trigger_timing": "with_last_message|after_delay",
-    "service_id": número o null,
-    "service_name": "nombre" o null,
-    "reasoning": "por_qué_esta_ui_action",
-    "fallback_text": "texto_invitación_botones" o null
-  }},
-  
   "context_memory": {{
     "key_points": ["punto1", "punto2"],
     "next_expected_input": "descripción",
     "conversation_phase": "fase_actual"
+  }},
+  
+  "booking_confirmation": {{
+    "status": "none|pending|ready|cancelled",
+    "confidence": 0.0 a 1.0,
+    "reasoning": "por qué decidiste este estado",
+    "details": {{
+      "service_name": "nombre_exacto_servicio",
+      "employee_name": "nombre_empleado o null",
+      "date": "YYYY-MM-DD",
+      "time": "HH:MM",
+      "duration_minutes": número o null,
+      "client_notes": "notas o null"
+    }} o null si status != ready,
+    "validation_errors": ["error1"] o []
   }}
 }}
 
 REGLAS CRÍTICAS:
 1. SIEMPRE incluye reasoning en customer_analysis
 2. messages puede tener 1-3 mensajes (no más)
-3. Si ui_action.action_type != "none", SIEMPRE incluye fallback_text
-4. Mantén mensajes concisos (máximo 40 palabras cada uno)
-5. Solo menciona información REAL del contexto (no inventes)
-6. Si cliente menciona servicio específico → action_type = "show_employee_selection"
-7. Si cliente es genérico "quiero una cita" → action_type = "show_service_selection"
-8. NO menciones horarios específicos que no estén en DISPONIBILIDAD
+3. Mantén mensajes concisos (máximo 40 palabras cada uno)
+4. Solo menciona información REAL del contexto (no inventes)
+5. NO menciones horarios específicos que no estén en DISPONIBILIDAD
+6. 🆕 SÉ MUY CONSERVADOR con booking_confirmation.status = "ready" - solo úsalo cuando tengas 100% certeza
 """
     
     def _parse_unified_response(self, data: Dict) -> UnifiedResponse:
@@ -390,19 +471,50 @@ REGLAS CRÍTICAS:
             # Conversación
             messages=conversation.get("messages", []),
             
-            # UI
-            ui_action_type=ui_action.get("action_type", "none"),
-            ui_trigger_timing=ui_action.get("trigger_timing", "with_last_message"),
-            ui_service_id=ui_action.get("service_id"),
-            ui_service_name=ui_action.get("service_name"),
-            ui_reasoning=ui_action.get("reasoning", ""),
-            ui_fallback_text=ui_action.get("fallback_text"),
-            
             # Memoria
             context_key_points=context_memory.get("key_points", []),
             next_expected_input=context_memory.get("next_expected_input", ""),
-            conversation_phase=context_memory.get("conversation_phase", "")
+            conversation_phase=context_memory.get("conversation_phase", ""),
+            
+            # 🆕 Confirmación de cita
+            booking_confirmation=self._parse_booking_confirmation(data.get("booking_confirmation", {}))
         )
+    
+    def _parse_booking_confirmation(self, booking_data: Dict) -> BookingConfirmation:
+        """Parsea datos de confirmación de cita desde JSON del LLM"""
+        
+        booking_details = None
+        if booking_data.get("details"):
+            try:
+                booking_details = BookingDetails(**booking_data["details"])
+            except Exception as e:
+                _logger.warning(f"Error parseando booking_details: {e}")
+                booking_details = None
+        
+        try:
+            status_value = booking_data.get("status", "none")
+            # Asegurar que el valor sea válido
+            if status_value not in [s.value for s in BookingStatus]:
+                _logger.warning(f"Estado de booking inválido: {status_value}, usando 'none'")
+                status_value = "none"
+            
+            return BookingConfirmation(
+                status=BookingStatus(status_value),
+                confidence=booking_data.get("confidence", 0.0),
+                details=booking_details,
+                validation_errors=booking_data.get("validation_errors", []),
+                reasoning=booking_data.get("reasoning", "")
+            )
+        except Exception as e:
+            _logger.error(f"Error parseando booking_confirmation: {e}")
+            # Retornar BookingConfirmation por defecto
+            return BookingConfirmation(
+                status=BookingStatus.NONE,
+                confidence=0.0,
+                details=None,
+                validation_errors=[],
+                reasoning=""
+            )
     
     async def _get_business_context(self, business_id: int) -> str:
         """Obtiene contexto del negocio"""
