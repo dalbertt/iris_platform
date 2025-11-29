@@ -173,13 +173,13 @@ class AppointmentBookingOrchestrator:
         if booking_details.employee_name:
             employee = db.query(Employee).filter(
                 Employee.business_id == business_id,
-                Employee.full_name.ilike(f"%{booking_details.employee_name}%"),
+                Employee.first_name.ilike(f"%{booking_details.employee_name}%"),
                 Employee.status == EmployeeStatus.ACTIVE
             ).first()
             
             if employee:
                 employee_id = employee.id
-                _logger.info(f"[BookingOrchestrator] Empleado resuelto: {employee.full_name} (ID: {employee.id})")
+                _logger.info(f"[BookingOrchestrator] Empleado resuelto: {employee.first_name} (ID: {employee.id})")
             else:
                 _logger.warning(
                     f"[BookingOrchestrator] Empleado '{booking_details.employee_name}' no encontrado, "

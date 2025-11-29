@@ -408,7 +408,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     _logger.info(f"  • Etapa: {unified_response.stage}")
     _logger.info(f"  • Intención: {unified_response.intention}")
     _logger.info(f"  • Persona: {unified_response.persona}")
-    _logger.info(f"  • Servicio mencionado: {unified_response.ui_service_name or 'N/A'}")
     _logger.info(f"  • 🆕 Booking status: {unified_response.booking_confirmation.status.value}")
     
     # ═══════════════════════════════════════════════════════════════
