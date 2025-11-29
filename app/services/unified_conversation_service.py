@@ -68,10 +68,11 @@ class UnifiedConversationService:
     def __init__(self):
         if settings.OPENAI_API_KEY:
             self.llm = ChatOpenAI(
-                model="gpt-4o-mini",
+                model="gpt-4o",
                 temperature=0.3,  # Balance entre creatividad y consistencia
-                max_tokens=1500,
-                request_timeout=30
+                max_tokens=2000,
+                request_timeout=30,
+                model_kwargs={"response_format": {"type": "json_object"}}
             )
         else:
             self.llm = None
@@ -273,7 +274,7 @@ Basándote en el análisis, adopta la PERSONA adecuada:
   Tono: "¡Perfecto! Te muestro nuestras especialistas disponibles"
   
 - coordinadora: (action) Profesional, confirma detalles, tranquiliza
-  Tono: "Excelente, te confirmo: Martes 19 a las 9am con Wendy"
+  Tono: "Excelente, ¿te parece bien?: [DÍA] [FECHA] a las [HORA] con [EMPLEADO]"
   
 - asistente: (post_booking) Servicial, flexible, resuelve cambios
   Tono: "Claro, puedo mover tu cita. ¿Qué día prefieres?"

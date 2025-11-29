@@ -1,0 +1,335 @@
+﻿Informe Integral de Investigación: Arquitectura de Sistemas Conversacionales, Diseño de Flujos y Pragmática Sociolingüística para Agendamiento en Español Cubano
+
+
+
+
+Resumen Ejecutivo
+
+
+El presente documento constituye un análisis exhaustivo y profundo sobre los desafíos inherentes al desarrollo de agentes conversacionales transaccionales, específicamente enfocados en el dominio de la gestión de citas y reservas. La investigación responde a la necesidad crítica de optimizar la fase de "confirmación" en una aplicación existente, la cual, aunque funcional técnicamente, carece de la naturalidad y fluidez esperada por los usuarios, particularmente dentro del contexto cultural y lingüístico de Cuba.
+La hipótesis inicial planteada en la consulta —si la raíz del problema reside en el flujo RAG (Retrieval-Augmented Generation) o en la ingeniería de prompts— se aborda desmantelando la dicotomía para revelar una tercera dimensión crítica: la Orquestación de Estados y el Diseño Agentico. El análisis demuestra que la rigidez en la confirmación no es meramente un fallo de recuperación de información (RAG) ni una deficiencia estilística del texto (Prompts), sino una limitación estructural de los flujos lineales que impiden la negociación cíclica natural del lenguaje humano.
+A lo largo de este reporte, se disecciona la arquitectura necesaria para transicionar de un "chatbot" lineal a un "Agente de IA" basado en grafos (utilizando paradigmas como LangGraph), capaz de manejar interrupciones, modificaciones y confirmaciones implícitas. Paralelamente, se integra un estudio sociolingüístico del español cubano, proponiendo un modelo de "Cortesía de Solidaridad" que reemplaza la frialdad burocrática estándar por una cercanía profesional culturalmente resonante. Se ofrecen estrategias técnicas detalladas para la definición de esquemas JSON, manejo de zonas horarias y patrones de recuperación de errores, proporcionando una hoja de ruta completa para elevar la experiencia del usuario (UX) al nivel de una interacción humana experta.
+________________
+
+
+1. Anatomía del Fallo Conversacional en Sistemas Transaccionales
+
+
+La interacción humano-computadora a través del lenguaje natural ha alcanzado un umbral de madurez donde la comprensión semántica ya no es el principal obstáculo; el desafío contemporáneo reside en la gestión del contexto y la naturalidad del flujo transaccional. Cuando un usuario reporta que el sistema "funciona bien pero la confirmación no es natural", estamos ante un fenómeno conocido como el "Valle Inquietante Conversacional" (Conversational Uncanny Valley). El sistema entiende los datos (fecha, hora, servicio), pero su mecanismo de validación rompe el contrato social de la conversación, devolviendo al usuario a una experiencia de formulario interrogatorio verbalizado.
+
+
+1.1 La Paradoja de la Confirmación Explícita
+
+
+En la ingeniería de software tradicional, la confirmación es un paso binario y defensivo: el sistema recapitula los datos ingresados para eximirse de responsabilidad ante un error. Sin embargo, en la pragmática de la conversación humana, especialmente en culturas de alto contexto como la cubana, la confirmación es un proceso colaborativo y a menudo implícito.1
+El modelo actual probablemente sigue un patrón de "llenado de ranuras" (slot filling) rígido:
+1. El sistema solicita la fecha.
+2. El sistema solicita la hora.
+3. El sistema presenta los datos y exige un "Sí" o "No".
+Este enfoque, aunque seguro, es cognitivamente costoso y conversacionalmente torpe. Si el usuario desea modificar un parámetro en el paso 3 ("Espera, mejor el lunes"), un sistema lineal a menudo falla, ya que su "puntero de estado" solo espera una confirmación booleana. Esto obliga al usuario a reiniciar el flujo o a lidiar con bucles de error ("Entrada inválida. Por favor diga Sí o No"), lo que destruye la percepción de inteligencia del agente.3 La investigación sugiere que los usuarios perciben la inteligencia no por la capacidad de respuesta, sino por la capacidad de reparación y negociación.5 Un agente que no puede manejar una duda de último minuto en la fase de confirmación se revela inmediatamente como una máquina rudimentaria.
+
+
+1.2 RAG vs. Prompts: Un Diagnóstico Diferencial
+
+
+La consulta del usuario plantea una disyuntiva: ¿Es el flujo RAG o son los Prompts? Para responder con precisión, debemos analizar la función de cada componente en un sistema de agendamiento.
+
+
+1.2.1 Las Limitaciones del RAG en Procesos Dinámicos
+
+
+El Retrieval-Augmented Generation (RAG) está diseñado para anclar las respuestas del LLM en datos externos estáticos o semi-estáticos (manuales, bases de conocimiento, historiales). Su función es la recuperación semántica.7 Sin embargo, la disponibilidad de una agenda es un dato volátil y transaccional, no semántico.
+Si el sistema actual utiliza RAG para "buscar" disponibilidad (por ejemplo, recuperando documentos que dicen "Abrimos los martes" para inferir que "El martes a las 10 AM está libre"), está cometiendo un error arquitectónico fundamental. RAG no tiene capacidad de razonamiento temporal preciso ni de verificación de estado en tiempo real. Utilizar RAG para la confirmación introduce alucinaciones, ya que el modelo generativo puede completar la frase "Tu cita está confirmada..." basándose en la probabilidad estadística del texto y no en una escritura real en la base de datos. Por lo tanto, si la "falta de naturalidad" proviene de que el bot confirma citas que no existen o titubea con datos inventados, el problema es el uso incorrecto de RAG para una tarea que requiere Uso de Herramientas (Tool Use) determinista.9
+
+
+1.2.2 El Rol de los Prompts y la Orquestación
+
+
+Por otro lado, los prompts definen el estilo y las instrucciones de una sola interacción. Un prompt puede instruir al bot para "ser amable" o "hablar como cubano". Sin embargo, un prompt por sí solo no tiene memoria estructural del flujo. Si el usuario cambia de tema en medio de la confirmación, un prompt estático en una cadena lineal no sabrá cómo gestionar el cambio de contexto sin perder los datos ya recolectados ("fecha", "hora").
+Aquí surge la verdadera causa raíz: la Ausencia de una Máquina de Estados. La naturalidad en la confirmación requiere que el sistema recuerde no solo los datos (slots), sino el estado de la negociación (ej. "El usuario propuso una fecha, el sistema ofreció una alternativa, el usuario está pensando"). La solución no es simplemente "arreglar el RAG" o "reescribir el prompt", sino implementar una arquitectura Agentica basada en grafos que soporte bucles de retroalimentación y modificación.11
+________________
+
+
+2. Arquitectura Agentica: De Cadenas Lineales a Grafos de Estado
+
+
+Para lograr una experiencia natural en la confirmación de citas, es imperativo abandonar las arquitecturas de chatbot lineales (input $\rightarrow$ proceso $\rightarrow$ output) en favor de arquitecturas cíclicas y basadas en el estado. El estado del arte en este dominio se inclina hacia el uso de Grafos de Estado (como LangGraph), que permiten modelar la conversación como un sistema dinámico donde el agente puede "retroceder" o "saltar" etapas según la intención del usuario, imitando la flexibilidad humana.
+
+
+2.1 El Paradigma del Grafo de Control (LangGraph)
+
+
+En contraste con las cadenas secuenciales (LangChain tradicional), donde el flujo es determinista (A $\rightarrow$ B $\rightarrow$ C), un grafo permite definir nodos (acciones) y aristas (transiciones condicionales). Esto es vital para el agendamiento.12
+Componentes Críticos para el Agendamiento:
+1. El Estado Compartido (Shared State): Un objeto JSON persistente que acompaña toda la conversación. No solo guarda fecha y hora, sino metadatos como intentos_fallidos, preferencias_usuario, y estado_emocional.14
+2. Nodos de Decisión: El LLM actúa como un "router" en cada paso, decidiendo cuál es el siguiente nodo lógico. En la fase de confirmación, si el usuario dice "Espera, ¿cuánto cuesta?", el grafo no se rompe; el router desvía el flujo al nodo RAG_Precios, responde, y luego el estado retorna automáticamente al nodo Confirmación sin perder la fecha ya seleccionada.
+3. Persistencia y Checkpointing: Para que la experiencia sea natural, el sistema debe recordar la historia a largo plazo. Si el usuario se desconecta en medio de la confirmación y vuelve una hora después, el sistema debe recuperar el estado exacto ("Nos quedamos en confirmar el martes...") gracias a mecanismos de checkpointing en bases de datos como Redis o Postgres.16
+
+
+2.2 El Patrón de "Modificación de Cita" (Modify Appointment Pattern)
+
+
+El punto de fricción más común reportado es cuando el usuario intenta cambiar un dato justo antes de confirmar. Los sistemas rígidos fallan aquí. La investigación destaca el "Modify Appointment Pattern" como una solución arquitectónica específica.17
+Este patrón introduce un nodo específico de Análisis de Modificación antes de la ejecución final.
+* Escenario: El bot dice: "Confirmo martes a las 10 AM". El usuario responde: "Mejor ponlo a las 11".
+* Flujo Natural (Grafo):
+   1. El nodo Confirmación recibe el input.
+   2. El LLM detecta intención de Modificación.
+   3. El sistema compara el valor nuevo ("11") con el estado actual ("10").
+   4. El sistema llama internamente a la herramienta verificar_disponibilidad(11 AM).
+   5. Si es válido, actualiza el estado silenciosamente y vuelve a presentar la confirmación: "Listo, cambiado a las 11 AM. ¿Así está bien?".
+Este bucle invisible para el usuario es lo que genera la sensación de fluidez. Sin una arquitectura de grafos que soporte estos "micro-bucles" de corrección, la conversación se siente como un interrogatorio policial donde cualquier error obliga a empezar de nuevo.
+
+
+2.3 Comparativa: Agente Único vs. Sistemas Multi-Agente
+
+
+Para aplicaciones complejas, se debate el uso de un solo agente versátil frente a múltiples agentes especializados. La evidencia sugiere que para un sistema de reservas robusto que interactúa con sistemas internos, una arquitectura Multi-Agente Supervisada ofrece mayor estabilidad.18
+Característica
+	Agente Único (Monolítico)
+	Sistema Multi-Agente (Jerárquico)
+	Recomendación para Agendamiento
+	Gestión de Contexto
+	Tiende a "olvidar" instrucciones si el prompt es muy largo.
+	Cada agente tiene un prompt corto y enfocado.
+	Multi-Agente: Un agente para "Buscar", otro para "Modificar".
+	Manejo de Conflictos
+	Confuso. Mezcla reglas de negocio con charla social.
+	Claro. Un "Supervisor" decide qué agente actúa.
+	Multi-Agente: Separa la lógica de "Charla Cubana" de la lógica de "Validación SQL".
+	Recuperación de Errores
+	Difícil de depurar.
+	Modular. Si falla el agendamiento, no afecta la charla.
+	Multi-Agente: Permite reiniciar solo el sub-agente de reserva.
+	Para su caso, se recomienda un diseño donde un Agente Anfitrión (con la personalidad cubana) maneje la interfaz, delegando las tareas duras (verificar disponibilidad, escribir en BD) a un Agente de Herramientas invisible. Esto mantiene la "naturalidad" lingüística separada de la rigidez lógica del sistema interno.
+________________
+
+
+3. Sociolingüística Computacional: El Modelo de "Cortesía de Solidaridad" para Cuba
+
+
+Una vez resuelta la arquitectura para permitir flexibilidad, el siguiente pilar para la "naturalidad" es el lenguaje mismo. Desplegar un modelo de lenguaje con un ajuste "estándar" o "neutro" (comúnmente entrenado con datos de España o México formal) crea una disonancia pragmática en Cuba. El usuario cubano promedio opera bajo un sistema de cortesía distinto.
+
+
+3.1 Teoría de la Cortesía: Distancia vs. Solidaridad
+
+
+La teoría de la cortesía de Brown y Levinson clasifica las interacciones en dos ejes.
+* Cortesía Negativa (Distancia): Enfocada en no imponer, respetar jerarquías y mantener el espacio. Se manifiesta en el uso de "Usted", verbos condicionales ("Podría", "Quisiera") y disculpas frecuentes. Este es el estándar de la IA corporativa global ("Disculpe, no le he entendido").
+* Cortesía Positiva (Solidaridad): Enfocada en establecer terreno común, cercanía y cooperación. Es predominante en el español caribeño y específicamente en el cubano.21 Se manifiesta en el uso del "tú", el lenguaje directo, el solapamiento cooperativo y el humor compartido.
+Para que el sistema se sienta natural en Cuba, debe migrar de un modelo de Distancia a uno de Solidaridad. Un bot que habla con excesiva formalidad ("Estimado cliente, ¿sería tan amable de confirmar...?") puede ser percibido paradójicamente como menos confiable o "pesado" en el contexto cubano, donde la eficiencia y la cercanía son valores de servicio superiores a la reverencia protocolar.
+
+
+3.2 Marcadores Discursivos y Pragmáticos Cubanos
+
+
+La "cubanización" del agente no debe caer en la caricatura (uso de jerga vulgar o callejera como "asere" o "ecobio" en contextos profesionales), sino en la adopción de una matriz de registro "Profesional Cálido".
+
+
+3.2.1 El Tuteo como Norma de Servicio
+
+
+En Cuba, el uso del "tú" (tuteo) es la norma por defecto en la mayoría de las interacciones de servicio, incluso entre desconocidos, para establecer confianza y agilidad.23 El uso de "Usted" suele reservarse para situaciones de extrema gravedad, jerarquía médica muy formal o hacia personas mayores como señal de respeto específico.
+* Recomendación: Configurar el System Prompt para tutear por defecto, pero con capacidad de adaptación dinámica (Dynamic Register Switching). Si el usuario utiliza "Usted", el agente debe cambiar inmediatamente a "Usted" para reflejar el tono del usuario (teoría de acomodación comunicativa).
+
+
+3.2.2 Sintaxis y Estructura de la Pregunta
+
+
+El español caribeño posee características sintácticas únicas que, si se incorporan sutilmente, aumentan drásticamente la naturalidad percibida sin necesidad de usar slang.
+* No Inversión del Sujeto en Preguntas: A diferencia del español estándar ("¿Cómo estás tú?"), el cubano frecuentemente antepone el sujeto ("¿Cómo tú estás?"). En el contexto de agendamiento, esto se puede aplicar con moderación:
+   * Estándar: "¿Qué opina de este horario?"
+   * Cubano Natural: "¿Qué tú crees de ese horario?".21
+* Redundancia Pronominal: Uso explícito de pronombres (yo, tú) para enfatizar la acción personal y el compromiso del agente. "Yo te aviso" suena más natural y comprometido que el pasivo "Se le notificará".
+
+
+3.2.3 Léxico de "Acción y Resolución"
+
+
+El vocabulario debe reflejar la mentalidad de "resolver" típica de la cultura de servicio cubana.
+* Verbos Preferidos:
+   * Resolver: Solucionar un problema ("Déjame ver cómo te resuelvo eso").
+   * Cuadrar: Acordar o ajustar una cita ("Vamos a cuadrar la fecha"). Es coloquial pero aceptable en muchos contextos comerciales informales o semi-formales.
+   * Anotar: Más cálido que "registrar" o "ingresar".
+   * Revisar: Más natural que "verificar" o "consultar base de datos".
+* Diminutivos en "-ico": Una marca distintiva es el uso de sufijos -ico en lugar de -ito para raíces terminadas en 't' (e.g., ratico, momentico).24
+   * Uso Estratégico: En momentos de latencia del sistema. En lugar de "Procesando, por favor espere", el agente puede decir: "Dame un momentico que estoy revisando la agenda...". Esto humaniza la espera técnica.
+
+
+3.3 Gestión de la Frustración y el "Moño Virao"
+
+
+La investigación cultural señala expresiones como tener el "moño virao" (estar de mal humor).25 Un agente natural debe tener capacidades de Análisis de Sentimiento para detectar frustración. Si el usuario responde con sequedad o sarcasmo ante la falta de citas, el agente no debe responder con disculpas robóticas ("Lo siento, no entiendo"), sino con validación empática culturalmente alineada: "Oye, entiendo la molestia. Déjame ver qué inventamos para buscarte un hueco."
+________________
+
+
+4. Diseño de la Experiencia de Confirmación (UX Conversacional)
+
+
+La fase de confirmación es donde la "magia" suele romperse. El usuario ya ha invertido esfuerzo en dar los datos; cualquier fricción aquí es fatal.
+
+
+4.1 Confirmación Implícita vs. Explícita
+
+
+La obsesión por la confirmación explícita ("Dijo usted Lunes 10 AM. ¿Es correcto? Responda Sí/No") es herencia de los sistemas IVR antiguos y de la baja confianza en el reconocimiento de voz. Con LLMs modernos, esto es innecesario y antinatural.
+Se propone un modelo de Confirmación Implícita con Llamada a la Acción.2
+* Modelo Robótico: "He detectado que quieres una cita el martes. ¿Confirmo?"
+* Modelo Natural (Propuesto): "Listo, el martes a las 10 está libre. ¿Te lo dejo reservado de una vez?"
+   * Aquí, el agente asume la comprensión de los datos y avanza hacia el cierre. La pregunta no es "¿Entendí bien?", sino "¿Ejecuto la acción?". Esto demuestra seguridad y competencia.
+
+
+4.2 Estrategias de Reparación Conversacional
+
+
+Cuando el usuario corrige al agente, el sistema debe usar estrategias de reparación humanas, no de depuración de software.5
+* Usuario: "No, el martes no, dije el jueves."
+* Respuesta de Error Estándar: "Corrección recibida. Nueva fecha: Jueves."
+* Respuesta Natural: "Ah, disculpa, te entendí mal. Vamos a ver el jueves entonces... Sí, el jueves tengo espacio a la misma hora. ¿Te sirve?"
+   * El uso de marcadores discursivos como "Ah", "Vale", "Oye" al inicio de la oración ayuda a gestionar el cambio de turno y suavizar la corrección.
+________________
+
+
+5. Implementación Técnica: Integración de Sistemas y Herramientas
+
+
+Para que la "naturalidad" no sea solo fachada, el sistema debe ser rápido y preciso al interactuar con el backend.
+
+
+5.1 Definición de Herramientas (Tools) y Esquemas JSON
+
+
+El agente debe interactuar con el sistema interno mediante Llamadas a Funciones (Function Calling), no mediante RAG. La definición del esquema JSON es crítica para evitar errores en la captura de fechas.10
+Recomendaciones para el Esquema:
+1. Tipado Estricto: Utilizar bibliotecas como Pydantic para validar que la hora y fecha cumplan con el formato ISO 8601 antes de enviarlas a la API.
+2. Manejo de Zonas Horarias: Los LLMs suelen confundir la noción de "ahora". El System Prompt debe inyectar dinámicamente la fecha y hora actual de Cuba (America/Havana) en cada turno.29
+   * Ejemplo de Prompt: Current Context: { "today": "2023-10-27", "day_of_week": "Friday", "timezone": "America/Havana" }. Sin esto, peticiones como "el próximo martes" fallarán o serán inconsistentes.
+
+
+5.2 Lógica de Reintento y Manejo de Errores
+
+
+Las conexiones a sistemas internos pueden fallar (timeouts, API caída). Un agente "natural" no muestra un error 500. Debe implementar lógica de reintento (Retry Logic) transparente.30
+* Estrategia: Si la herramienta check_availability falla, el agente debe usar una frase de relleno ("El sistema está un poco lento, dame un segundito más...") mientras reintenta internamente (Backoff exponencial). Si falla definitivamente, debe degradar elegantemente: "Mira, el sistema de agenda se me quedó colgado ahora mismo. ¿Te puedo tomar los datos y te confirmo por SMS en un rato?". Esto convierte un fallo técnico en una interacción de servicio proactiva.
+________________
+
+
+6. Hoja de Ruta para la Implementación
+
+
+A continuación, se presenta un plan de acción para transformar el prototipo actual en un sistema robusto y natural.
+
+
+Fase 1: Reingeniería del Flujo (Backend)
+
+
+1. Migración a Grafos: Sustituir la cadena lineal por LangGraph o una máquina de estados finitos equivalente.
+2. Modelado del Estado: Definir un objeto State que persista intención, datos_reserva, historial_modificaciones, y contador_frustración.
+3. Nodo de Modificación: Crear un nodo explícito que intercepte cambios de última hora antes de la escritura en base de datos.
+
+
+Fase 2: Ajuste de Persona y Prompts (Lingüística)
+
+
+1. Redacción del System Prompt: Incorporar las directrices de "Cortesía de Solidaridad" (tuteo, verbos de acción, diminutives).
+2. Few-Shot Prompting: Alimentar al modelo con 5-10 ejemplos de diálogos ideales en español cubano (pares user-assistant) que muestren cómo manejar correcciones y negaciones con naturalidad.
+3. Inyección de Contexto: Asegurar que la fecha/hora actual de Cuba se inyecte en cada prompt.
+
+
+Fase 3: Integración y UX (Frontend/API)
+
+
+1. Optimización de Herramientas: Refinar los esquemas JSON de las herramientas de verificación y agendamiento para manejar fechas relativas ("el próximo martes").
+2. Feedback de Latencia: Implementar mensajes de "escribiendo..." o frases de relleno ("Déjame revisar...") para cubrir los tiempos de respuesta de la API interna.
+3. Pruebas A/B: Comparar la tasa de conversión (citas confirmadas) del modelo nuevo "Cubano" vs. el modelo anterior "Neutro".
+
+
+Conclusión
+
+
+La percepción de "naturalidad" en un sistema conversacional no es un atributo cosmético, sino el resultado de una arquitectura que permite la flexibilidad cognitiva (capacidad de cambiar de opinión) y una resonancia cultural (uso del registro adecuado).
+El problema identificado no es una elección binaria entre RAG y Prompts. Es una cuestión de orquestación. Al adoptar una arquitectura agentica basada en grafos, se otorga al sistema la "memoria de trabajo" necesaria para negociar fechas. Al revestir esa lógica con la pragmática del "español de solidaridad" cubano, se transforma una transacción fría en una interacción de servicio cálida y eficiente. La combinación de LangGraph para el control de flujo y una Ingeniería de Prompts Sociolingüística para la interfaz verbal es la clave para superar el valle inquietante y ofrecer una experiencia que no solo funcione, sino que conecte.
+________________
+
+
+Tablas de Referencia
+
+
+
+
+Tabla 1: Comparativa de Estrategias de Confirmación
+
+
+Característica
+	Confirmación Robótica (Actual)
+	Confirmación Natural (Propuesta)
+	Enfoque
+	Verificación de datos (Defensivo)
+	Cierre de transacción (Proactivo)
+	Fraseología
+	"¿Es correcta la información?"
+	"Listo, ¿te lo dejo reservado?"
+	Manejo de Cambios
+	Requiere reiniciar el flujo o error
+	Ajuste dinámico sobre el estado actual
+	Percepción Usuario
+	Interrogatorio / Burocracia
+	Conversación / Servicio
+	Arquitectura
+	Cadena Lineal (LangChain Chain)
+	Grafo Cíclico (LangGraph)
+	
+
+Tabla 2: Mapeo Léxico para la Localización Cubana
+
+
+Intención / Acción
+	Español "Neutro" (IA Estándar)
+	Español Cubano (Registro Servicio)
+	Saludo
+	"Hola, ¿en qué puedo ayudarle?"
+	"Hola, ¿qué tal? Dime en qué te ayudo."
+	Espera
+	"Por favor espere un momento."
+	"Dame un momentico para revisar eso."
+	Error
+	"Entrada no válida."
+	"Disculpa, no te cogí bien eso. ¿Me repites?"
+	Agendar
+	"Su cita ha sido programada."
+	"Ya te anoté en la agenda."
+	Despedida
+	"Gracias por usar nuestro servicio."
+	"Dale, nos vemos. Cuídate."
+	Fuentes citadas
+1. SUPPLE: A Dialogue Management Approach Based on Conversation Patterns - VU Research Portal, acceso: noviembre 29, 2025, https://research.vu.nl/ws/portalfiles/portal/222510863/SUPPLE.pdf
+2. Confirmations - Conversation Design | Google for Developers, acceso: noviembre 29, 2025, https://developers.google.com/assistant/conversation-design/confirmations
+3. How does a chatbot fill and confirm slots in multiple rounds of conversations?, acceso: noviembre 29, 2025, https://www.tencentcloud.com/techpedia/127699
+4. Building a Game of Thrones chatbot for Slack from scratch: Part 1 Understanding Language, acceso: noviembre 29, 2025, https://towardsdatascience.com/building-a-chatbot-for-slack-from-scratch-part-1-understanding-language-1f085b2eda6c/
+5. (PDF) The Art of Repair in Human-Agent Conversations: A Taxonomy of Repair Strategies by Users and LLM-Based Conversational Agents - ResearchGate, acceso: noviembre 29, 2025, https://www.researchgate.net/publication/395190410_The_Art_of_Repair_in_Human-Agent_Conversations_A_Taxonomy_of_Repair_Strategies_by_Users_and_LLM-Based_Conversational_Agents
+6. The Art of Repair in Human-Agent Conversations: A Taxonomy of Repair Strategies by Users and LLM-Based Conversational Agents | Sciety Labs (Experimental), acceso: noviembre 29, 2025, https://sciety-labs.elifesciences.org/articles/by?article_doi=10.21203/rs.3.rs-7301450/v1
+7. AWS Prescriptive Guidance - Agentic AI patterns and workflows on AWS - AWS Documentation, acceso: noviembre 29, 2025, https://docs.aws.amazon.com/pdfs/prescriptive-guidance/latest/agentic-ai-patterns/agentic-ai-patterns.pdf
+8. SpeechLLMs for Large-scale Contextualized Zero-shot Slot Filling - arXiv, acceso: noviembre 29, 2025, https://arxiv.org/html/2510.15851v1
+9. Zero to One: Learning Agentic Patterns - Philschmid, acceso: noviembre 29, 2025, https://www.philschmid.de/agentic-pattern
+10. PARSE: LLM Driven Schema Optimization for Reliable Entity Extraction - arXiv, acceso: noviembre 29, 2025, https://arxiv.org/html/2510.08623v1
+11. Building Effective AI Agents - Anthropic, acceso: noviembre 29, 2025, https://www.anthropic.com/research/building-effective-agents
+12. Build multi-agent systems with LangGraph and Amazon Bedrock | Artificial Intelligence, acceso: noviembre 29, 2025, https://aws.amazon.com/blogs/machine-learning/build-multi-agent-systems-with-langgraph-and-amazon-bedrock/
+13. langchain-ai/langgraph: Build resilient language agents as graphs. - GitHub, acceso: noviembre 29, 2025, https://github.com/langchain-ai/langgraph
+14. Memory overview - Docs by LangChain, acceso: noviembre 29, 2025, https://docs.langchain.com/oss/javascript/langgraph/memory
+15. LangGraph State Machines: Managing Complex Agent Task Flows in Production, acceso: noviembre 29, 2025, https://dev.to/jamesli/langgraph-state-machines-managing-complex-agent-task-flows-in-production-36f4
+16. Need guidance on using LangGraph Checkpointer for persisting chatbot sessions - Reddit, acceso: noviembre 29, 2025, https://www.reddit.com/r/LangChain/comments/1on4ym0/need_guidance_on_using_langgraph_checkpointer_for/
+17. [LangGraph] I just shared the “Modify Appointment Pattern”: solving one of the hardest problems in booking chatbots : r/LangChain - Reddit, acceso: noviembre 29, 2025, https://www.reddit.com/r/LangChain/comments/1op9yrh/langgraph_i_just_shared_the_modify_appointment/
+18. Conversation Routines: A Prompt Engineering Framework for Task-Oriented Dialog Systems, acceso: noviembre 29, 2025, https://arxiv.org/html/2501.11613v3
+19. How we built our multi-agent research system - Anthropic, acceso: noviembre 29, 2025, https://www.anthropic.com/engineering/multi-agent-research-system
+20. Building Multi-Agents Supervisor System from Scratch with LangGraph & Langsmith | by Anurag Mishra | Medium, acceso: noviembre 29, 2025, https://medium.com/@anuragmishra_27746/building-multi-agents-supervisor-system-from-scratch-with-langgraph-langsmith-b602e8c2c95d
+21. MultiCSD - Spanish (Cuban) - Google Sites, acceso: noviembre 29, 2025, https://sites.google.com/view/multicsd/global-languages/spanish-cuban?authuser=0
+22. Pragmatic and Discursive Aspects of the U.S. Spanish, acceso: noviembre 29, 2025, https://cervantesobservatorio.fas.harvard.edu/sites/default/files/015_reports_pragmatic_discursive_us_spanish_1.pdf
+23. ¿Debes Tutear o Tratar de Usted en una Entrevista de Trabajo? - Adecco, acceso: noviembre 29, 2025, https://www.adecco.com/es-es/empresas/insights/orientacion-laboral/tu-o-usted-dirigirse-al-entrevistador
+24. Cuban Spanish Language. By Olga Bonfiglio (KNFP-05) | by Kellogg Fellows Leadership Alliance, acceso: noviembre 29, 2025, https://connected.kfla.org/cuban-spanish-language-96844ac7deb5
+25. Frases cubanas: 15 expresiones típicas que solo sabes si eres cubano - DimeCuba, acceso: noviembre 29, 2025, https://www.dimecuba.com/revista/cubanos/mejores-frases-expresiones-cubanas/
+26. Conversation design principles - Medium, acceso: noviembre 29, 2025, https://medium.com/@Zeppeppers/conversation-design-and-maxims-d3a86cba1d04
+27. Multi-Modal Repairs of Conversational Breakdowns in Task-Oriented Dialogs | Request PDF, acceso: noviembre 29, 2025, https://www.researchgate.net/publication/346250841_Multi-Modal_Repairs_of_Conversational_Breakdowns_in_Task-Oriented_Dialogs
+28. How JSON Schema Works for LLM Data - Ghost, acceso: noviembre 29, 2025, https://latitude-blog.ghost.io/blog/how-json-schema-works-for-llm-data/
+29. Mastering Date and Time in OpenAI APIs: Common Pitfalls and Pro Tips - Medium, acceso: noviembre 29, 2025, https://medium.com/@lokeshwarreddy.genai/mastering-date-and-time-in-openai-apis-common-pitfalls-and-pro-tips-34cb8195f0cb
+30. How to add retry logic when calling tools inside an LLM agent? : r/LLMDevs - Reddit, acceso: noviembre 29, 2025, https://www.reddit.com/r/LLMDevs/comments/1o1uuh4/how_to_add_retry_logic_when_calling_tools_inside/
+31. How do I handle errors and exceptions in LangChain chains? - Milvus, acceso: noviembre 29, 2025, https://milvus.io/ai-quick-reference/how-do-i-handle-errors-and-exceptions-in-langchain-chains
