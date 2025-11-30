@@ -182,10 +182,6 @@ class ConversationContextService:
         
         return formatted
     
-    # ==================== GESTIÓN DE MODO PEDIDO MANUAL ====================
-    # DEPRECATED: Sistema pivotado a servicios profesionales con citas
-    # Métodos mantenidos para compatibilidad pero no utilizados en flujo principal
-    
     # ==================== UTILIDADES ====================
     
     def health_check(self) -> Dict[str, any]:

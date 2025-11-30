@@ -104,9 +104,6 @@ class RAGService:
         # - Definiciones y explicaciones
         # - Cualquier cosa que no sea saludo/despedida básica
         return True
-    
-    # DEPRECATED: _optimize_search_query eliminado (dependía de CustomerAnalysis legacy)
-    # Sistema actual usa intent_analyzer.analyze_light() en telegram_service.py
 
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
