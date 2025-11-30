@@ -488,27 +488,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
 
 
 
-async def process_with_rag(user_message: str, bot_instance: BotInstance, context: List[Dict], chat_id: int) -> tuple[dict, CustomerAnalysis]:
-    """Procesa mensaje con RAG pipeline"""
-    # Usar método del servicio de contexto para formatear
-    conversation_context = conversation_context_service.get_formatted_context(
-        chat_id=chat_id,
-        max_messages=5
-    ) if context else ""
-    
-    # Si no hay contexto previo, formatear manualmente los últimos mensajes
-    if not conversation_context and context:
-        conversation_context = "\n".join([
-            f"{msg['role'].capitalize()}: {msg['content']}" 
-            for msg in context[-5:]
-        ])
-
-    # IMPORTAR AQUÍ PARA EVITAR CIRCULAR IMPORT
-    from app.services.rag_service import query_rag_pipeline
-
-    return await query_rag_pipeline(user_message, bot_instance.business_id, conversation_context, chat_id)
-
-
 # ==================== MULTIMEDIA HANDLERS ====================
 async def handle_voice_message(message: dict, bot_instance: BotInstance):
     """Procesa mensajes de voz (.oga)"""
