@@ -378,56 +378,69 @@ class RAGService:
         day_value = day_of_week.value if hasattr(day_of_week, 'value') else str(day_of_week)
         return day_names.get(day_value.upper(), str(day_of_week))
     
-    def create_vector_store(self, business_id: int):
-        vector_store_key = f"business_{business_id}"
-        persist_directory = f"./chroma_db/business_{business_id}"
+    def create_vector_store(self, business_id: int, doc_type: str = "service"):
+        """
+        Crea vector store para tipo específico de documento
+        
+        Args:
+            business_id: ID del negocio
+            doc_type: "service", "employee", "knowledge", "business"
+        """
+        vector_store_key = f"{doc_type}_{business_id}"
+        collection_name = f"{doc_type}s_{business_id}"  # services_1, employees_1
+        persist_directory = f"./chroma_db/business_{business_id}/{collection_name}"
 
         # Si no hay OpenAI key retornar None temprano
         if not self.embeddings:
-            _logger.warning("No se ha configurado OpenAI API Key. No se puede cargar el vector store.")
+            _logger.warning(f"No se puede crear vector store {vector_store_key}: sin OpenAI key")
             return None
         
         # Crear directorio persistente si no existe
         if not os.path.exists(persist_directory):
-            _logger.info(f"ChromaDB no existe para negocio {business_id}. Creando automáticamente...")
-            os.makedirs(persist_directory)
+            _logger.info(f"ChromaDB no existe para {collection_name}. Creando...")
+            os.makedirs(persist_directory, exist_ok=True)
 
         try:
             vector_store = Chroma(
-                collection_name=f"business_{business_id}",
+                collection_name=collection_name,
                 embedding_function=self.embeddings,
                 persist_directory=persist_directory,
                 collection_metadata={
-                    "hnsw:space": "cosine", # Mejor para similitud semantica
-                    "hnsw:construction_ef": 200, # Mejor calidad de construccion
-                    "hnsw:M": 16, # balance entre precision y velocidad
+                    "hnsw:space": "cosine",
+                    "hnsw:construction_ef": 200,
+                    "hnsw:M": 16,
+                    "doc_type": doc_type
                 }
             )
             self.vector_stores[vector_store_key] = vector_store
-            _logger.info(f"ChromaDB creado para negocio {business_id}")
+            _logger.info(f"ChromaDB creado: {collection_name} (dir: {persist_directory})")
             return vector_store
         except Exception as e:
-            _logger.info(f"Error creando ChromaDB para negocio {business_id}: {e}")
+            _logger.error(f"Error creando ChromaDB {collection_name}: {e}")
             return None
 
-    def get_vector_store(self, business_id: int):
-        """Obtiene o crea el vector store para un negocio"""
-        vector_store_key = f"business_{business_id}"
+    def get_vector_store(self, business_id: int, doc_type: str = "service"):
+        """
+        Obtiene o crea vector store para tipo de documento
+        
+        Args:
+            business_id: ID del negocio
+            doc_type: "service", "employee", "knowledge", "business"
+        """
+        vector_store_key = f"{doc_type}_{business_id}"
         
         # Verificar cache primero
         if vector_store_key in self.vector_stores:
             try:
-                # Verificar que el vector store cached aún funcione
                 cached_store = self.vector_stores[vector_store_key]
-                cached_store._collection.count()  # Test básico
+                cached_store._collection.count()
                 return cached_store
             except Exception as cache_error:
-                _logger.warning(f"Vector store en cache no funciona: {cache_error}")
-                # Eliminar del cache y recrear
+                _logger.warning(f"Cache inválido para {vector_store_key}: {cache_error}")
                 del self.vector_stores[vector_store_key]
         
         # Crear o recrear vector store
-        return self.create_vector_store(business_id)
+        return self.create_vector_store(business_id, doc_type)
     
     def _get_optimized_text_splitter(self):
         """Text splitter optimizado para productos e-commerce"""
@@ -440,7 +453,7 @@ class RAGService:
     
     def sync_business_to_vector_db(self, business: Business):
         """Sincroniza un negocio al vector DB"""
-        vector_store = self.get_vector_store(business.id)
+        vector_store = self.get_vector_store(business.id, doc_type="business")
 
         if not vector_store:
             return None
@@ -480,7 +493,7 @@ class RAGService:
     def sync_product_to_vector_db(self, product: Product):
         """Sincroniza un producto individual al vector DB"""
         _logger.info(f"Sincronizando producto {product.name} al vector DB...")
-        vector_store = self.get_vector_store(product.business_id)
+        vector_store = self.get_vector_store(product.business_id, doc_type="product")
         
         if not vector_store:
             _logger.warning(f"No se encontró un vector store para el negocio {product.business_id}. No se puede sincronizar el producto.")
@@ -539,7 +552,7 @@ class RAGService:
     def sync_knowledge_to_vector_db(self, knowledge_doc):
         """Sincroniza un documento de conocimiento al vector DB"""
         _logger.info(f"Sincronizando documento de conocimiento '{knowledge_doc.title}' al vector DB...")
-        vector_store = self.get_vector_store(knowledge_doc.business_id)
+        vector_store = self.get_vector_store(knowledge_doc.business_id, doc_type="knowledge")
         
         if not vector_store:
             _logger.warning(f"No se encontró vector store para negocio {knowledge_doc.business_id}")
@@ -601,7 +614,7 @@ class RAGService:
     def sync_service_to_vector_db(self, service):
         """Sincroniza un servicio individual al vector DB"""
         _logger.info(f"Sincronizando servicio '{service.name}' al vector DB...")
-        vector_store = self.get_vector_store(service.business_id)
+        vector_store = self.get_vector_store(service.business_id, doc_type="service")
         
         if not vector_store:
             _logger.warning(f"No se encontró vector store para negocio {service.business_id}. No se puede sincronizar el servicio.")
@@ -711,7 +724,7 @@ class RAGService:
             db_session: Sesión de base de datos (opcional, se crea una nueva si no se provee)
         """
         _logger.info(f"Sincronizando empleado '{employee.first_name} {employee.last_name}' al vector DB...")
-        vector_store = self.get_vector_store(employee.business_id)
+        vector_store = self.get_vector_store(employee.business_id, doc_type="employee")
         
         if not vector_store:
             _logger.warning(f"No se encontró vector store para negocio {employee.business_id}. No se puede sincronizar el empleado.")
@@ -842,7 +855,7 @@ class RAGService:
 
     def remove_product_from_vector_db(self, product_id: int, business_id: int):
         """Elimina un producto del vector DB"""
-        vector_store = self.get_vector_store(business_id)
+        vector_store = self.get_vector_store(business_id, doc_type="product")
         
         if not vector_store:
             return None
@@ -863,8 +876,8 @@ class RAGService:
 
     def remove_business_from_vector_db(self, business_id: int):
         """Elimina un negocio del vector DB"""
-        vector_store = self.get_vector_store(business_id)
-
+        vector_store = self.get_vector_store(business_id, doc_type="business")
+        
         if not vector_store:
             return None
 
@@ -872,7 +885,7 @@ class RAGService:
             existing_docs = vector_store.get(
                 where={"business_id": business_id}
             )
-
+            
             if existing_docs and existing_docs['ids']:
                 vector_store.delete(ids=existing_docs['ids'])
                 _logger.info(f"Negocio {business_id} eliminado del vector DB")
@@ -884,7 +897,7 @@ class RAGService:
 
     def remove_knowledge_from_vector_db(self, knowledge_id: int, business_id: int):
         """Elimina un documento de conocimiento del vector DB"""
-        vector_store = self.get_vector_store(business_id)
+        vector_store = self.get_vector_store(business_id, doc_type="knowledge")
         
         if not vector_store:
             return None
@@ -905,7 +918,7 @@ class RAGService:
 
     def remove_service_from_vector_db(self, service_id: int, business_id: int):
         """Elimina un servicio del vector DB"""
-        vector_store = self.get_vector_store(business_id)
+        vector_store = self.get_vector_store(business_id, doc_type="service")
         
         if not vector_store:
             _logger.warning(f"No se encontró vector store para negocio {business_id}")
@@ -927,7 +940,7 @@ class RAGService:
 
     def remove_employee_from_vector_db(self, employee_id: int, business_id: int):
         """Elimina un empleado del vector DB"""
-        vector_store = self.get_vector_store(business_id)
+        vector_store = self.get_vector_store(business_id, doc_type="employee")
         
         if not vector_store:
             _logger.warning(f"No se encontró vector store para negocio {business_id}")
@@ -1045,193 +1058,84 @@ class RAGService:
         k_distribution: Dict[str, int] = None
     ) -> list[Document]:
         """
-        Recuperación DIRIGIDA de documentos basada en configuración de intención
+        Recuperación multi-collection: busca directamente en collections separadas
         
         Args:
-            query: Query de búsqueda (preferiblemente expandida con contexto)
+            query: Query de búsqueda (preferiblemente expandida)
             business_id: ID del negocio
             k: Número total de documentos a recuperar
-            doc_types: Lista de tipos a buscar (None = todos). Orden = prioridad
-            metadata_filters: Filtros adicionales de metadata
-            k_distribution: Distribución específica de k por tipo de documento
+            doc_types: Tipos a buscar ["service", "employee", "knowledge"]
+            metadata_filters: Filtros adicionales (ej: requires_appointment=True)
+            k_distribution: Distribución de k por tipo {"service": 5, "employee": 3}
         
         Returns:
-            Lista de documentos relevantes ordenados por tipo y relevancia
+            Lista de documentos ordenados por relevancia
         """
 
-        _logger.info(f"[RAG] Buscando '{query[:60]}...' en negocio {business_id}")
-        _logger.info(f"[RAG] Configuración: doc_types={doc_types}, k={k}, filters={metadata_filters}")
+        _logger.info(f"[RAG Multi-Collection] Query: '{query[:60]}...' en negocio {business_id}")
+        _logger.info(f"[RAG Multi-Collection] Config: doc_types={doc_types}, k={k}")
         
-        vector_store = self.get_vector_store(business_id)
-
-        if not vector_store:
-            _logger.warning(f"No se encontró un vector store para el negocio {business_id}.")
-            return []
+        # Determinar tipos de documentos a buscar
+        if doc_types is None:
+            doc_types = ["service", "knowledge", "business"]
+            _logger.info(f"[RAG Multi-Collection] Usando tipos por defecto: {doc_types}")
         
-        try:
-            # PASO 1: Determinar tipos de documentos a buscar
-            if doc_types is None:
-                # Si no se especifican, buscar en todos los tipos (comportamiento legacy)
-                doc_types = ["service", "knowledge", "business"]
-                _logger.info(f"[RAG] Sin doc_types especificados, usando: {doc_types}")
+        all_results = []
+        
+        # ═══════════════════════════════════════════════════════════════
+        # 🆕 BÚSQUEDA POR COLLECTION SEPARADA (sin filtros post-búsqueda)
+        # ═══════════════════════════════════════════════════════════════
+        
+        for doc_type in doc_types:
+            # Obtener collection específica para este tipo
+            vector_store = self.get_vector_store(business_id, doc_type)
             
-            # PASO 2: Verificar contenido de la colección
-            try:
-                total_docs = vector_store._collection.count()
-                _logger.info(f"[RAG] Total documentos en colección: {total_docs}")
-                
-                if total_docs == 0:
-                    _logger.warning(f"Colección vacía para business_id: {business_id}")
-                    return []
-                
-                # Obtener muestra de documentos para verificar metadatos
-                sample_docs = vector_store._collection.get(limit=min(5, total_docs))
-                if sample_docs and sample_docs.get('metadatas'):
-                    _logger.info(f"Tipos de documentos en DB: {set(meta.get('type', 'unknown') for meta in sample_docs['metadatas'])}")
-                
-            except Exception as count_error:
-                _logger.warning(f"No se pudo verificar colección: {count_error}")
-                total_docs = 10  # Asumir contenido para continuar
-
-            # PASO 3: Búsqueda dirigida por tipo de documento
-            results = []
+            if not vector_store:
+                _logger.warning(f"Vector store no disponible para {doc_type}_{business_id}")
+                continue
             
-            for doc_type in doc_types:
-                # Determinar k para este tipo específico
-                if k_distribution and doc_type in k_distribution:
-                    k_target = k_distribution[doc_type]
-                else:
-                    # Distribuir equitativamente si no hay distribución personalizada
-                    k_target = max(1, k // len(doc_types))
-                
-                if k_target == 0:
-                    continue
-                
-                try:
-                    # Construir filtros combinados
-                    filters = {
-                        "business_id": business_id,
-                        "type": doc_type
-                    }
-                    
-                    # Agregar filtros adicionales de metadata si existen
-                    if metadata_filters:
-                        # Filtrar solo los que sean aplicables a este tipo de documento
-                        for key, value in metadata_filters.items():
-                            if key not in ["business_id", "type"]:  # No sobrescribir filtros base
-                                filters[key] = value
-                    
-                    _logger.info(f"[RAG] Buscando {k_target} docs tipo '{doc_type}' con filtros: {filters}")
-                    
-                    # Búsqueda con fallback
-                    docs = await self._search_with_fallback(
-                        vector_store, 
-                        query,
-                        filter_conditions=filters,
-                        k_target=k_target,
-                        doc_type=doc_type
-                    )
-                    
-                    results.extend(docs)
-                    _logger.info(f"[RAG] Recuperados {len(docs)} documentos de tipo '{doc_type}'")
-                    
-                except Exception as doc_type_error:
-                    _logger.warning(f"Error buscando tipo '{doc_type}': {doc_type_error}")
-
-            # PASO 4: Fallback final si no hay resultados
-            if not results:
-                _logger.warning("[RAG] Sin resultados con filtros, intentando búsqueda sin filtros...")
-                try:
-                    fallback_docs = vector_store.similarity_search(query, k=min(k, total_docs))
-                    # Filtrar manualmente por business_id
-                    filtered_fallback = [
-                        doc for doc in fallback_docs 
-                        if doc.metadata.get("business_id") == business_id
-                    ]
-                    results.extend(filtered_fallback)
-                    _logger.info(f"[RAG] Fallback exitoso: {len(filtered_fallback)} documentos")
-                except Exception as fallback_error:
-                    _logger.error(f"Error en fallback final: {fallback_error}")
-            
-            # PASO 5: Limitar a k total y registrar tipos recuperados
-            final_results = results[:k]
-            
-            if final_results:
-                doc_types_retrieved = {}
-                for doc in final_results:
-                    doc_type = doc.metadata.get('type', 'unknown')
-                    doc_types_retrieved[doc_type] = doc_types_retrieved.get(doc_type, 0) + 1
-                _logger.info(f"[RAG] ✅ Recuperados {len(final_results)} documentos: {doc_types_retrieved}")
+            # Determinar k para este tipo específico
+            if k_distribution and doc_type in k_distribution:
+                k_target = k_distribution[doc_type]
             else:
-                _logger.warning(f"[RAG] ⚠️ NO se recuperaron documentos para query: '{query[:50]}...'")
+                # Distribuir equitativamente
+                k_target = max(1, k // len(doc_types))
             
-            return final_results
-
-        except Exception as e:
-            _logger.info(f"Error en búsqueda vectorial: {e}")
-            return []
-    
-    async def _search_with_fallback(self, vector_store, query: str, filter_conditions: dict, k_target: int, doc_type: str) -> list[Document]:
-        """Realiza búsqueda con fallback progresivo"""
+            _logger.info(f"  → Buscando {k_target} docs en collection '{doc_type}s_{business_id}'")
+            
+            try:
+                # 🔥 BÚSQUEDA DIRECTA (collection ya filtrada por tipo)
+                if metadata_filters:
+                    # Solo aplicar filtros de negocio (ej: requires_appointment)
+                    results = vector_store.similarity_search(
+                        query, 
+                        k=k_target,
+                        filter=metadata_filters
+                    )
+                else:
+                    results = vector_store.similarity_search(query, k=k_target)
+                
+                _logger.info(f"  ✓ Recuperados {len(results)} docs de tipo '{doc_type}'")
+                all_results.extend(results)
+                
+            except Exception as e:
+                _logger.error(f"Error buscando en collection {doc_type}_{business_id}: {e}")
+                continue
         
-        # Intento 1: Filtro complejo (formato original)
-        try:
-            complex_filter = {
-                "$and": [
-                    {key: {"$eq": value}} for key, value in filter_conditions.items()
-                ]
-            }
-            
-            docs = vector_store.similarity_search(
-                query, 
-                k=k_target,
-                filter=complex_filter
-            )
-            
-            if docs:
-                _logger.debug(f"Búsqueda exitosa con filtro complejo para {doc_type}: {len(docs)} docs")
-                return docs
-                
-        except Exception as complex_error:
-            _logger.debug(f"Error con filtro complejo para {doc_type}: {complex_error}")
+        # Limitar al k total solicitado
+        final_results = all_results[:k]
+        
+        if final_results:
+            doc_types_count = {}
+            for doc in final_results:
+                dtype = doc.metadata.get('type', 'unknown')
+                doc_types_count[dtype] = doc_types_count.get(dtype, 0) + 1
+            _logger.info(f"[RAG Multi-Collection] ✅ Total: {len(final_results)} docs - {doc_types_count}")
+        else:
+            _logger.warning(f"[RAG Multi-Collection] ⚠️ NO se recuperaron documentos")
+        
+        return final_results
 
-        # Intento 2: Filtro simple
-        try:
-            simple_filter = filter_conditions  # Filtro directo sin operadores
-            
-            docs = vector_store.similarity_search(
-                query,
-                k=k_target,
-                filter=simple_filter
-            )
-            
-            if docs:
-                _logger.debug(f"Búsqueda exitosa con filtro simple para {doc_type}: {len(docs)} docs")
-                return docs
-                
-        except Exception as simple_error:
-            _logger.debug(f"Error con filtro simple para {doc_type}: {simple_error}")
-
-        # Intento 3: Sin filtros + filtrado manual
-        try:
-            all_docs = vector_store.similarity_search(query, k=k_target * 3)  # Buscar más para filtrar
-            
-            filtered_docs = [
-                doc for doc in all_docs
-                if all(doc.metadata.get(key) == value for key, value in filter_conditions.items())
-            ]
-            
-            result_docs = filtered_docs[:k_target]
-            if result_docs:
-                _logger.debug(f"Búsqueda exitosa con filtrado manual para {doc_type}: {len(result_docs)} docs")
-                return result_docs
-                
-        except Exception as manual_error:
-            _logger.debug(f"Error con filtrado manual para {doc_type}: {manual_error}")
-
-        _logger.warning(f"No se pudieron recuperar documentos de {doc_type}")
-        return []
-    
     async def _generate_fallback_response(self, context_docs: List[Document]) -> str:
         """Respuesta de fallback cuando no hay LLM disponible"""
         if not context_docs:
