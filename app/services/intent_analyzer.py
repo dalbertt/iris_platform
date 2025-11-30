@@ -53,6 +53,7 @@ class IntentAnalyzer:
                 model="gpt-4o-mini",
                 temperature=0.0,  # Determinístico para análisis
                 api_key=settings.OPENAI_API_KEY,
+                response_format={"type": "json_object"},
                 timeout=10.0,
                 max_retries=2
             )

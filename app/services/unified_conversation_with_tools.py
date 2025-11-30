@@ -345,14 +345,7 @@ PERSONAS:
         employees_info = self._format_retrieved_docs(retrieved_documents, "employee")
         
         # 🆕 CONTEXTO DE FECHA ACTUAL
-        from datetime import datetime
-        now = datetime.now()
-        current_date = now.strftime("%Y-%m-%d")
-        current_day_name = {
-            0: "lunes", 1: "martes", 2: "miércoles",
-            3: "jueves", 4: "viernes", 5: "sábado", 6: "domingo"
-        }.get(now.weekday(), "desconocido")
-        current_time = now.strftime("%H:%M")
+        # from datetime import datetime
         
         return f"""Eres Iris, asistente virtual de un salón de belleza cubano.
 
@@ -366,11 +359,11 @@ PERSONAS:
 - Hora actual: {datetime.now(ZoneInfo("America/Havana")).strftime("%H:%M")}
 
 Cuando el cliente mencione términos relativos:
-- "hoy" → {current_date}
-- "mañana" → suma 1 día a la fecha actual
+- "hoy" → Fecha de hoy
+- "mañana" → suma 1 día a la fecha de hoy
 - "pasado mañana" → suma 2 días
 - "el martes/miércoles/etc." → calcula la fecha del próximo martes/miércoles
-- "la próxima semana" → suma 7 días
+- "la próxima semana" → si es lunes-viernes, suma días hasta el próximo lunes; si es sábado-domingo, suma días hasta el próximo lunes
 
 SIEMPRE usa fechas en formato YYYY-MM-DD cuando llames a las herramientas.
 
