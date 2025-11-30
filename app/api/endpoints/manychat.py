@@ -3,7 +3,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.models.business import Business
+
+# TODO: MIGRACIÓN PENDIENTE A unified_conversation_with_tools
+# Este endpoint todavía usa query_rag_pipeline (LEGACY) que fue eliminado
+# Debe migrarse al mismo flujo que Telegram: intent_analyzer + unified_conversation_with_tools
+# Ver: app/services/telegram_service.py -> handle_normal_conversation() para referencia
 from app.services.rag_service import query_rag_pipeline
+
 from app.services.conversation_context_service import conversation_context_service
 import logging
 import json

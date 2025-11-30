@@ -9,7 +9,7 @@ from langchain.schema import HumanMessage, SystemMessage
 
 from ..database import get_database
 from ..models.product import Product, ProductStatus
-from app.services.customer_analysis_service import customer_analysis_service, CustomerAnalysis
+from app.services.conversation_context_service import conversation_context_service
 
 from dotenv import load_dotenv
 from typing import List, Dict, Optional
@@ -105,21 +105,8 @@ class RAGService:
         # - Cualquier cosa que no sea saludo/despedida básica
         return True
     
-    def _optimize_search_query(self, original_query: str, analysis: CustomerAnalysis) -> str:
-        """
-        Optimiza la query de búsqueda basándose en el análisis del cliente
-        """
-        # Usar términos sugeridos del análisis
-        optimized_terms = analysis.suggested_search_terms
-        
-        # Filtrar términos vacíos y duplicados
-        if optimized_terms:
-            valid_terms = [term.strip() for term in optimized_terms if term.strip() and term.strip() != original_query.lower()]
-            if valid_terms:
-                enhanced_query = f"{original_query} {' '.join(valid_terms)}"
-                return enhanced_query
-        
-        return original_query
+    # DEPRECATED: _optimize_search_query eliminado (dependía de CustomerAnalysis legacy)
+    # Sistema actual usa intent_analyzer.analyze_light() en telegram_service.py
 
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
@@ -1856,77 +1843,6 @@ class RAGService:
 # Instancia global del servicio RAG
 rag_service = RAGService()
 
-async def query_rag_pipeline(query: str, business_id: int, conversation_context: str, chat_id: int) -> tuple[dict, CustomerAnalysis]:
-    """
-    Pipeline RAG optimizado con analisis previo del cliente
-
-    Args:
-        user_query: Consulta del usuario
-        business_id: ID del negocio
-        conversation_context: Contexto de conversación formateado
-    
-    Returns:
-        Respuesta personalizada del asistente
-    """
-
-    start_time = time.time()
-
-    try:
-        _logger.info("Iniciando análisis del estado del cliente...")
-
-        business_context = await _get_business_context(business_id)
-
-        customer_analysis = await customer_analysis_service.analyze_customer_state(
-            user_message=query,
-            conversation_context=conversation_context,
-            chat_id=chat_id,
-            business_context=business_context,
-
-        )
-
-        _logger.info(f"Analisis completado - Etapa: {customer_analysis.stage.value}, Persona: {customer_analysis.recommended_persona.value}")
-
-        should_retrieve = rag_service._should_retrieve_documents(query)
-
-        if should_retrieve:
-            search_query = rag_service._optimize_search_query(query, customer_analysis)
-            documents = await rag_service.retrieve_from_vector_db(search_query, business_id)
-
-            _logger.info(f"Documentos recuperados: {len(documents)} para búsqueda optimizada: '{search_query}'")
-        else:
-            documents = []
-            _logger.info("No se requieren documentos adicionales según el análisis del cliente.")
-
-        response = await rag_service._generate_personalized_response(
-            user_query=query,
-            context_docs=documents,
-            conversation_context=conversation_context,
-            customer_analysis=customer_analysis            
-        )
-
-        elapsed_time = time.time() - start_time
-        _logger.info(f"Pipeline RAG completado en {elapsed_time:.2f} segundos.")
-
-        return response, customer_analysis
-    except Exception as e:
-        _logger.error(f"Error en pipeline RAG optimizado: {e}")
-        return await rag_service._fallback_basic_pipeline(query, business_id, conversation_context)
-
-async def _get_business_context(business_id: int) -> str:
-    """Obtiene contexto del negocio para el análisis"""
-    try:
-        db = next(get_database())
-        business = db.query(Business).filter(Business.id == business_id).first()
-        
-        if business:
-            return f"Negocio: {business.name}, Descripción: {business.description}"
-        return ""
-    except Exception as e:
-        _logger.error(f"Error obteniendo contexto del negocio: {e}")
-        return ""
-    finally:
-        db.close()
-    
 def initialize_vector_db_for_business(business_id: int):
     """Inicializa vector DB para un negocio (llamar al startup)"""
     db = next(get_database())
