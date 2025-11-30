@@ -1,0 +1,582 @@
+"""
+OpenAI Tools Service - Definición y ejecución de herramientas para agente conversacional
+
+Este servicio define las herramientas (tools) que el LLM puede ejecutar para
+realizar acciones determinísticas como verificar disponibilidad, agendar citas, etc.
+
+FILOSOFÍA DE DISEÑO:
+- Tools = Acciones determinísticas (queries/writes a la BD)
+- LLM = Conversación + análisis de cliente (stage/persona)
+- Separación clara: LLM decide CUÁNDO usar tools, pero NO inventa datos
+"""
+
+import logging
+import json
+from datetime import datetime, date, time, timedelta
+from typing import Dict, List, Optional, Any
+from app.models.employee import EmployeeStatus
+from sqlalchemy.orm import Session
+
+from app.services.appointment_service import AppointmentManagementService
+from app.models import Service, Employee, Business
+from app.models.service import ServiceStatus
+from app.schemas.appointment import AppointmentCreate
+
+_logger = logging.getLogger(__name__)
+
+
+# ============================================================================
+# DEFINICIONES DE TOOLS (JSON Schema para OpenAI)
+# ============================================================================
+
+APPOINTMENT_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "check_availability",
+            "description": """Verifica si un horario específico está disponible para agendar una cita.
+            
+CUÁNDO USAR:
+- Cliente menciona fecha/hora específica: "quiero cita el martes a las 3pm"
+- Cliente pregunta si un horario está libre: "¿está disponible mañana a las 10?"
+
+IMPORTANTE: SIEMPRE usa esta herramienta ANTES de confirmar cualquier cita.
+NO confirmes citas basándote en "razonamiento", usa los datos reales de esta herramienta.""",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "service_name": {
+                        "type": "string",
+                        "description": "Nombre del servicio solicitado (ej: 'Limpieza Facial', 'Manicure', 'Corte de Cabello')"
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Fecha solicitada en formato YYYY-MM-DD. Si el cliente dice 'mañana', calcula la fecha exacta."
+                    },
+                    "time": {
+                        "type": "string",
+                        "description": "Hora solicitada en formato HH:MM de 24 horas (ej: '15:00', '09:30')"
+                    },
+                    "employee_name": {
+                        "type": "string",
+                        "description": "Nombre del profesional preferido por el cliente (opcional). Solo incluir si el cliente lo menciona explícitamente."
+                    }
+                },
+                "required": ["service_name", "date", "time"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_available_slots",
+            "description": """Obtiene TODOS los horarios disponibles para un servicio en una fecha específica.
+
+CUÁNDO USAR:
+- Cliente pregunta qué horarios hay: "¿qué horarios tienen?"
+- check_availability retornó available=false: ofrecer alternativas reales
+- Cliente dice "cualquier hora" o "cuando tengan disponible"
+
+Esta herramienta retorna la lista completa de horarios libres con el profesional asignado.""",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "service_name": {
+                        "type": "string",
+                        "description": "Nombre del servicio"
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Fecha en formato YYYY-MM-DD"
+                    },
+                    "employee_name": {
+                        "type": "string",
+                        "description": "Filtrar solo slots de este profesional (opcional)"
+                    }
+                },
+                "required": ["service_name", "date"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_appointment",
+            "description": """Crea una cita confirmada en el sistema.
+
+REGLAS CRÍTICAS:
+1. SOLO usa esta herramienta DESPUÉS de:
+   - check_availability retornó available=true
+   - El cliente confirmó EXPLÍCITAMENTE (ej: "sí", "dale", "perfecto", "confirma")
+   
+2. NO uses esta herramienta si:
+   - El cliente solo pregunta ("¿puedo?", "¿hay espacio?")
+   - check_availability aún no se ejecutó
+   - available=false en el último check
+
+3. Si falta información (nombre/teléfono), PREGUNTA antes de ejecutar.
+
+Esta herramienta crea el registro en la base de datos y es IRREVERSIBLE.""",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "service_name": {
+                        "type": "string",
+                        "description": "Nombre del servicio a agendar"
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Fecha de la cita en formato YYYY-MM-DD"
+                    },
+                    "time": {
+                        "type": "string",
+                        "description": "Hora de la cita en formato HH:MM"
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "description": "Nombre completo del cliente"
+                    },
+                    "client_phone": {
+                        "type": "string",
+                        "description": "Número de teléfono del cliente (opcional)"
+                    },
+                    "employee_name": {
+                        "type": "string",
+                        "description": "Profesional solicitado (opcional, se asignará automáticamente si no se especifica)"
+                    }
+                },
+                "required": ["service_name", "date", "time", "client_name"]
+            }
+        }
+    }
+]
+
+
+# ============================================================================
+# CLASE PRINCIPAL: OpenAIToolsService
+# ============================================================================
+
+class OpenAIToolsService:
+    """
+    Servicio que ejecuta las herramientas (tools) llamadas por el LLM
+    
+    Este servicio actúa como puente entre las llamadas a funciones del LLM
+    y la lógica de negocio real (AppointmentManagementService, queries a BD, etc.)
+    """
+    
+    def __init__(self, business_id: int, db: Session):
+        """
+        Inicializa el servicio de tools para un negocio específico
+        
+        Args:
+            business_id: ID del negocio (para context de multi-tenancy)
+            db: Sesión de base de datos SQLAlchemy
+        """
+        self.business_id = business_id
+        self.db = db
+        self.appointment_service = AppointmentManagementService
+        
+    def get_tools_definitions(self) -> List[Dict]:
+        """
+        Retorna las definiciones de tools para pasarlas a OpenAI API
+        
+        Returns:
+            Lista de definiciones de tools en formato OpenAI
+        """
+        return APPOINTMENT_TOOLS
+    
+    def execute_tool(self, tool_name: str, arguments: Dict[str, Any]) -> str:
+        """
+        Ejecuta una herramienta y retorna el resultado como JSON string
+        
+        Args:
+            tool_name: Nombre de la herramienta a ejecutar
+            arguments: Argumentos parseados del LLM
+            
+        Returns:
+            Resultado de la ejecución en formato JSON string
+            
+        Raises:
+            ValueError: Si el tool_name no existe
+        """
+        _logger.info(f"[OpenAITools] Ejecutando {tool_name} con args: {arguments}")
+        
+        try:
+            if tool_name == "check_availability":
+                result = self._tool_check_availability(**arguments)
+            elif tool_name == "get_available_slots":
+                result = self._tool_get_available_slots(**arguments)
+            elif tool_name == "create_appointment":
+                result = self._tool_create_appointment(**arguments)
+            else:
+                result = {
+                    "error": f"Tool '{tool_name}' no implementado",
+                    "available_tools": ["check_availability", "get_available_slots", "create_appointment"]
+                }
+            
+            _logger.info(f"[OpenAITools] Resultado de {tool_name}: {str(result)[:200]}")
+            return json.dumps(result, ensure_ascii=False, default=str)
+            
+        except Exception as e:
+            _logger.error(f"[OpenAITools] Error ejecutando {tool_name}: {e}", exc_info=True)
+            return json.dumps({
+                "error": str(e),
+                "tool_name": tool_name,
+                "success": False
+            }, ensure_ascii=False)
+    
+    # ========================================================================
+    # IMPLEMENTACIÓN DE TOOLS (Lógica de negocio real)
+    # ========================================================================
+    
+    def _tool_check_availability(
+        self,
+        service_name: str,
+        date: str,
+        time: str,
+        employee_name: Optional[str] = None
+    ) -> Dict:
+        """
+        Verifica disponibilidad de un horario específico
+        
+        Esta herramienta llama a AppointmentManagementService.get_available_slots_for_service()
+        y verifica si el slot específico está disponible.
+        
+        Returns:
+            {
+                "available": bool,
+                "slot_status": "available" | "occupied" | "outside_hours" | "service_not_found",
+                "message": str,
+                "employee": str (si available=true),
+                "occupied_by": dict (si occupied),
+                "reason": str (si available=false)
+            }
+        """
+        try:
+            # 1. Parsear fecha y hora
+            target_date = datetime.strptime(date, "%Y-%m-%d").date()
+            target_time = datetime.strptime(time, "%H:%M").time()
+            
+            # 2. Buscar el servicio por nombre
+            service = self.db.query(Service).filter(
+                Service.business_id == self.business_id,
+                Service.name.ilike(f"%{service_name}%"),  # Case-insensitive partial match
+                Service.status == ServiceStatus.ACTIVE
+            ).first()
+            
+            if not service:
+                return {
+                    "available": False,
+                    "slot_status": "service_not_found",
+                    "message": f"No encontramos el servicio '{service_name}'",
+                    "reason": "Servicio no existe o está inactivo"
+                }
+            
+            # 3. Obtener slots disponibles para ese día
+            availability_data = self.appointment_service.get_available_slots_for_service(
+                business_id=self.business_id,
+                service_id=service.id,
+                target_date=target_date,
+                preferred_employee_id=None,  # Buscar en todos los empleados
+                db=self.db
+            )
+            
+            # 4. Verificar si el horario específico está disponible
+            for employee_data in availability_data.get("employees", []):
+                for slot in employee_data.get("available_slots", []):
+                    slot_time_str = slot.get("time", "")
+                    
+                    # Comparar horarios
+                    if slot_time_str == time:
+                        # Verificar si el slot puede acomodar el servicio
+                        is_available = slot.get("is_available", False)
+                        
+                        if is_available:
+                            return {
+                                "available": True,
+                                "slot_status": "available",
+                                "employee": employee_data.get("employee_name"),
+                                "employee_id": employee_data.get("employee_id"),
+                                "service": service.name,
+                                "datetime": f"{date} {time}",
+                                "duration_minutes": service.duration_minutes,
+                                "message": f"Horario disponible con {employee_data.get('employee_name')}"
+                            }
+                        else:
+                            # Slot ocupado
+                            occupied_info = slot.get("occupied_by", {})
+                            return {
+                                "available": False,
+                                "slot_status": "occupied",
+                                "reason": f"El horario {time} ya está ocupado",
+                                "occupied_by": occupied_info,
+                                "message": "Horario no disponible"
+                            }
+            
+            # 5. Si llegamos aquí, el horario está fuera del horario de atención
+            return {
+                "available": False,
+                "slot_status": "outside_hours",
+                "reason": f"El horario {time} está fuera del horario de atención del {date}",
+                "message": "Horario fuera de operación",
+                "service": service.name,
+                "total_available_slots": availability_data.get("total_available_slots", 0)
+            }
+            
+        except ValueError as e:
+            return {
+                "available": False,
+                "slot_status": "invalid_input",
+                "reason": f"Formato de fecha/hora inválido: {e}",
+                "message": "Error en formato de fecha u hora"
+            }
+        except Exception as e:
+            _logger.error(f"Error en check_availability: {e}", exc_info=True)
+            return {
+                "available": False,
+                "slot_status": "error",
+                "reason": str(e),
+                "message": "Error verificando disponibilidad"
+            }
+    
+    def _tool_get_available_slots(
+        self,
+        service_name: str,
+        date: str,
+        employee_name: Optional[str] = None
+    ) -> Dict:
+        """
+        Obtiene TODOS los slots disponibles para un servicio en una fecha
+        
+        Returns:
+            {
+                "date": str,
+                "day_of_week": str,
+                "service": str,
+                "available_slots": [
+                    {
+                        "time": str,
+                        "employee": str,
+                        "duration_minutes": int
+                    }
+                ],
+                "total_available": int,
+                "message": str
+            }
+        """
+        try:
+            # 1. Parsear fecha
+            target_date = datetime.strptime(date, "%Y-%m-%d").date()
+            day_name_es = {
+                0: "lunes", 1: "martes", 2: "miércoles",
+                3: "jueves", 4: "viernes", 5: "sábado", 6: "domingo"
+            }.get(target_date.weekday(), "desconocido")
+            
+            # 2. Buscar servicio
+            service = self.db.query(Service).filter(
+                Service.business_id == self.business_id,
+                Service.name.ilike(f"%{service_name}%"),
+                Service.status == ServiceStatus.ACTIVE
+            ).first()
+            
+            if not service:
+                return {
+                    "date": date,
+                    "day_of_week": day_name_es,
+                    "service": service_name,
+                    "available_slots": [],
+                    "total_available": 0,
+                    "error": "Servicio no encontrado",
+                    "message": f"No encontramos el servicio '{service_name}'"
+                }
+            
+            # 3. Obtener availability del servicio
+            availability_data = self.appointment_service.get_available_slots_for_service(
+                business_id=self.business_id,
+                service_id=service.id,
+                target_date=target_date,
+                preferred_employee_id=None,
+                db=self.db
+            )
+            
+            # 4. Consolidar slots de todos los empleados
+            all_slots = []
+            for employee_data in availability_data.get("employees", []):
+                employee_name_result = employee_data.get("employee_name")
+                
+                for slot in employee_data.get("available_slots", []):
+                    if slot.get("is_available", False):
+                        all_slots.append({
+                            "time": slot.get("time"),
+                            "employee": employee_name_result,
+                            "employee_id": employee_data.get("employee_id"),
+                            "duration_minutes": slot.get("duration_minutes", service.duration_minutes),
+                            "slot_id": slot.get("slot_id")
+                        })
+            
+            # 5. Ordenar por hora
+            all_slots.sort(key=lambda x: x["time"])
+            
+            return {
+                "date": date,
+                "day_of_week": day_name_es,
+                "service": service.name,
+                "available_slots": all_slots,
+                "total_available": len(all_slots),
+                "message": f"Encontrados {len(all_slots)} horarios disponibles para {service.name} el {day_name_es} {date}"
+            }
+            
+        except Exception as e:
+            _logger.error(f"Error en get_available_slots: {e}", exc_info=True)
+            return {
+                "date": date,
+                "service": service_name,
+                "available_slots": [],
+                "total_available": 0,
+                "error": str(e),
+                "message": "Error obteniendo horarios disponibles"
+            }
+    
+    def _tool_create_appointment(
+        self,
+        service_name: str,
+        date: str,
+        time: str,
+        client_name: str,
+        client_phone: Optional[str] = None,
+        employee_name: Optional[str] = None
+    ) -> Dict:
+        """
+        Crea una cita confirmada en el sistema
+        
+        IMPORTANTE: Esta herramienta hace un INSERT real en la base de datos.
+        Solo debe ejecutarse cuando:
+        1. check_availability retornó available=true
+        2. Cliente confirmó explícitamente
+        
+        Returns:
+            {
+                "success": bool,
+                "appointment_id": int,
+                "confirmation_code": str,
+                "message": str,
+                "details": {...}
+            }
+        """
+        try:
+            # 1. Parsear fecha y hora
+            target_date = datetime.strptime(date, "%Y-%m-%d").date()
+            target_time = datetime.strptime(time, "%H:%M").time()
+            appointment_datetime = datetime.combine(target_date, target_time)
+            
+            # 2. Buscar servicio
+            service = self.db.query(Service).filter(
+                Service.business_id == self.business_id,
+                Service.name.ilike(f"%{service_name}%"),
+                Service.status == ServiceStatus.ACTIVE
+            ).first()
+            
+            if not service:
+                return {
+                    "success": False,
+                    "error": "service_not_found",
+                    "message": f"No se pudo crear la cita: servicio '{service_name}' no encontrado"
+                }
+            
+            # 3. Buscar empleado (si se especificó)
+            employee_id = None
+            if employee_name:
+                employee = self.db.query(Employee).filter(
+                    Employee.business_id == self.business_id,
+                    Employee.full_name == employee_name,
+                    Employee.status == EmployeeStatus.ACTIVE
+                ).first()
+                if employee:
+                    employee_id = employee.id
+            
+            # 4. RE-VERIFICAR disponibilidad (seguridad)
+            # Esto previene race conditions si dos clientes intentan agendar simultáneamente
+            verification = self._tool_check_availability(
+                service_name=service_name,
+                date=date,
+                time=time,
+                employee_name=employee_name
+            )
+            
+            if not verification.get("available", False):
+                return {
+                    "success": False,
+                    "error": "slot_no_longer_available",
+                    "message": "Lo siento, el horario ya no está disponible. Alguien más lo reservó justo ahora.",
+                    "verification": verification
+                }
+            
+            # 5. Crear la cita usando AppointmentManagementService
+            appointment_data = AppointmentCreate(
+                business_id=self.business_id,
+                service_id=service.id,
+                user_id=1,  # TODO: Obtener del contexto de Telegram (customer ID)
+                employee_id=employee_id,
+                appointment_datetime=appointment_datetime,
+                duration_minutes=service.duration_minutes,
+                notes="",
+                client_name=client_name,
+                client_phone=client_phone or "",
+                client_email=""
+            )
+            
+            appointment = self.appointment_service.create_appointment(
+                appointment_data=appointment_data,
+                db=self.db
+            )
+            
+            # 6. Generar código de confirmación
+            confirmation_code = f"CONF-{appointment.id:06d}"
+            
+            return {
+                "success": True,
+                "appointment_id": appointment.id,
+                "confirmation_code": confirmation_code,
+                "message": f"¡Cita confirmada! Código: {confirmation_code}",
+                "details": {
+                    "client_name": client_name,
+                    "service": service.name,
+                    "date": date,
+                    "time": time,
+                    "employee": verification.get("employee", "Asignado automáticamente"),
+                    "duration_minutes": service.duration_minutes,
+                    "status": "confirmed"
+                }
+            }
+            
+        except ValueError as e:
+            return {
+                "success": False,
+                "error": "validation_error",
+                "message": f"Error de validación: {e}"
+            }
+        except Exception as e:
+            _logger.error(f"Error en create_appointment: {e}", exc_info=True)
+            return {
+                "success": False,
+                "error": "creation_failed",
+                "message": f"Error creando la cita: {e}"
+            }
+
+
+# ============================================================================
+# FUNCIÓN DE UTILIDAD
+# ============================================================================
+
+def get_tools_service(business_id: int, db: Session) -> OpenAIToolsService:
+    """
+    Factory function para crear instancia del servicio de tools
+    
+    Usar en los endpoints/servicios que necesiten ejecutar tools:
+    
+    ```python
+    tools_service = get_tools_service(business_id=1, db=db)
+    result = tools_service.execute_tool("check_availability", {...})
+    ```
+    """
+    return OpenAIToolsService(business_id=business_id, db=db)
