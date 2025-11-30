@@ -10,7 +10,6 @@ Responsabilidades:
 import asyncio
 import logging
 import re
-from app.services.customer_analysis_service import CustomerAnalysis
 import httpx
 from typing import List, Optional, Dict
 from sqlalchemy.orm import Session
@@ -18,7 +17,6 @@ from ..database import get_database
 from ..config import settings
 from app.services.telegram_bot_manager import BotInstance, TelegramBotManager
 from app.services.conversation_context_service import conversation_context_service
-from app.services.appointment_interaction_handler import AppointmentInteractionHandler
 from app.services.audio_service import audio_service
 from app.services.customer_service import CustomerService
 from app.models import Business
@@ -299,7 +297,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     """Maneja el procesamiento de conversación normal con sistema unificado + análisis pre-retrieval"""
     
     # IMPORTAR AQUÍ PARA EVITAR CIRCULAR IMPORT
-    from app.services.unified_conversation_service import unified_conversation_service
     from app.services.rag_service import rag_service
     from app.services.intent_analyzer import intent_analyzer
     from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities, get_k_for_doc_type
@@ -591,22 +588,13 @@ async def handle_callback_query(callback_query: dict, bot_instance: BotInstance)
     # Responder callback inmediatamente
     await answer_callback_query(callback_query_id, bot_instance.telegram_api_url)
     
-    # Intentar procesar con AppointmentInteractionHandler
-    appointment_callback_handled = await AppointmentInteractionHandler.handle_callback_query(
-            callback_data=callback_data,
-            chat_id=chat_id,
-            business_id=bot_instance.business_id,
-            send_message_func=lambda chat_id, text, reply_markup=None: send_message(chat_id, text, bot_instance.telegram_api_url, reply_markup)
-        )
-    
-    # Si ningún handler procesó el callback, mostrar error
-    if not appointment_callback_handled:
-        _logger.warning(f"Callback no reconocido: {callback_data}")
-        await send_message(
-            chat_id,
-            "Comando no reconocido. Por favor intenta de nuevo.",
-            bot_instance.telegram_api_url
-        )
+    # Callback no reconocido
+    _logger.warning(f"Callback no reconocido: {callback_data}")
+    await send_message(
+        chat_id,
+        "Comando no reconocido. Por favor intenta de nuevo.",
+        bot_instance.telegram_api_url
+    )
 
 
 # ==================== COMMAND HANDLERS ====================
