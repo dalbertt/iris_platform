@@ -3,14 +3,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from app.database import get_database
 from app.models.business import Business
-
-# TODO: MIGRACIÓN PENDIENTE A unified_conversation_with_tools
-# Este endpoint todavía usa query_rag_pipeline (LEGACY) que fue eliminado
-# Debe migrarse al mismo flujo que Telegram: intent_analyzer + unified_conversation_with_tools
-# Ver: app/services/telegram_service.py -> handle_normal_conversation() para referencia
-from app.services.rag_service import query_rag_pipeline
-
 from app.services.conversation_context_service import conversation_context_service
+from app.services.rag_service import rag_service
+from app.services.intent_analyzer import intent_analyzer
+from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities
+from app.services.unified_conversation_with_tools import unified_conversation_with_tools
 import logging
 import json
 import re
@@ -90,35 +87,124 @@ async def manychat_webhook(
         else:  # Primera interacción
             conversation_context = f"Nueva conversación de Instagram con {full_name}.\nPrimera consulta: {user_message}"
 
-        _logger.info(f"🧠 Contexto para RAG:\n{conversation_context}")
+        _logger.info(f"🧠 Contexto para procesamiento:\n{conversation_context}")
 
-        # Procesar con RAG
-        rag_response = await query_rag_pipeline(
-            query=user_message,
-            business_id=business_id,
-            conversation_context=conversation_context,
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 1: ANÁLISIS DE INTENCIÓN PRE-RETRIEVAL
+        # ═══════════════════════════════════════════════════════════════
+        
+        _logger.info(f"[Manychat] Iniciando análisis pre-retrieval para usuario {user_id}")
+        
+        intent_analysis = await intent_analyzer.analyze_light(
+            user_message=user_message,
+            conversation_context=context[-3:] if len(context) > 1 else []
         )
         
-        rag_response = markdown_to_plain_text(rag_response)
-
-        _logger.info(f"🤖 Respuesta RAG: {rag_response}")
+        _logger.info(
+            f"[Manychat] Intención detectada: {intent_analysis.intention} "
+            f"(confianza: {intent_analysis.confidence:.2f})"
+        )
+        _logger.info(f"[Manychat] Entidades: {intent_analysis.entities}")
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 2: CONFIGURAR ESTRATEGIA DE RECUPERACIÓN
+        # ═══════════════════════════════════════════════════════════════
+        
+        retrieval_config = get_retrieval_config(intent_analysis.intention)
+        retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
+        
+        _logger.info(
+            f"[Manychat] Estrategia RAG: doc_types={retrieval_config.doc_types}, "
+            f"k={retrieval_config.k}, skip={retrieval_config.skip_retrieval}"
+        )
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 3: RECUPERACIÓN DIRIGIDA
+        # ═══════════════════════════════════════════════════════════════
+        
+        retrieved_documents = []
+        
+        if not retrieval_config.skip_retrieval:
+            try:
+                _logger.info(f"[Manychat] Recuperando documentos...")
+                
+                k_distribution = retrieval_config.k_distribution if retrieval_config.k_distribution else None
+                
+                retrieved_documents = await rag_service.retrieve_from_vector_db(
+                    query=intent_analysis.expanded_query,
+                    business_id=business_id,
+                    k=retrieval_config.k,
+                    doc_types=retrieval_config.doc_types,
+                    metadata_filters=retrieval_config.metadata_filters,
+                    k_distribution=k_distribution
+                )
+                
+                _logger.info(f"[Manychat] ✅ Documentos recuperados: {len(retrieved_documents)}")
+                
+            except Exception as e:
+                _logger.warning(f"[Manychat] Error recuperando documentos: {e}")
+        else:
+            _logger.info(f"[Manychat] Saltando recuperación (intención: {intent_analysis.intention})")
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 4: PROCESAMIENTO UNIFICADO CON OPENAI TOOLS
+        # ═══════════════════════════════════════════════════════════════
+        
+        try:
+            unified_response_data = await unified_conversation_with_tools.process_message_with_tools(
+                user_message=user_message,
+                conversation_context=conversation_context,
+                business_id=business_id,
+                chat_id=chat_id,
+                db=db,
+                retrieved_documents=retrieved_documents,
+                intent_analysis=intent_analysis
+            )
+        except Exception as e:
+            _logger.error(f"[Manychat] Error en procesamiento unificado: {e}", exc_info=True)
+            return _error_response("⚠️ Error procesando tu mensaje. Por favor intenta de nuevo.")
+        
+        # Extraer mensajes y análisis
+        customer_analysis = unified_response_data.get("customer_analysis", {})
+        messages_to_send = unified_response_data.get("messages", [])
+        tools_executed = unified_response_data.get("tools_executed", [])
+        
+        _logger.info(f"[Manychat] Respuesta unificada:")
+        _logger.info(f"  • Etapa: {customer_analysis.get('stage')}")
+        _logger.info(f"  • Intención: {customer_analysis.get('intention')}")
+        _logger.info(f"  • Tools ejecutados: {len(tools_executed)}")
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 5: FORMATEAR RESPUESTA PARA INSTAGRAM (sin Markdown)
+        # ═══════════════════════════════════════════════════════════════
+        
+        # Combinar todos los mensajes en uno (Instagram no soporta múltiples mensajes en una respuesta)
+        if messages_to_send:
+            combined_response = "\n\n".join([msg.get("content", "") for msg in messages_to_send])
+        else:
+            combined_response = "Disculpa, no pude procesar tu consulta. ¿Podrías reformularla?"
+        
+        # Limpiar Markdown para Instagram
+        instagram_response = markdown_to_plain_text(combined_response)
+        
+        _logger.info(f"🤖 Respuesta Instagram: {instagram_response[:100]}...")
 
         # Agregar respuesta del asistente al contexto
         context.append({
             "role": "assistant",
-            "content": rag_response,
+            "content": instagram_response,
             "timestamp": time.time(),
             "platform": "instagram",
         })
 
-        # Guardar contexto actualizado usando el servicio
+        # Guardar contexto actualizado
         success = conversation_context_service.save_context(chat_id, context)
         if success:
             _logger.info(f"💾 Contexto guardado en Redis (TTL: 24 horas)")
         else:
             _logger.warning(f"❌ No se pudo guardar el contexto (Redis no disponible)")
 
-        return _success_response(rag_response)
+        return _success_response(instagram_response)
         
     except json.JSONDecodeError as e:
         _logger.error(f"❌ Error decodificando JSON de Manychat: {e}")
