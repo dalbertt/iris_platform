@@ -1227,28 +1227,73 @@ class RAGService:
 rag_service = RAGService()
 
 def initialize_vector_db_for_business(business_id: int):
-    """Inicializa vector DB para un negocio (llamar al startup)"""
+    """
+    Inicializa vector DB para un negocio (llamar al startup)
+    
+    ESTRATEGIA ACTUAL: Sync completo al startup
+    - Pro: Primera consulta instantánea
+    - Contra: Startup lento con muchos negocios
+    
+    TODO FUTURO: Migrar a lazy loading para startups <1s
+    """
     db = next(get_database())
     try:
+        from app.models import Service, Employee
+        from app.models.service import ServiceStatus
+        from app.models.employee import EmployeeStatus
+        
         business = db.query(Business).filter(Business.id == business_id).first()
-        if business:
-            # Sincronizar información del negocio
-            rag_service.sync_business_to_vector_db(business)
-            
-            # Sincronizar productos activos
-            products = db.query(Product).filter(
-                Product.business_id == business_id,
-                Product.status == ProductStatus.ACTIVE
+        if not business:
+            _logger.warning(f"No se encontró el negocio con ID {business_id}")
+            return
+        
+        _logger.info(f"📦 Inicializando vector DB para negocio {business_id}: {business.name}")
+        
+        # 1. Sincronizar información del negocio
+        rag_service.sync_business_to_vector_db(business)
+        
+        # 2. Sincronizar servicios activos
+        services = db.query(Service).filter(
+            Service.business_id == business_id,
+            Service.status == ServiceStatus.ACTIVE
+        ).all()
+        
+        for service in services:
+            rag_service.sync_service_to_vector_db(service)
+        
+        # 3. Sincronizar empleados activos
+        employees = db.query(Employee).filter(
+            Employee.business_id == business_id,
+            Employee.status == EmployeeStatus.ACTIVE
+        ).all()
+        
+        for employee in employees:
+            rag_service.sync_employee_to_vector_db(employee, db)
+        
+        # 4. Sincronizar knowledge documents (si existen)
+        try:
+            from app.models import KnowledgeDocument
+            knowledge_docs = db.query(KnowledgeDocument).filter(
+                KnowledgeDocument.business_id == business_id
             ).all()
             
-            for product in products:
-                rag_service.sync_product_to_vector_db(product)
-                
-            _logger.info(f"Vector DB inicializado para negocio {business_id} con {len(products)} productos")
-        else:
-            _logger.warning(f"No se encontró el negocio con ID {business_id}")
+            for doc in knowledge_docs:
+                rag_service.sync_knowledge_to_vector_db(doc)
+            
+            _logger.info(
+                f"✅ Vector DB inicializado para '{business.name}': "
+                f"{len(services)} servicios, {len(employees)} empleados, "
+                f"{len(knowledge_docs)} documentos"
+            )
+        except Exception as knowledge_error:
+            # Knowledge es opcional
+            _logger.info(
+                f"✅ Vector DB inicializado para '{business.name}': "
+                f"{len(services)} servicios, {len(employees)} empleados"
+            )
+            
     except Exception as e:
-        _logger.error(f"Error inicializando vector DB para negocio {business_id}: {e}")
+        _logger.error(f"❌ Error inicializando vector DB para negocio {business_id}: {e}")
     finally:
         db.close()
 
