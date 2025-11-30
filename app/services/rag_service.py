@@ -267,12 +267,6 @@ class RAGService:
         if service.is_featured:
             doc_sections.append("⭐ SERVICIO DESTACADO")
         
-        # NUEVA SECCIÓN: Información de disponibilidad de horarios
-        if service.requires_appointment:
-            availability_text = self._create_availability_text(service)
-            if availability_text:
-                doc_sections.append(availability_text)
-        
         return "\n".join(doc_sections)
 
     def _create_employee_document(self, employee, employee_services: list) -> str:
@@ -354,11 +348,6 @@ class RAGService:
         if employee.bio:
             doc_sections.append(f"💼 EXPERIENCIA: {employee.bio}")
         
-        # Disponibilidad general (de slots)
-        availability_info = self._get_employee_availability_summary(employee.id)
-        if availability_info:
-            doc_sections.append(f"📅 DISPONIBILIDAD: {availability_info}")
-        
         # Estado
         status_spanish = {
             "active": "ACTIVO",
@@ -375,195 +364,6 @@ class RAGService:
             doc_sections.append(f"📞 Contacto: {employee.phone}")
         
         return "\n".join(doc_sections)
-    
-    def _get_employee_availability_summary(self, employee_id: int) -> str:
-        """
-        Genera un resumen de disponibilidad del empleado basado en sus slots.
-        Detecta patrones recurrentes y excepciones para un formato conciso.
-        
-        Returns:
-            str: Resumen optimizado, ej: "Lunes a Viernes a las 09:00. Además: Martes y Jueves a las 11:00"
-        """
-        try:
-            from ..database import get_database
-            from ..models import EmployeeSlot
-            from collections import defaultdict
-            
-            db = next(get_database())
-            try:
-                # Obtener slots activos recurrentes del empleado
-                slots = db.query(EmployeeSlot).filter(
-                    EmployeeSlot.employee_id == employee_id,
-                    EmployeeSlot.is_active == True,
-                    EmployeeSlot.is_recurring == True
-                ).order_by(EmployeeSlot.day_of_week, EmployeeSlot.slot_time).all()
-                
-                if not slots:
-                    return "Consultar disponibilidad específica"
-                
-                # Agrupar horarios por slot_time (para detectar patrones)
-                # time_to_days = {time: [días que tienen ese horario]}
-                time_to_days = defaultdict(list)
-                for slot in slots:
-                    day_name = self._get_day_name_spanish(slot.day_of_week)
-                    time_str = slot.slot_time.strftime('%H:%M')
-                    time_to_days[time_str].append(day_name)
-                
-                # Ordenar días de la semana correctamente
-                day_order = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
-                
-                def sort_days(days_list):
-                    return sorted(days_list, key=lambda d: day_order.index(d) if d in day_order else 999)
-                
-                # Construir resumen inteligente
-                availability_parts = []
-                
-                # Procesar cada horario
-                for time_str in sorted(time_to_days.keys()):
-                    days = sort_days(time_to_days[time_str])
-                    
-                    # Detectar si es un rango continuo
-                    day_indices = [day_order.index(d) for d in days if d in day_order]
-                    
-                    if len(days) >= 3 and self._is_consecutive_range(day_indices):
-                        # Es un rango continuo: "Lunes a Viernes a las 09:00"
-                        availability_parts.append(f"{days[0]} a {days[-1]} a las {time_str}")
-                    elif len(days) == 1:
-                        # Un solo día: "Lunes a las 09:00"
-                        availability_parts.append(f"{days[0]} a las {time_str}")
-                    else:
-                        # Varios días no consecutivos: "Martes y Jueves a las 11:00"
-                        days_str = ", ".join(days[:-1]) + " y " + days[-1] if len(days) > 1 else days[0]
-                        availability_parts.append(f"{days_str} a las {time_str}")
-                
-                # Formatear resultado final
-                if len(availability_parts) == 0:
-                    return "Consultar disponibilidad específica"
-                elif len(availability_parts) == 1:
-                    return availability_parts[0]
-                else:
-                    # Separar el horario principal (más común) del resto
-                    main_schedule = availability_parts[0]
-                    additional = availability_parts[1:]
-                    
-                    if len(additional) == 1:
-                        return f"{main_schedule}. Además: {additional[0]}"
-                    else:
-                        additional_str = "; ".join(additional)
-                        return f"{main_schedule}. Además: {additional_str}"
-                
-            finally:
-                db.close()
-        except Exception as e:
-            _logger.error(f"Error obteniendo resumen de disponibilidad del empleado {employee_id}: {e}")
-            return "Disponibilidad variable"
-    
-    def _is_consecutive_range(self, indices):
-        """
-        Verifica si una lista de índices representa un rango consecutivo.
-        Ej: [0, 1, 2, 3, 4] -> True (Lunes a Viernes)
-        Ej: [0, 2, 4] -> False (Lunes, Miércoles, Viernes)
-        """
-        if len(indices) < 2:
-            return False
-        
-        sorted_indices = sorted(indices)
-        for i in range(len(sorted_indices) - 1):
-            if sorted_indices[i + 1] - sorted_indices[i] != 1:
-                return False
-        return True
-
-    def _create_availability_text(self, service) -> str:
-        """Crea texto de disponibilidad para incluir en el documento del servicio"""
-        try:
-            from datetime import datetime, timedelta
-            from sqlalchemy.orm import Session
-            from ..database import get_database
-            from ..models import BusinessSchedule, ServiceSchedule, Appointment
-            from ..models.business_schedule import DayOfWeek
-            
-            availability_sections = []
-            
-            # Obtener horarios (business o custom)
-            if service.use_business_schedule:
-                # Usar horarios del negocio
-                availability_sections.append("📅 HORARIOS DISPONIBLES (Horarios del negocio):")
-                schedules = self._get_business_schedules(service.business_id)
-            else:
-                # Usar horarios custom del servicio
-                availability_sections.append("📅 HORARIOS DISPONIBLES (Horarios específicos):")
-                schedules = self._get_service_schedules(service.id)
-            
-            # Formatear horarios por día
-            if schedules:
-                for schedule in schedules:
-                    day_name = self._get_day_name_spanish(schedule.day_of_week)
-                    if hasattr(schedule, 'is_available') and not schedule.is_available:
-                        availability_sections.append(f"   {day_name}: CERRADO")
-                    elif hasattr(schedule, 'is_open') and not schedule.is_open:
-                        availability_sections.append(f"   {day_name}: CERRADO")
-                    else:
-                        opening_time = schedule.opening_time.strftime('%H:%M')
-                        closing_time = schedule.closing_time.strftime('%H:%M')
-                        availability_sections.append(f"   {day_name}: {opening_time} - {closing_time}")
-                        
-                        # Agregar break si existe
-                        if hasattr(schedule, 'break_start') and schedule.break_start:
-                            break_start = schedule.break_start.strftime('%H:%M')
-                            break_end = schedule.break_end.strftime('%H:%M')
-                            availability_sections.append(f"      (Pausa: {break_start} - {break_end})")
-            else:
-                availability_sections.append("   ⚠️ Horarios no configurados - Contactar para disponibilidad")
-            
-            # Información adicional sobre citas
-            if service.requires_appointment:
-                availability_sections.append(f"⏰ Duración estimada: {service.duration_formatted}")
-                availability_sections.append("📞 IMPORTANTE: Requiere cita previa - Contacta para agendar")
-                
-                # Agregar texto contextual para RAG
-                availability_sections.append("🗓️ Para agendar una cita menciona: 'quiero agendar', 'disponibilidad', 'horarios libres'")
-            
-            return "\n".join(availability_sections)
-            
-        except Exception as e:
-            _logger.error(f"Error creando texto de disponibilidad: {e}")
-            return "📅 Para consultar horarios disponibles, contacta directamente"
-
-    def _get_business_schedules(self, business_id: int):
-        """Obtiene horarios del negocio"""
-        try:
-            from ..database import get_database
-            from ..models import BusinessSchedule
-            
-            db = next(get_database())
-            try:
-                schedules = db.query(BusinessSchedule).filter(
-                    BusinessSchedule.business_id == business_id
-                ).order_by(BusinessSchedule.day_of_week).all()
-                return schedules
-            finally:
-                db.close()
-        except Exception as e:
-            _logger.error(f"Error obteniendo horarios del negocio: {e}")
-            return []
-
-    def _get_service_schedules(self, service_id: int):
-        """Obtiene horarios custom del servicio"""
-        try:
-            from ..database import get_database
-            from ..models import ServiceSchedule
-            
-            db = next(get_database())
-            try:
-                schedules = db.query(ServiceSchedule).filter(
-                    ServiceSchedule.service_id == service_id
-                ).order_by(ServiceSchedule.day_of_week).all()
-                return schedules
-            finally:
-                db.close()
-        except Exception as e:
-            _logger.error(f"Error obteniendo horarios del servicio: {e}")
-            return []
 
     def _get_day_name_spanish(self, day_of_week):
         """Convierte el enum de día a nombre en español"""
@@ -1150,180 +950,6 @@ class RAGService:
         except Exception as e:
             _logger.error(f"Error eliminando empleado {employee_id}: {e}")
 
-    # ============================================================================
-    # MÉTODOS DE SINCRONIZACIÓN - DISPONIBILIDAD
-    # ============================================================================
-    
-    def _create_availability_document(self, availability_data: dict) -> str:
-        """
-        Genera documento de disponibilidad legible para embeddings.
-        
-        Args:
-            availability_data: Diccionario retornado por _generate_availability_summary()
-        
-        Returns:
-            String formateado con información de disponibilidad
-        """
-        
-        if not availability_data.get("services"):
-            return f"📅 DISPONIBILIDAD - {availability_data['business_name']}\nNo hay servicios disponibles para agendar."
-        
-        # Documento principal
-        doc_lines = [
-            f"📅 DISPONIBILIDAD SEMANAL - {availability_data['business_name']}",
-            f"Actualizado: {availability_data['generated_at'][:10]}",
-            ""
-        ]
-        
-        # Para cada servicio, crear resumen de disponibilidad
-        for service in availability_data["services"]:
-            doc_lines.append(f"🔧 SERVICIO: {service['service_name']} ({service['category']})")
-            doc_lines.append(f"👥 Empleados disponibles: {service['total_employees']}")
-            doc_lines.append(f"📊 Total de horarios semanales: {service['total_weekly_slots']}")
-            
-            if service.get("best_days"):
-                doc_lines.append(f"⭐ Mejores días para agendar: {', '.join(service['best_days'])}")
-            
-            doc_lines.append("")
-            doc_lines.append("PROFESIONALES DISPONIBLES:")
-            
-            # Para cada empleado disponible
-            for emp in service["employees_available"]:
-                doc_lines.append(f"  • {emp['employee_name']} ({emp['expertise_level']})")
-                
-                # Disponibilidad por día
-                for day, times in sorted(emp["weekly_availability"].items()):
-                    times_str = ", ".join(times)
-                    doc_lines.append(f"    - {day}: {times_str}")
-                
-                doc_lines.append(f"    Total: {emp['total_weekly_slots']} horarios/semana")
-                doc_lines.append("")
-            
-            doc_lines.append("-" * 50)
-            doc_lines.append("")
-        
-        return "\n".join(doc_lines)
-    
-    def sync_availability_summary_to_rag(self, business_id: int, db_session=None):
-        """
-        Sincroniza resumen de disponibilidad semanal a ChromaDB.
-        
-        Crea/actualiza un documento consolidado con toda la disponibilidad
-        del negocio, optimizado para consultas naturales como:
-        - "¿Cuándo puedo hacerme extensiones de pestañas?"
-        - "¿Qué días está disponible María?"
-        - "¿Tienen horarios en la tarde?"
-        
-        Args:
-            business_id: ID del negocio
-            db_session: Sesión de base de datos (opcional)
-        """
-        _logger.info(f"Sincronizando disponibilidad del negocio {business_id} al RAG...")
-        
-        # Usar sesión provista o crear una nueva
-        should_close = False
-        if db_session is None:
-            from ..database import get_database
-            db_session = next(get_database())
-            should_close = True
-        
-        try:
-            from ..services.appointment_service import AppointmentManagementService
-            
-            # Generar resumen de disponibilidad
-            availability_summary = AppointmentManagementService._generate_availability_summary(
-                business_id=business_id,
-                db=db_session
-            )
-            
-            if not availability_summary.get("services"):
-                _logger.warning(f"No hay servicios con disponibilidad para negocio {business_id}")
-                return
-            
-            # Crear documento para RAG
-            availability_doc = self._create_availability_document(availability_summary)
-            
-            _logger.debug(f"Documento de disponibilidad generado:\n{availability_doc[:500]}...")
-            
-            # Obtener vector store
-            vector_store = self.get_vector_store(business_id)
-            if not vector_store:
-                _logger.error(f"No se pudo obtener vector store para negocio {business_id}")
-                return
-            
-            # Limpiar documentos de disponibilidad anteriores
-            try:
-                existing_docs = vector_store.get(
-                    where={"$and": [
-                        {"business_id": {"$eq": business_id}},
-                        {"type": {"$eq": "availability"}}
-                    ]}
-                )
-                
-                if existing_docs and existing_docs.get('ids'):
-                    vector_store.delete(ids=existing_docs['ids'])
-                    _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos de disponibilidad anteriores")
-            
-            except Exception as e:
-                _logger.warning(f"No se pudieron eliminar documentos anteriores: {e}")
-            
-            # Crear nuevo documento en ChromaDB
-            metadata = {
-                "business_id": business_id,
-                "type": "availability",
-                "total_services": len(availability_summary["services"]),
-                "generated_at": availability_summary["generated_at"][:10],  # Solo fecha, no timestamp completo
-                "service_count": len(availability_summary["services"])
-            }
-            
-            doc = Document(
-                page_content=availability_doc,
-                metadata=metadata
-            )
-            
-            # Filtrar metadata compleja
-            filtered_docs = filter_complex_metadata([doc])
-            
-            vector_store.add_documents(filtered_docs)
-            
-            _logger.info(
-                f"✅ Disponibilidad sincronizada: {len(availability_summary['services'])} servicios, "
-                f"{sum(s['total_weekly_slots'] for s in availability_summary['services'])} slots totales"
-            )
-            
-        except Exception as e:
-            _logger.error(f"Error sincronizando disponibilidad del negocio {business_id}: {e}", exc_info=True)
-        finally:
-            if should_close:
-                db_session.close()
-
-    def sync_appointment_availability_to_rag(self, service_id: int, business_id: int):
-        """
-        Sincroniza disponibilidad de citas cuando se crean/cancelan appointments.
-        Re-sincroniza el servicio para actualizar información de disponibilidad.
-        """
-        _logger.info(f"Actualizando disponibilidad de citas para servicio {service_id}...")
-        
-        try:
-            from ..database import get_database
-            from ..models import Service
-            
-            # Obtener el servicio actualizado
-            db = next(get_database())
-            try:
-                service = db.query(Service).filter(Service.id == service_id).first()
-                if service and service.business_id == business_id:
-                    # Re-sincronizar el servicio completo para actualizar disponibilidad
-                    self.sync_service_to_vector_db(service)
-                    _logger.info(f"Disponibilidad actualizada para servicio {service_id}")
-                else:
-                    _logger.warning(f"Servicio {service_id} no encontrado o no pertenece al negocio {business_id}")
-            finally:
-                db.close()
-                
-        except Exception as e:
-            _logger.error(f"Error actualizando disponibilidad para servicio {service_id}: {e}")
-
     def _build_employee_context(self, business_id: int) -> str:
         """
         Construye contexto de empleados desde ChromaDB para incluir en prompts.
@@ -1411,98 +1037,7 @@ class RAGService:
         except Exception as e:
             _logger.error(f"❌ Error construyendo contexto de empleados para negocio {business_id}: {e}", exc_info=True)
             return ""
-    
-    def _build_availability_context(self, business_id: int) -> str:
-        """
-        Construye contexto de disponibilidad desde ChromaDB para incluir en prompts.
-        Consulta la colección business_{business_id} y retorna resumen legible.
-        
-        Returns:
-            str: Contexto formateado de disponibilidad o string vacío si no hay datos
-        """
-        try:
-            # Usar el mismo vector store que todo el negocio
-            vector_store = self.get_vector_store(business_id)
-            
-            if not vector_store:
-                _logger.warning(f"No se pudo obtener vector store para negocio {business_id}")
-                return ""
-            
-            # Obtener documento de disponibilidad (solo hay 1 consolidado)
-            # Intentar con filtro complejo primero
-            try:
-                results = vector_store.similarity_search(
-                    "disponibilidad horarios citas",
-                    k=1,
-                    filter={
-                        "$and": [
-                            {"business_id": {"$eq": business_id}},
-                            {"type": {"$eq": "availability"}}
-                        ]
-                    }
-                )
-            except Exception as complex_error:
-                _logger.debug(f"Filtro complejo falló, intentando filtro simple: {complex_error}")
-                try:
-                    # Intento con filtro simple
-                    results = vector_store.similarity_search(
-                        "disponibilidad horarios citas",
-                        k=1,
-                        filter={"type": "availability"}
-                    )
-                except Exception as simple_error:
-                    _logger.debug(f"Filtro simple falló, búsqueda sin filtros: {simple_error}")
-                    # Búsqueda sin filtros y filtrado manual
-                    all_results = vector_store.similarity_search(
-                        "disponibilidad horarios citas",
-                        k=5
-                    )
-                    results = [
-                        doc for doc in all_results
-                        if doc.metadata.get("type") == "availability"
-                    ][:1]
-            
-            if not results:
-                _logger.info(f"No se encontraron documentos de disponibilidad para negocio {business_id}")
-                return ""
-            
-            doc = results[0]
-            metadata = doc.metadata
-            total_services = metadata.get("total_services", 0)
-            
-            _logger.info(f"✅ Documento de disponibilidad encontrado: {total_services} servicios")
-            _logger.debug(f"Metadata disponibilidad: {metadata}")
-            _logger.debug(f"Contenido disponibilidad (primeros 300 chars): {doc.page_content[:300]}")
-            
-            # Extraer información clave del documento
-            content = doc.page_content
-            
-            # Construir resumen conciso (máximo 250 caracteres)
-            context = "📅 DISPONIBILIDAD ESTA SEMANA:\n"
-            
-            # Buscar líneas con "Mejores días" o "horarios"
-            lines = content.split('\n')
-            best_days_line = [line for line in lines if 'Mejores días' in line or 'MEJORES DÍAS' in line]
-            
-            if best_days_line:
-                context += f"• {best_days_line[0].strip()}\n"
-            
-            # Agregar info de servicios
-            context += f"• {total_services} servicio(s) con citas disponibles\n"
-            
-            # Agregar nota sobre consulta
-            context += "• Para horarios específicos, el cliente puede agendar y ver opciones"
-            
-            _logger.info(f"✅ Contexto de disponibilidad construido exitosamente para {total_services} servicios")
-            _logger.debug(f"Contexto completo generado:\n{context}")
-            return context
-            
-        except Exception as e:
-            _logger.error(f"❌ Error construyendo contexto de disponibilidad para negocio {business_id}: {e}", exc_info=True)
-            return ""
 
-
-    
     async def retrieve_from_vector_db(
         self, 
         query: str, 
@@ -1635,53 +1170,6 @@ class RAGService:
             
             return final_results
 
-            # Busqueda híbrida: productos prioritarios
-            # results = []
-            # product_docs = vector_store.similarity_search(
-            #     query, 
-            #     k=3, 
-            #     filter={
-            #         "$and": [
-            #             {"business_id": {"$eq": business_id}}, 
-            #             {"type": {"$eq": "product"}}
-            #         ]
-            #     }
-            # )
-
-            # results.extend(product_docs)
-
-            # knowledge_docs = vector_store.similarity_search(
-            #     query, 
-            #     k=2,
-            #     filter={
-            #         "$and": [
-            #             {"business_id": {"$eq": business_id}}, 
-            #             {"type": {"$eq": "knowledge"}},
-            #             {"priority": {"$lte": 2}}  # Prioridad alta y media
-            #         ]
-            #     }
-            # )
-
-            # results.extend(knowledge_docs)
-
-            # # Información del negocio si no hay suficientes resultados
-            # if len(results) < k:
-            #     business_docs = vector_store.similarity_search(
-            #         query, 
-            #         k=1, 
-            #         filter={
-            #             "$and": [
-            #                 {"business_id": {"$eq": business_id}}, 
-            #                 {"type": {"$eq": "business"}}
-            #             ]
-            #         }
-            #     )
-
-            #     results.extend(business_docs)
-
-            # _logger.info(f"Recuperados {len(results)} documentos para query: '{query}'")
-            # return results[:k]
-
         except Exception as e:
             _logger.info(f"Error en búsqueda vectorial: {e}")
             return []
@@ -1773,12 +1261,6 @@ class RAGService:
             for doc in service_docs[:3]:  # Máximo 3 servicios
                 formatted_context += f"• {doc.page_content}\n\n"
 
-        # DEPRECATED: Productos removidos del flujo principal
-        # Sistema pivotado completamente a servicios profesionales con citas
-        # if product_docs and not service_docs:
-        #     formatted_context += "🛍️ PRODUCTOS DISPONIBLES:\n"
-        #     for doc in product_docs[:3]:  # Máximo 3 productos
-        #         formatted_context += f"• {doc.page_content}\n\n"        # Empleados (información contextual)
         if employee_docs:
             if formatted_context:
                 formatted_context += "\n"
@@ -1893,10 +1375,6 @@ def remove_business_from_rag(business_id: int):
     """Elimina negocio del RAG (llamar al eliminar)"""
     rag_service.remove_business_from_vector_db(business_id)
 
-def sync_appointment_availability_to_rag(service_id: int, business_id: int):
-    """Sincroniza disponibilidad de citas al RAG (llamar al crear/cancelar citas)"""
-    rag_service.sync_appointment_availability_to_rag(service_id, business_id)
-
 def sync_employee_to_rag(employee, db_session=None):
     """Sincroniza empleado individual al RAG (llamar al crear/actualizar)"""
     rag_service.sync_employee_to_vector_db(employee, db_session)
@@ -1908,9 +1386,3 @@ def sync_employees_to_rag(business_id: int, db_session=None):
 def remove_employee_from_rag(employee_id: int, business_id: int):
     """Elimina empleado del RAG (llamar al eliminar/desactivar)"""
     rag_service.remove_employee_from_vector_db(employee_id, business_id)
-
-def sync_availability_to_rag(business_id: int, db_session=None):
-    """Sincroniza resumen de disponibilidad semanal al RAG"""
-    rag_service.sync_availability_summary_to_rag(business_id, db_session)
-
-

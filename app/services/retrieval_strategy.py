@@ -82,27 +82,27 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "agendar_cita": RetrievalConfig(
-        doc_types=["availability", "employee", "service"],
-        k=12,
+        doc_types=["employee", "service"],
+        k=7,
         metadata_filters={"requires_appointment": True},  # Solo servicios agendables
         boost_keywords=["disponible", "horario", "agendar", "reservar", "cita"],
-        k_distribution={"availability": 5, "employee": 4, "service": 3}
+        k_distribution={"employee": 4, "service": 3}
     ),
     
     "consultar_disponibilidad": RetrievalConfig(
-        doc_types=["availability", "employee", "service"],
-        k=10,
+        doc_types=["employee", "service"],
+        k=5,
         metadata_filters=None,
         boost_keywords=["disponible", "horario", "cuándo", "fecha", "día"],
-        k_distribution={"availability": 5, "employee": 3, "service": 2}
+        k_distribution={"employee": 3, "service": 2}
     ),
     
     "modificar_cita": RetrievalConfig(
-        doc_types=["availability", "employee"],
-        k=8,
+        doc_types=["employee"],
+        k=3,
         metadata_filters=None,
         boost_keywords=["cambiar", "mover", "reprogramar", "modificar"],
-        k_distribution={"availability": 5, "employee": 3}
+        k_distribution={"employee": 3}
     ),
     
     "cancelar_cita": RetrievalConfig(
@@ -118,11 +118,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "preferencia_empleado": RetrievalConfig(
-        doc_types=["employee", "service", "availability"],
-        k=8,
+        doc_types=["employee", "service"],
+        k=6,
         metadata_filters=None,
         boost_keywords=["especialista", "profesional", "experiencia", "quién"],
-        k_distribution={"employee": 4, "service": 2, "availability": 2}
+        k_distribution={"employee": 4, "service": 2}
     ),
     
     # ─────────────────────────────────────────────────────────────
@@ -180,15 +180,14 @@ def get_retrieval_config(intention: str) -> RetrievalConfig:
     
     # Configuración por defecto (búsqueda amplia)
     return RetrievalConfig(
-        doc_types=["service", "knowledge", "employee", "availability", "business"],
-        k=10,
+        doc_types=["service", "knowledge", "employee", "business"],
+        k=8,
         metadata_filters=None,
         boost_keywords=[],
         k_distribution={
             "service": 3,
             "knowledge": 2,
             "employee": 2,
-            "availability": 2,
             "business": 1
         }
     )
@@ -214,7 +213,7 @@ def enrich_config_with_entities(
     
     # Agregar filtros basados en entidades detectadas
     if entities.get("service"):
-        # Si hay servicio específico, puede usarse para filtrar empleados/availability
+        # Si hay servicio específico, puede usarse para filtrar empleados
         # Nota: Esto requiere que los documentos tengan metadata "service_name"
         pass  # Por ahora, no filtramos por servicio en metadata
     
