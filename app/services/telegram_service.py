@@ -392,114 +392,77 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
         _logger.info(f"[Conversation] Saltando recuperación (intención: {intent_analysis.intention})")
     
     # ═══════════════════════════════════════════════════════════════
-    # PASO 4: PROCESAMIENTO UNIFICADO (con intent_analysis integrado)
+    # PASO 4: PROCESAMIENTO UNIFICADO CON OPENAI TOOLS
     # ═══════════════════════════════════════════════════════════════
     
-    unified_response = await unified_conversation_service.process_message(
-        user_message=user_message,
-        conversation_context=conversation_context,
-        business_id=bot_instance.business_id,
-        chat_id=chat_id,
-        retrieved_documents=retrieved_documents,
-        intent_analysis=intent_analysis  # 🆕 Pasar análisis para reutilización
-    )
+    # Obtener DB session para tools
+    from app.database import get_database
+    from app.services.unified_conversation_with_tools import unified_conversation_with_tools
+    db = next(get_database())
+    
+    try:
+        # Usar servicio con OpenAI Tools (análisis + conversación + acciones)
+        unified_response_data = await unified_conversation_with_tools.process_message_with_tools(
+            user_message=user_message,
+            conversation_context=conversation_context,
+            business_id=bot_instance.business_id,
+            chat_id=chat_id,
+            db=db,
+            retrieved_documents=retrieved_documents,
+            intent_analysis=intent_analysis
+        )
+    finally:
+        db.close()
+    
+    # Extraer análisis de cliente y mensajes
+    customer_analysis = unified_response_data.get("customer_analysis", {})
+    messages_to_send = unified_response_data.get("messages", [])
+    tools_executed = unified_response_data.get("tools_executed", [])
     
     _logger.info(f"Respuesta unificada para {chat_id}:")
-    _logger.info(f"  • Etapa: {unified_response.stage}")
-    _logger.info(f"  • Intención: {unified_response.intention}")
-    _logger.info(f"  • Persona: {unified_response.persona}")
-    _logger.info(f"  • 🆕 Booking status: {unified_response.booking_confirmation.status.value}")
+    _logger.info(f"  • Etapa: {customer_analysis.get('stage')}")
+    _logger.info(f"  • Intención: {customer_analysis.get('intention')}")
+    _logger.info(f"  • Persona: {customer_analysis.get('persona')}")
+    _logger.info(f"  • 🆕 Tools ejecutados: {len(tools_executed)}")
     
-    # ═══════════════════════════════════════════════════════════════
-    # 🆕 PASO 5: DETECTAR Y EJECUTAR CONFIRMACIÓN DE CITA
-    # ═══════════════════════════════════════════════════════════════
-    
-    from app.services.appointment_booking_orchestrator import AppointmentBookingOrchestrator
-    from app.schemas.booking_details import BookingStatus
-    
-    booking_conf = unified_response.booking_confirmation
-    
-    if booking_conf.status == BookingStatus.READY_TO_CREATE:
-        _logger.info(
-            f"[Appointment] Confirmación detectada para chat {chat_id} "
-            f"(confianza: {booking_conf.confidence:.2f}, "
-            f"servicio: {booking_conf.details.service_name if booking_conf.details else 'N/A'})"
-        )
-        
-        # Validación de seguridad
-        is_valid, error_msg = AppointmentBookingOrchestrator.validate_booking_safety(booking_conf)
-        
-        if not is_valid:
-            _logger.warning(f"[Appointment] Validación falló: {error_msg}")
+    if tools_executed:
+        for tool_exec in tools_executed:
+            tool_name = tool_exec.get('tool_name')
+            tool_result = tool_exec.get('result', {})
             
-            # Downgrade a PENDING y solicitar aclaración
-            unified_response.messages = [
-                {
-                    "content": f"😅 Disculpa, necesito confirmar algunos detalles antes de agendar tu cita.\n\n{error_msg}\n\n¿Podrías ayudarme a aclarar esto?",
-                    "type": "clarification",
-                    "delay_seconds": 1.0
-                }
-            ]
-        else:
-            # Crear cita
-            try:
-                db = next(get_database())
-                
-                appointment, success_message = await AppointmentBookingOrchestrator.create_appointment_from_conversation(
-                    booking_details=booking_conf.details,
-                    chat_id=chat_id,
-                    business_id=bot_instance.business_id,
-                    db=db
-                )
-                
-                # REEMPLAZAR mensaje del LLM con confirmación real
-                unified_response.messages = [
-                    {
-                        "content": success_message,
-                        "type": "confirmation",
-                        "delay_seconds": 1.5
-                    }
-                ]
-                
-                # Notificar al negocio
-                await notify_manager_new_appointment(appointment, bot_instance, db)
-                
-                _logger.info(
-                    f"[Appointment] ✅ Cita #{appointment.id} creada exitosamente - "
-                    f"Servicio: {booking_conf.details.service_name}, "
-                    f"Fecha: {booking_conf.details.date} {booking_conf.details.time}, "
-                    f"Cliente: {appointment.client_name}"
-                )
-                
-            except ValueError as ve:
-                # Error de validación del AppointmentManagementService
-                _logger.warning(f"[Appointment] Error validación servicio: {ve}")
-                
-                unified_response.messages = [
-                    {
-                        "content": f"😔 {str(ve)}\n\n💡 ¿Quieres intentar con otro horario o servicio?",
-                        "type": "error",
-                        "delay_seconds": 1.0
-                    }
-                ]
-                
-            except Exception as e:
-                _logger.error(f"[Appointment] Error inesperado creando cita: {e}", exc_info=True)
-                
-                unified_response.messages = [
-                    {
-                        "content": "😔 Hubo un problema al confirmar tu cita. Por favor intenta de nuevo o contáctanos directamente.",
-                        "type": "error",
-                        "delay_seconds": 1.0
-                    }
-                ]
-            finally:
-                db.close()
+            # Logging específico por tipo de tool
+            if tool_name == "create_appointment":
+                if tool_result.get('success'):
+                    appt_id = tool_result.get('appointment_id')
+                    client = tool_result.get('details', {}).get('client_name')
+                    service = tool_result.get('details', {}).get('service')
+                    _logger.info(f"    ✅ create_appointment: Cita #{appt_id} creada para {client} ({service})")
+                    
+                    # 🆕 Notificar al manager si se creó exitosamente
+                    try:
+                        # Recuperar appointment de la BD para notificación
+                        from app.models import Appointment
+                        appointment = db.query(Appointment).filter(Appointment.id == appt_id).first()
+                        if appointment:
+                            await notify_manager_new_appointment(appointment, bot_instance, db)
+                    except Exception as e:
+                        _logger.warning(f"Error notificando manager: {e}")
+                else:
+                    _logger.warning(f"    ❌ create_appointment: {tool_result.get('message')}")
+            else:
+                _logger.info(f"    - {tool_name}: {tool_result.get('message', 'OK')}")
     
-    # Extraer contenido completo para el contexto (concatenar todos los mensajes)
-    # La estructura es: unified_response.messages es una lista de dicts
+    # ═══════════════════════════════════════════════════════════════
+    # PASO 5: ENVIAR MENSAJES AL USUARIO
+    # ═══════════════════════════════════════════════════════════════
+    # 
+    # OpenAI Tools ya manejó las acciones (check_availability, create_appointment, etc.)
+    # Solo necesitamos enviar los mensajes conversacionales generados
+    # 
+    
+    # Extraer contenido completo para el contexto
     full_response_content = " ".join([
-        msg["content"] for msg in unified_response.messages
+        msg["content"] for msg in messages_to_send
     ])
     
     # Agregar respuesta completa al contexto
@@ -507,10 +470,8 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     
     # Enviar mensajes divididos con timing natural
     try:
-        # 🆕 CONVERSIÓN: UnifiedResponse → estructura de mensajes para envío
-        # unified_response.messages ya es una lista de dicts con la estructura correcta
         structured_response = {
-            "messages": unified_response.messages  # Ya viene con content, type, delay_seconds
+            "messages": messages_to_send  # Ya viene con content, type, delay_seconds
         }
         
         await send_structured_conversational_messages(

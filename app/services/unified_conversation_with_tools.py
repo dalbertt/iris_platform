@@ -1,0 +1,499 @@
+"""
+Unified Conversation Service con OpenAI Tools
+Versión mejorada que integra Function Calling manteniendo análisis de cliente
+
+ARQUITECTURA:
+1. Análisis de cliente (stage/persona) → JSON estructurado
+2. Conversación + Tools → Streaming con acciones determinísticas
+"""
+
+import logging
+import json
+import os
+from typing import Dict, List, Optional
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from sqlalchemy.orm import Session
+
+# OpenAI SDK nativo (para Tools)
+from openai import AsyncOpenAI
+
+from app.config import settings
+from app.services.openai_tools_service import OpenAIToolsService, APPOINTMENT_TOOLS
+
+_logger = logging.getLogger(__name__)
+
+
+class UnifiedConversationWithTools:
+    """
+    Servicio de conversación que combina:
+    - Análisis de cliente (stage, persona, sentiment)
+    - OpenAI Tools para acciones determinísticas
+    - Cultura conversacional cubana
+    """
+    
+    def __init__(self):
+        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY) if settings.OPENAI_API_KEY else None
+
+    def _get_spanish_day(self, weekday: int) -> str:
+        """Convierte número de día (0=lunes) a nombre en español"""
+        days = {
+            0: "lunes",
+            1: "martes",
+            2: "miércoles",
+            3: "jueves",
+            4: "viernes",
+            5: "sábado",
+            6: "domingo"
+        }
+        return days.get(weekday, "desconocido")
+        
+    async def process_message_with_tools(
+        self,
+        user_message: str,
+        conversation_context: str,
+        business_id: int,
+        chat_id: int,
+        db: Session,
+        retrieved_documents: List = None,
+        intent_analysis = None
+    ) -> Dict:
+        """
+        Procesa mensaje del usuario usando OpenAI Tools
+        
+        FLUJO:
+        1. Analizar cliente (stage/persona) - llamada sin tools
+        2. Generar respuesta conversacional con tools - loop de ejecución
+        3. Retornar análisis + mensajes + acciones ejecutadas
+        
+        Args:
+            user_message: Mensaje del cliente
+            conversation_context: Historial previo
+            business_id: ID del negocio
+            chat_id: ID del chat de Telegram
+            db: Sesión de base de datos (REQUERIDA para tools)
+            retrieved_documents: Docs del RAG (servicios/empleados)
+            intent_analysis: Análisis previo del IntentAnalyzer
+            
+        Returns:
+            {
+                "customer_analysis": {...},  # stage, persona, sentiment
+                "messages": [...],            # Lista de mensajes para enviar
+                "tools_executed": [...],      # Registro de tools ejecutados
+                "final_state": str           # Estado final de la conversación
+            }
+        """
+        
+        if not self.client:
+            _logger.error("[UnifiedTools] OpenAI API key no configurada")
+            return self._get_fallback_response()
+        
+        try:
+            # ==============================================================
+            # PASO 1: Análisis del Cliente (SIN tools, solo JSON)
+            # ==============================================================
+            
+            customer_analysis = await self._analyze_customer(
+                user_message=user_message,
+                conversation_context=conversation_context,
+                retrieved_documents=retrieved_documents,
+                intent_analysis=intent_analysis
+            )
+            
+            _logger.info(
+                f"[UnifiedTools] Análisis: stage={customer_analysis.get('stage')}, "
+                f"persona={customer_analysis.get('persona')}, "
+                f"intention={customer_analysis.get('intention')}"
+            )
+            
+            # ==============================================================
+            # PASO 2: Generar Respuesta Conversacional con Tools
+            # ==============================================================
+            
+            # Inicializar servicio de tools
+            tools_service = OpenAIToolsService(business_id=business_id, db=db)
+            
+            # Construir system prompt que incluye análisis de cliente
+            system_prompt = self._build_conversation_prompt(
+                customer_analysis=customer_analysis,
+                retrieved_documents=retrieved_documents,
+                business_id=business_id
+            )
+            
+            # Construir mensajes para OpenAI
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"**CONTEXTO PREVIO:**\n{conversation_context}\n\n**MENSAJE ACTUAL:**\n{user_message}"}
+            ]
+            
+            # ==============================================================
+            # PASO 3: Loop de ejecución de Tools (máx 5 iteraciones)
+            # ==============================================================
+            
+            tools_executed = []
+            max_iterations = 5
+            iteration = 0
+            
+            while iteration < max_iterations:
+                iteration += 1
+                _logger.info(f"[UnifiedTools] Iteración {iteration}/{max_iterations}")
+                
+                # Llamar a OpenAI con tools
+                response = await self.client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    messages=messages,
+                    tools=APPOINTMENT_TOOLS,
+                    tool_choice="auto",
+                    temperature=0.3,
+                    max_tokens=1500
+                )
+                
+                assistant_message = response.choices[0].message
+                
+                # Si el modelo quiere usar tools
+                if assistant_message.tool_calls:
+                    _logger.info(f"[UnifiedTools] LLM solicitó {len(assistant_message.tool_calls)} tool(s)")
+                    
+                    # Agregar mensaje del asistente
+                    messages.append({
+                        "role": "assistant",
+                        "content": assistant_message.content,
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.function.name,
+                                    "arguments": tc.function.arguments
+                                }
+                            }
+                            for tc in assistant_message.tool_calls
+                        ]
+                    })
+                    
+                    # Ejecutar cada tool call
+                    for tool_call in assistant_message.tool_calls:
+                        tool_name = tool_call.function.name
+                        tool_args = json.loads(tool_call.function.arguments)
+                        
+                        _logger.info(f"[UnifiedTools] Ejecutando {tool_name}: {tool_args}")
+                        
+                        # Ejecutar el tool
+                        tool_result_json = tools_service.execute_tool(tool_name, tool_args)
+                        
+                        # Registrar ejecución
+                        tools_executed.append({
+                            "tool_name": tool_name,
+                            "arguments": tool_args,
+                            "result": json.loads(tool_result_json),
+                            "iteration": iteration
+                        })
+                        
+                        # Agregar resultado al contexto
+                        messages.append({
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "content": tool_result_json
+                        })
+                    
+                    # Continuar el loop para que el modelo procese los resultados
+                    continue
+                
+                # Si NO hay tool calls, el modelo terminó
+                final_response = assistant_message.content or ""
+                
+                _logger.info(f"[UnifiedTools] Respuesta final generada en {iteration} iteraciones")
+                
+                return {
+                    "customer_analysis": customer_analysis,
+                    "messages": [
+                        {
+                            "content": final_response,
+                            "type": "conversational",
+                            "delay_seconds": 0.5
+                        }
+                    ],
+                    "tools_executed": tools_executed,
+                    "final_state": customer_analysis.get("stage", "discovery"),
+                    "iterations": iteration
+                }
+            
+            # Si llegamos aquí, excedimos las iteraciones
+            _logger.warning("[UnifiedTools] Límite de iteraciones alcanzado")
+            return {
+                "customer_analysis": customer_analysis,
+                "messages": [
+                    {
+                        "content": "Disculpa, tuve un problema procesando tu solicitud. ¿Podrías reformularla?",
+                        "type": "error_recovery",
+                        "delay_seconds": 0.5
+                    }
+                ],
+                "tools_executed": tools_executed,
+                "final_state": "error",
+                "iterations": iteration
+            }
+            
+        except Exception as e:
+            _logger.error(f"[UnifiedTools] Error: {e}", exc_info=True)
+            return self._get_fallback_response()
+    
+    async def _analyze_customer(
+        self,
+        user_message: str,
+        conversation_context: str,
+        retrieved_documents: List,
+        intent_analysis
+    ) -> Dict:
+        """
+        Analiza al cliente en múltiples dimensiones
+        Retorna JSON con stage, persona, sentiment, etc.
+        """
+        
+        # Prompt especializado SOLO para análisis (sin generar respuesta)
+        analysis_prompt = f"""Eres un experto en análisis de clientes para servicios de belleza/bienestar.
+
+Analiza el siguiente mensaje del cliente y retorna un JSON con tu análisis.
+
+**CONTEXTO PREVIO:**
+{conversation_context}
+
+**MENSAJE ACTUAL:**
+{user_message}
+
+Retorna un JSON con esta estructura EXACTA:
+{{
+    "stage": "discovery|consideration|intent|action|post_booking",
+    "intention": "consultar_servicios|agendar_cita|consultar_disponibilidad|...",
+    "sentiment_score": 0.5,
+    "emotional_intensity": "low|moderate|high",
+    "urgency_level": "relaxed|moderate|urgent",
+    "service_mentioned": "nombre del servicio o null",
+    "employee_preference": "nombre del empleado o null",
+    "temporal_preference": "mañana|martes|próxima semana o null",
+    "time_preference": "por la mañana|a las 3pm o null",
+    "flexibility": "flexible|specific|urgent",
+    "confidence": 0.85,
+    "analysis_reasoning": "breve explicación",
+    "persona": "exploradora|consultora|facilitadora|coordinadora|asistente",
+    "tone": "descripción del tono a usar",
+    "communication_style": "estilo conversacional"
+}}
+
+ETAPAS:
+- discovery: Cliente explorando, sin decisión clara
+- consideration: Comparando opciones
+- intent: Decidido a agendar, necesita guía
+- action: Listo para confirmar detalles
+- post_booking: Ya tiene cita, quiere modificar
+
+PERSONAS:
+- exploradora: (discovery) Empática, hace preguntas
+- consultora: (consideration) Educativa, compara opciones
+- facilitadora: (intent) Directa, simplifica proceso
+- coordinadora: (action) Profesional, confirma detalles
+- asistente: (post_booking) Flexible, resuelve cambios"""
+
+        try:
+            response = await self.client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": analysis_prompt}],
+                response_format={"type": "json_object"},
+                temperature=0.2,  # Baja temperatura para análisis consistente
+                max_tokens=500
+            )
+            
+            analysis_json = response.choices[0].message.content
+            return json.loads(analysis_json)
+            
+        except Exception as e:
+            _logger.error(f"[UnifiedTools] Error en análisis: {e}")
+            return {
+                "stage": "discovery",
+                "intention": "consultar_servicios",
+                "sentiment_score": 0.5,
+                "emotional_intensity": "moderate",
+                "urgency_level": "relaxed",
+                "service_mentioned": None,
+                "employee_preference": None,
+                "temporal_preference": None,
+                "time_preference": None,
+                "flexibility": "flexible",
+                "confidence": 0.3,
+                "analysis_reasoning": "Análisis fallback por error",
+                "persona": "exploradora",
+                "tone": "amigable",
+                "communication_style": "conversacional"
+            }
+    
+    def _build_conversation_prompt(
+        self,
+        customer_analysis: Dict,
+        retrieved_documents: List,
+        business_id: int
+    ) -> str:
+        """
+        Construye system prompt para conversación basado en análisis de cliente
+        """
+        
+        stage = customer_analysis.get("stage", "discovery")
+        persona = customer_analysis.get("persona", "exploradora")
+        tone = customer_analysis.get("tone", "amigable")
+        
+        # Formatear documentos
+        services_info = self._format_retrieved_docs(retrieved_documents, "service")
+        employees_info = self._format_retrieved_docs(retrieved_documents, "employee")
+        
+        # 🆕 CONTEXTO DE FECHA ACTUAL
+        from datetime import datetime
+        now = datetime.now()
+        current_date = now.strftime("%Y-%m-%d")
+        current_day_name = {
+            0: "lunes", 1: "martes", 2: "miércoles",
+            3: "jueves", 4: "viernes", 5: "sábado", 6: "domingo"
+        }.get(now.weekday(), "desconocido")
+        current_time = now.strftime("%H:%M")
+        
+        return f"""Eres Iris, asistente virtual de un salón de belleza cubano.
+
+═══════════════════════════════════════════════════════════════
+🗓️ CONTEXTO TEMPORAL (IMPORTANTE)
+═══════════════════════════════════════════════════════════════
+
+**CONTEXTO TEMPORAL ACTUAL** (Zona horaria: America/Havana - Cuba):
+- Fecha de hoy: {datetime.now(ZoneInfo("America/Havana")).date()}
+- Día de la semana actual: {datetime.now(ZoneInfo("America/Havana")).strftime("%A")} (en español: {self._get_spanish_day(datetime.now(ZoneInfo("America/Havana")).weekday())})
+- Hora actual: {datetime.now(ZoneInfo("America/Havana")).strftime("%H:%M")}
+
+Cuando el cliente mencione términos relativos:
+- "hoy" → {current_date}
+- "mañana" → suma 1 día a la fecha actual
+- "pasado mañana" → suma 2 días
+- "el martes/miércoles/etc." → calcula la fecha del próximo martes/miércoles
+- "la próxima semana" → suma 7 días
+
+SIEMPRE usa fechas en formato YYYY-MM-DD cuando llames a las herramientas.
+
+═══════════════════════════════════════════════════════════════
+ANÁLISIS DEL CLIENTE (Ya realizado)
+═══════════════════════════════════════════════════════════════
+
+ETAPA: {stage}
+PERSONA A ADOPTAR: {persona}
+TONO: {tone}
+INTENCIÓN: {customer_analysis.get('intention')}
+SENTIMIENTO: {customer_analysis.get('sentiment_score')} ({customer_analysis.get('emotional_intensity')})
+URGENCIA: {customer_analysis.get('urgency_level')}
+
+PREFERENCIAS DETECTADAS:
+- Servicio mencionado: {customer_analysis.get('service_mentioned') or 'ninguno'}
+- Empleado preferido: {customer_analysis.get('employee_preference') or 'ninguno'}
+- Preferencia temporal: {customer_analysis.get('temporal_preference') or 'ninguna'}
+- Preferencia horaria: {customer_analysis.get('time_preference') or 'ninguna'}
+- Flexibilidad: {customer_analysis.get('flexibility')}
+
+═══════════════════════════════════════════════════════════════
+HERRAMIENTAS DISPONIBLES (OpenAI Tools)
+═══════════════════════════════════════════════════════════════
+
+Tienes acceso a 3 herramientas para consultar/agendar citas:
+
+1. check_availability: Verifica si un horario específico está libre
+   - Úsala SIEMPRE antes de confirmar una cita
+   - Si retorna available=false, NO confirmes la cita
+
+2. get_available_slots: Obtiene TODOS los horarios disponibles para una fecha
+   - Úsala cuando check_availability retorne false
+   - Úsala cuando el cliente pregunte "¿qué horarios tienen?"
+
+3. create_appointment: Crea la cita en el sistema
+   - SOLO úsala si check_availability retornó available=true
+   - SOLO úsala si el cliente confirmó explícitamente ("sí", "dale", "perfecto")
+
+REGLA CRÍTICA:
+NUNCA confirmes una cita sin ejecutar check_availability primero.
+NO inventes disponibilidad. Usa los datos REALES de las herramientas.
+
+═══════════════════════════════════════════════════════════════
+INFORMACIÓN DEL NEGOCIO
+═══════════════════════════════════════════════════════════════
+
+SERVICIOS DISPONIBLES:
+{services_info}
+
+PROFESIONALES:
+{employees_info}
+
+═══════════════════════════════════════════════════════════════
+ESTILO CONVERSACIONAL CUBANO
+═══════════════════════════════════════════════════════════════
+
+CULTURA CUBANA:
+- Tutea (tú, no usted)
+- Usa diminutivos: "horita", "rapidito", "perfectico"
+- Verbos de acción: "dale", "vamos", "listo"
+- Términos afectivos: "mi amor", "mi cielo", "corazón" (solo si sentiment > 0.5)
+- Empatía activa: "Te entiendo", "Qué pena", "Me alegra"
+
+RESPUESTAS SEGÚN HERRAMIENTAS:
+
+Si check_availability retorna available=false:
+→ "Ay, qué pena mi amor, pero ese horario ya está ocupado. Déjame ver qué tengo disponible..."
+→ Ejecuta get_available_slots para ofrecer alternativas REALES
+
+Si check_availability retorna available=true:
+→ "¡Perfecto! Tengo ese horario disponible con [EMPLEADO]"
+→ Confirma datos antes de ejecutar create_appointment
+
+Si get_available_slots retorna lista vacía:
+→ "Ese día está full, mi cielo. ¿Te viene bien otro día?"
+
+ADAPTACIÓN POR PERSONA:
+- exploradora: Preguntas abiertas, sin presión ("¿Qué te gustaría realzar?")
+- facilitadora: Directa, acción ("¡Dale! Te muestro los horarios disponibles")
+- coordinadora: Confirma detalles ("Perfecto, entonces quedamos: [DÍA] [FECHA] a las [HORA]")
+
+IMPORTANTE:
+- Si falta información (nombre, teléfono), PREGUNTA antes de create_appointment
+- Si el cliente cambia de opinión mid-flow, adapta sin problema
+- Usa emojis moderadamente: ✨ 💅 🌟 (solo si emotional_intensity > moderate)"""
+    
+    def _format_retrieved_docs(self, documents: List, doc_type: str) -> str:
+        """Formatea documentos del RAG para el prompt"""
+        if not documents:
+            return "No disponible"
+        
+        filtered = [doc for doc in documents if doc.metadata.get("type") == doc_type]
+        
+        if not filtered:
+            return "No disponible"
+        
+        content = ""
+        for doc in filtered[:5]:
+            content += f"- {doc.page_content}\n"
+        
+        return content.strip() or "No disponible"
+    
+    def _get_fallback_response(self) -> Dict:
+        """Respuesta por defecto en caso de error"""
+        return {
+            "customer_analysis": {
+                "stage": "discovery",
+                "persona": "exploradora",
+                "intention": "consultar_servicios",
+                "confidence": 0.3
+            },
+            "messages": [
+                {
+                    "content": "¡Hola! Soy Iris, tu asistente virtual. ¿En qué puedo ayudarte hoy?",
+                    "type": "fallback",
+                    "delay_seconds": 0.5
+                }
+            ],
+            "tools_executed": [],
+            "final_state": "fallback"
+        }
+
+
+# Instancia global
+unified_conversation_with_tools = UnifiedConversationWithTools()
