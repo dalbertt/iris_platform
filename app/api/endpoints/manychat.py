@@ -160,8 +160,20 @@ async def manychat_webhook(
                 retrieved_documents=retrieved_documents,
                 intent_analysis=intent_analysis
             )
+            
+            # 🔍 DEBUG: Log completo de la respuesta
+            _logger.info(f"[Manychat] 🔍 DEBUG - Respuesta completa del servicio unificado:")
+            _logger.info(f"[Manychat] unified_response_data type: {type(unified_response_data)}")
+            _logger.info(f"[Manychat] unified_response_data keys: {unified_response_data.keys() if isinstance(unified_response_data, dict) else 'NO ES DICT'}")
+            _logger.info(f"[Manychat] unified_response_data content: {json.dumps(unified_response_data, indent=2, ensure_ascii=False)}")
+            
         except Exception as e:
-            _logger.error(f"[Manychat] Error en procesamiento unificado: {e}", exc_info=True)
+            _logger.error(f"[Manychat] ❌ Error en procesamiento unificado: {e}", exc_info=True)
+            return _error_response("⚠️ Error procesando tu mensaje. Por favor intenta de nuevo.")
+        
+        # Validar que se recibió respuesta válida
+        if not unified_response_data or not isinstance(unified_response_data, dict):
+            _logger.error(f"[Manychat] ❌ Respuesta inválida del servicio unificado: {unified_response_data}")
             return _error_response("⚠️ Error procesando tu mensaje. Por favor intenta de nuevo.")
         
         # Extraer mensajes y análisis
@@ -172,22 +184,58 @@ async def manychat_webhook(
         _logger.info(f"[Manychat] Respuesta unificada:")
         _logger.info(f"  • Etapa: {customer_analysis.get('stage')}")
         _logger.info(f"  • Intención: {customer_analysis.get('intention')}")
+        _logger.info(f"  • Cantidad de mensajes: {len(messages_to_send) if messages_to_send else 0}")
         _logger.info(f"  • Tools ejecutados: {len(tools_executed)}")
+        
+        # 🔍 DEBUG: Log detallado de messages_to_send
+        if messages_to_send:
+            for idx, msg in enumerate(messages_to_send):
+                _logger.info(f"[Manychat] Mensaje {idx}: type={type(msg)}, content={msg.get('content', 'NO CONTENT')[:100] if isinstance(msg, dict) else 'NO ES DICT'}...")
+        else:
+            _logger.warning(f"[Manychat] ⚠️ messages_to_send está vacío o es None")
         
         # ═══════════════════════════════════════════════════════════════
         # PASO 5: FORMATEAR RESPUESTA PARA INSTAGRAM (sin Markdown)
         # ═══════════════════════════════════════════════════════════════
         
         # Combinar todos los mensajes en uno (Instagram no soporta múltiples mensajes en una respuesta)
-        if messages_to_send:
-            combined_response = "\n\n".join([msg.get("content", "") for msg in messages_to_send])
+        if messages_to_send and isinstance(messages_to_send, list) and len(messages_to_send) > 0:
+            # Extraer contenido de cada mensaje validando que sea dict
+            message_contents = []
+            for msg in messages_to_send:
+                if isinstance(msg, dict):
+                    content = msg.get("content", "")
+                    if content and isinstance(content, str) and content.strip():
+                        message_contents.append(content)
+                    else:
+                        _logger.warning(f"[Manychat] ⚠️ Mensaje sin contenido válido: {msg}")
+                else:
+                    _logger.warning(f"[Manychat] ⚠️ Mensaje no es dict: {type(msg)} - {msg}")
+            
+            if message_contents:
+                combined_response = "\n\n".join(message_contents)
+                _logger.info(f"[Manychat] ✅ Respuesta combinada ({len(message_contents)} mensajes): {combined_response[:200]}...")
+            else:
+                _logger.error(f"[Manychat] ❌ No se pudo extraer contenido de messages_to_send")
+                combined_response = "Disculpa, no pude procesar tu consulta. ¿Podrías reformularla?"
         else:
+            _logger.error(f"[Manychat] ❌ messages_to_send vacío, None o inválido: {messages_to_send}")
             combined_response = "Disculpa, no pude procesar tu consulta. ¿Podrías reformularla?"
+        
+        # Validar que combined_response no esté vacío
+        if not combined_response or not combined_response.strip():
+            _logger.error(f"[Manychat] ❌ combined_response vacío después de procesamiento")
+            combined_response = "Hola, soy Iris. ¿En qué puedo ayudarte hoy?"
         
         # Limpiar Markdown para Instagram
         instagram_response = markdown_to_plain_text(combined_response)
         
-        _logger.info(f"🤖 Respuesta Instagram: {instagram_response[:100]}...")
+        # Validación final antes de enviar
+        if not instagram_response or not instagram_response.strip():
+            _logger.error(f"[Manychat] ❌ instagram_response vacío después de limpiar Markdown")
+            instagram_response = "Hola, soy Iris. ¿En qué puedo ayudarte hoy?"
+        
+        _logger.info(f"[Manychat] 🤖 Respuesta final para Instagram ({len(instagram_response)} chars): {instagram_response[:200]}...")
 
         # Agregar respuesta del asistente al contexto
         context.append({
@@ -203,6 +251,34 @@ async def manychat_webhook(
             _logger.info(f"💾 Contexto guardado en Redis (TTL: 24 horas)")
         else:
             _logger.warning(f"❌ No se pudo guardar el contexto (Redis no disponible)")
+
+        # ═══════════════════════════════════════════════════════════════
+        # VALIDACIÓN FINAL ANTES DE ENVIAR A MANYCHAT
+        # ═══════════════════════════════════════════════════════════════
+        
+        _logger.info(f"[Manychat] 📤 Preparando envío a Manychat...")
+        _logger.info(f"[Manychat] instagram_response type: {type(instagram_response)}")
+        _logger.info(f"[Manychat] instagram_response length: {len(instagram_response) if instagram_response else 0}")
+        _logger.info(f"[Manychat] instagram_response content: '{instagram_response}'")
+        
+        # Última validación de seguridad
+        if not instagram_response or not isinstance(instagram_response, str) or not instagram_response.strip():
+            _logger.error(f"[Manychat] 🚨 CRÍTICO: instagram_response inválido antes de enviar a Manychat!")
+            instagram_response = "Hola, soy Iris. ¿En qué puedo ayudarte hoy?"
+        
+        # Log de la respuesta estructurada que se enviará
+        manychat_payload = {
+            "version": "v2",
+            "content": {
+                "messages": [
+                    {
+                        "type": "text",
+                        "text": instagram_response
+                    }
+                ]
+            }
+        }
+        _logger.info(f"[Manychat] 📦 Payload final para Manychat: {json.dumps(manychat_payload, ensure_ascii=False, indent=2)}")
 
         return _success_response(instagram_response)
         
@@ -410,18 +486,30 @@ async def get_user_context(
 
 def _success_response(message: str) -> JSONResponse:
     """Formato de respuesta exitosa para Manychat"""
+    
+    # Validación defensiva
+    if not message or not isinstance(message, str):
+        _logger.error(f"[Manychat] 🚨 _success_response recibió mensaje inválido: type={type(message)}, value={message}")
+        message = "Hola, soy Iris. ¿En qué puedo ayudarte hoy?"
+    
+    _logger.info(f"[Manychat] 📨 _success_response enviando: '{message[:100]}...' ({len(message)} chars)")
+    
+    response_data = {
+        "version": "v2",
+        "content": {
+            "messages": [
+                {
+                    "type": "text",
+                    "text": message
+                }
+            ]
+        }
+    }
+    
+    _logger.info(f"[Manychat] 📬 JSONResponse status=200, body={json.dumps(response_data, ensure_ascii=False)}")
+    
     return JSONResponse(
-        content={
-            "version": "v2",
-            "content": {
-                "messages": [
-                    {
-                        "type": "text",
-                        "text": message
-                    }
-                ]
-            }
-        },
+        content=response_data,
         status_code=200
     )
 
