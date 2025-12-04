@@ -135,9 +135,9 @@ async def startup_event():
 @app.get("/", tags=["Root"])
 async def read_root():
     """
-    Endpoint raíz para verificar que la aplicación está funcionando.
+    Redirige al dashboard de la aplicación web.
     """
-    return {"message": "Bienvenido a la API de Telegram SaaS. Visita /docs para ver la documentación."}
+    return RedirectResponse(url="/webapp/dashboard", status_code=302)
 
 @app.get("/health", tags=["Health"])
 async def health_check():
