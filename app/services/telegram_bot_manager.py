@@ -103,7 +103,6 @@ class TelegramBotManager:
         active_bots.clear()
         active_bots.update(new_active_bots)
         _logger.info(f"Configuraciones de bots recargadas: {list(active_bots.keys())}")
-        _logger.info(f"[RELOAD DEBUG] active_bots id: {id(active_bots)}, contenido: {list(active_bots.keys())}")
 
     @staticmethod
     async def setup_webhook(bot_instance: BotInstance, webhook_base_url: str) -> bool:
