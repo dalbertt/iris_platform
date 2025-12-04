@@ -5,7 +5,7 @@ from typing import Dict, Any
 
 from ...database import get_database
 from ...services.telegram_service import handle_update
-from ...services.telegram_bot_manager import TelegramBotManager, active_bots
+from ...services.telegram_bot_manager import TelegramBotManager
 from ...config import settings
 
 router = APIRouter()
@@ -22,7 +22,7 @@ async def telegram_webhook(
     """
     try:
         # Obtener configuración del bot
-        bot_instance = active_bots.get(business_id)
+        bot_instance = TelegramBotManager.get_business_config(business_id)
         if not bot_instance:
             _logger.warning(f"Webhook recibido para negocio no activo: {business_id}")
             raise HTTPException(status_code=404, detail="Bot no encontrado o inactivo")
@@ -86,12 +86,16 @@ async def get_webhook_status():
     await TelegramBotManager.reload_bot_configs()
     
     status = {}
-    for business_id, bot_instance in active_bots.items():
-        webhook_info = await TelegramBotManager.get_webhook_info(bot_instance)
-        status[business_id] = {
-            "bot_name": bot_instance.name,
-            "webhook_info": webhook_info
-        }
+    active_bots = TelegramBotManager.get_active_bot_status()
+    
+    for business_id, bot_info in active_bots.items():
+        bot_instance = TelegramBotManager.get_business_config(business_id)
+        if bot_instance:
+            webhook_info = await TelegramBotManager.get_webhook_info(bot_instance)
+            status[business_id] = {
+                "bot_name": bot_info["name"],
+                "webhook_info": webhook_info
+            }
     
     return {
         "use_webhooks": settings.USE_WEBHOOKS,
