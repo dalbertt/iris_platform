@@ -91,13 +91,17 @@ class TelegramBotManager:
         # Actualizar cache de bots activos
         new_active_bots = {bot.business_id: bot for bot in bot_instances}
 
+        # Detener polling de bots que ya no están activos
         for business_id in list(active_polling_tasks.keys()):
             if business_id not in new_active_bots:
                 task = active_polling_tasks.pop(business_id)
                 task.cancel()
                 _logger.info(f"Polling detenido para bot ID {business_id}")
 
-        active_bots = new_active_bots
+        # IMPORTANTE: Actualizar el diccionario existente en lugar de reasignar
+        # Esto mantiene las referencias en otros módulos
+        active_bots.clear()
+        active_bots.update(new_active_bots)
         _logger.info(f"Configuraciones de bots recargadas: {list(active_bots.keys())}")
 
     @staticmethod
