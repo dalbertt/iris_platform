@@ -11,9 +11,6 @@ from ...config import settings
 router = APIRouter()
 _logger = logging.getLogger(__name__)
 
-# DEBUG: Log para verificar estado de active_bots
-_logger.info(f"[WEBHOOK DEBUG] active_bots id: {id(active_bots)}, contenido: {list(active_bots.keys())}")
-
 @router.post("/telegram/webhook/{business_id}")
 async def telegram_webhook(
     business_id: int, 
