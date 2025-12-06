@@ -163,10 +163,12 @@ Analiza el mensaje considerando el contexto y determina:
    - comparar_opciones: Compara servicios, "¿cuál es mejor?", diferencias
    - solicitar_info_servicio: Detalles específicos de un servicio
    - agendar_cita: Quiere agendar, reservar, hacer cita
-   - consultar_disponibilidad: Pregunta cuándo, horarios, días disponibles
+   - consultar_disponibilidad: Pregunta cuándo, horarios, días disponibles para agendar
    - preferencia_empleado: Pregunta por profesional específico o "¿quién?"
    - modificar_cita: Cambiar, mover, reprogramar cita existente
-   - cancelar_cita: Cancelar, anular cita
+   - cancelar_cita: EJECUTAR cancelación de cita existente ("quiero cancelar MI cita")
+   - consultar_politicas: Pregunta sobre políticas, términos, condiciones, reglas del negocio
+   - pregunta_general: Información general del negocio, FAQs, cómo funciona algo
    - pregunta_precio: Pregunta específica sobre costos
    - objecion: Duda, preocupación, resistencia
    - saludo_inicial: Primer contacto, presentación, hola
@@ -202,6 +204,26 @@ Analiza el mensaje considerando el contexto y determina:
    - 0.7-0.8: Intención probable, contexto ayuda
    - 0.5-0.6: Ambiguo, requiere más contexto
    - 0.0-0.4: Muy incierto
+
+═══════════════════════════════════════════════════════════════
+EJEMPLOS DE DIFERENCIACIÓN CRÍTICA
+═══════════════════════════════════════════════════════════════
+
+**Políticas vs Cancelación:**
+- "¿Cuáles son sus políticas de cancelación?" → consultar_politicas ✅
+- "¿Puedo cancelar mi cita?" → cancelar_cita ✅
+- "¿Qué pasa si cancelo?" → consultar_politicas ✅
+- "Quiero cancelar" → cancelar_cita ✅
+
+**Disponibilidad vs Políticas:**
+- "¿Cuándo puedo agendar?" → consultar_disponibilidad ✅
+- "¿Cuál es su horario de atención?" → pregunta_general ✅
+- "¿Tienen política de llegadas tarde?" → consultar_politicas ✅
+
+**Info Servicio vs Políticas:**
+- "¿Cómo funciona el servicio de extensiones?" → solicitar_info_servicio ✅
+- "¿Cuáles son los requisitos para el servicio?" → consultar_politicas ✅
+- "¿Qué incluye el tratamiento?" → solicitar_info_servicio ✅
 
 ═══════════════════════════════════════════════════════════════
 FORMATO DE RESPUESTA (JSON ESTRICTO)
@@ -256,6 +278,12 @@ REGLAS CRÍTICAS:
             intention = "saludo_inicial"
         elif any(word in message_lower for word in ["adiós", "chao", "bye", "gracias"]):
             intention = "despedida"
+        elif any(word in message_lower for word in ["política", "políticas", "términos", "condiciones", "reglas", "normativa"]):
+            intention = "consultar_politicas"
+        elif "cancelar" in message_lower and any(word in message_lower for word in ["política", "políticas", "si cancelo", "puedo cancelar"]):
+            intention = "consultar_politicas"
+        elif "cancelar" in message_lower:
+            intention = "cancelar_cita"
         elif any(word in message_lower for word in ["agendar", "reservar", "cita", "turno"]):
             intention = "agendar_cita"
         elif any(word in message_lower for word in ["cuándo", "horario", "disponibilidad"]):
@@ -264,6 +292,8 @@ REGLAS CRÍTICAS:
             intention = "preferencia_empleado"
         elif any(word in message_lower for word in ["cuánto", "precio", "costo"]):
             intention = "pregunta_precio"
+        elif any(word in message_lower for word in ["cómo funciona", "información", "acerca", "sobre"]):
+            intention = "pregunta_general"
         else:
             intention = "consultar_servicios"
         

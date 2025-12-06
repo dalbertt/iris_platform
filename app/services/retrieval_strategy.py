@@ -107,10 +107,30 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     
     "cancelar_cita": RetrievalConfig(
         doc_types=["knowledge"],  # Políticas de cancelación
-        k=3,
+        k=4,
         metadata_filters=None,
-        boost_keywords=["cancelar", "política", "condiciones", "reembolso"],
-        k_distribution={"knowledge": 3}
+        boost_keywords=["cancelar", "política", "condiciones", "reembolso", "penalización"],
+        k_distribution={"knowledge": 4}
+    ),
+    
+    # ─────────────────────────────────────────────────────────────
+    # CONSULTAS DE POLÍTICAS E INFORMACIÓN GENERAL
+    # ─────────────────────────────────────────────────────────────
+    
+    "consultar_politicas": RetrievalConfig(
+        doc_types=["knowledge", "business"],
+        k=6,
+        metadata_filters=None,
+        boost_keywords=["política", "términos", "condiciones", "reglas", "normativa"],
+        k_distribution={"knowledge": 5, "business": 1}
+    ),
+    
+    "pregunta_general": RetrievalConfig(
+        doc_types=["knowledge", "business", "service"],
+        k=7,
+        metadata_filters=None,
+        boost_keywords=["información", "acerca", "sobre", "cómo funciona"],
+        k_distribution={"knowledge": 4, "business": 2, "service": 1}
     ),
     
     # ─────────────────────────────────────────────────────────────
