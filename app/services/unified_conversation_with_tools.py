@@ -119,7 +119,7 @@ class UnifiedConversationWithTools:
                 retrieved_documents=retrieved_documents,
                 business_id=business_id
             )
-            
+            _logger.info(f"System Prompt {system_prompt}")
             # Construir mensajes para OpenAI
             messages = [
                 {"role": "system", "content": system_prompt},
@@ -343,6 +343,8 @@ PERSONAS:
         # Formatear documentos
         services_info = self._format_retrieved_docs(retrieved_documents, "service")
         employees_info = self._format_retrieved_docs(retrieved_documents, "employee")
+        knowledge_info = self._format_retrieved_docs(retrieved_documents, "knowledge")
+        business_info = self._format_retrieved_docs(retrieved_documents, "business")
         
         # 🆕 CONTEXTO DE FECHA ACTUAL
         # from datetime import datetime
@@ -407,6 +409,11 @@ REGLA CRÍTICA:
 NUNCA confirmes una cita sin ejecutar check_availability primero.
 NO inventes disponibilidad. Usa los datos REALES de las herramientas.
 
+SOBRE POLÍTICAS E INFORMACIÓN GENERAL:
+- Si hay documentos en la "Base de Conocimiento", ÚSALOS como fuente de verdad
+- Para políticas de cancelación, términos, condiciones, horarios de atención, etc.: CITA la información de knowledge_info
+- Si knowledge_info dice "No disponible" y te preguntan sobre políticas, sé honesto: "Déjame consultar esa información con el equipo"
+
 ═══════════════════════════════════════════════════════════════
 INFORMACIÓN DEL NEGOCIO
 ═══════════════════════════════════════════════════════════════
@@ -416,6 +423,12 @@ SERVICIOS DISPONIBLES:
 
 PROFESIONALES:
 {employees_info}
+
+INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
+{knowledge_info}
+
+DATOS DEL NEGOCIO:
+{business_info}
 
 ═══════════════════════════════════════════════════════════════
 ESTILO CONVERSACIONAL CUBANO

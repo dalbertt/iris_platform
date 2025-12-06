@@ -11,7 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.api.endpoints import (
     business, product_management, service_management, rag_testing, 
     telegram_bot, telegram_webhook, orders, health, webapp, manychat, 
-    knowledge_documents, appointments, webapp_appointments, webapp_employees, auth, admin,
+    knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
     employees, employee_services, employee_slots, metadata
 )
 from app.services.telegram_bot_manager import TelegramBotManager
@@ -61,6 +61,7 @@ app.include_router(employees.router, prefix="/api/v1", tags=["employees"])
 app.include_router(employee_services.router, prefix="/api/v1", tags=["employee_services"])
 app.include_router(employee_slots.router, prefix="/api/v1", tags=["employee_slots"])
 app.include_router(webapp_employees.router, tags=["webapp_employees"])
+app.include_router(webapp_knowledge.router, tags=["webapp_knowledge"])  # Sin prefix - el router ya tiene /webapp/knowledge
 
 # 🆕 Router de metadatos (ENUMs centralizados)
 app.include_router(metadata.router, prefix="/api/v1", tags=["metadata"])

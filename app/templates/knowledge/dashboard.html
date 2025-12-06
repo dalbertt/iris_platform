@@ -1,0 +1,501 @@
+{% extends "base.html" %}
+
+{% block title %}{{ business_name }} - Gestión de Base de Conocimiento{% endblock %}
+
+{% block head %}
+<style>
+.knowledge-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+    background: var(--tg-theme-bg-color);
+    min-height: 100vh;
+}
+
+.knowledge-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--tg-theme-button-color);
+}
+
+.knowledge-header h1 {
+    color: var(--tg-theme-text-color);
+    font-size: 2rem;
+    margin: 0;
+    font-weight: 600;
+}
+
+.btn-primary {
+    background: var(--tg-theme-button-color);
+    color: var(--tg-theme-button-text-color);
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-primary:hover {
+    opacity: 0.8;
+    transform: translateY(-1px);
+}
+
+.filters-section {
+    background: rgba(0,0,0,0.02);
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 25px;
+}
+
+.filters-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 15px;
+    align-items: end;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.filter-group label {
+    color: var(--tg-theme-text-color);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.filter-group input,
+.filter-group select {
+    padding: 10px 12px;
+    border: 1px solid rgba(0,0,0,0.2);
+    border-radius: 6px;
+    font-size: 0.95rem;
+    background: var(--tg-theme-bg-color);
+    color: var(--tg-theme-text-color);
+}
+
+.documents-grid {
+    display: grid;
+    gap: 20px;
+}
+
+.document-card {
+    background: var(--tg-theme-bg-color);
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 12px;
+    padding: 20px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.document-card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+
+.document-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    margin-bottom: 12px;
+}
+
+.document-title {
+    color: var(--tg-theme-text-color);
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+}
+
+.document-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.badge-category {
+    background: rgba(0,123,255,0.1);
+    color: #007bff;
+}
+
+.badge-priority-1 {
+    background: rgba(220,53,69,0.1);
+    color: #dc3545;
+}
+
+.badge-priority-2 {
+    background: rgba(255,193,7,0.1);
+    color: #ffc107;
+}
+
+.badge-priority-3 {
+    background: rgba(40,167,69,0.1);
+    color: #28a745;
+}
+
+.badge-synced {
+    background: rgba(40,167,69,0.1);
+    color: #28a745;
+}
+
+.badge-not-synced {
+    background: rgba(255,193,7,0.1);
+    color: #ffc107;
+}
+
+.document-content {
+    color: var(--tg-theme-hint-color);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.document-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.tag {
+    background: rgba(0,0,0,0.05);
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    color: var(--tg-theme-hint-color);
+}
+
+.document-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 12px;
+    border-top: 1px solid rgba(0,0,0,0.05);
+}
+
+.document-info {
+    color: var(--tg-theme-hint-color);
+    font-size: 0.85rem;
+}
+
+.document-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.btn-action {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-edit {
+    background: rgba(0,123,255,0.1);
+    color: #007bff;
+}
+
+.btn-edit:hover {
+    background: rgba(0,123,255,0.2);
+}
+
+.btn-delete {
+    background: rgba(220,53,69,0.1);
+    color: #dc3545;
+}
+
+.btn-delete:hover {
+    background: rgba(220,53,69,0.2);
+}
+
+.btn-sync {
+    background: rgba(40,167,69,0.1);
+    color: #28a745;
+}
+
+.btn-sync:hover {
+    background: rgba(40,167,69,0.2);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--tg-theme-hint-color);
+}
+
+.empty-state-icon {
+    font-size: 4rem;
+    margin-bottom: 20px;
+    opacity: 0.3;
+}
+
+.empty-state-text {
+    font-size: 1.2rem;
+    margin-bottom: 10px;
+}
+
+.loading-state {
+    text-align: center;
+    padding: 40px;
+    color: var(--tg-theme-hint-color);
+    font-size: 1rem;
+}
+
+@media (max-width: 768px) {
+    .filters-row {
+        grid-template-columns: 1fr;
+    }
+    
+    .knowledge-header {
+        flex-direction: column;
+        gap: 15px;
+        align-items: stretch;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="knowledge-container">
+    <!-- Header -->
+    <div class="knowledge-header">
+        <h1>📚 Base de Conocimiento</h1>
+        <a href="/webapp/knowledge/form/{{ business_id }}" class="btn-primary">
+            ➕ Nuevo Documento
+        </a>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filters-section">
+        <div class="filters-row">
+            <div class="filter-group">
+                <label>🔍 Buscar</label>
+                <input type="text" id="searchInput" placeholder="Buscar por título o contenido...">
+            </div>
+            <div class="filter-group">
+                <label>📂 Categoría</label>
+                <select id="categoryFilter">
+                    <option value="">Todas las categorías</option>
+                    <option value="FAQ">FAQ</option>
+                    <option value="POLICIES">Políticas</option>
+                    <option value="SERVICES">Servicios</option>
+                    <option value="GENERAL">General</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <button class="btn-primary" onclick="loadDocuments()">Filtrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lista de documentos -->
+    <div id="documentsContainer" class="loading-state">
+        Cargando documentos...
+    </div>
+</div>
+
+<script>
+const businessId = {{ business_id }};
+
+// Cargar documentos al iniciar
+document.addEventListener('DOMContentLoaded', () => {
+    loadDocuments();
+});
+
+async function loadDocuments() {
+    const container = document.getElementById('documentsContainer');
+    container.innerHTML = '<div class="loading-state">Cargando documentos...</div>';
+    
+    try {
+        const search = document.getElementById('searchInput').value;
+        const category = document.getElementById('categoryFilter').value;
+        
+        let url = `/api/v1/knowledge/${businessId}`;
+        if (category) {
+            url += `?category=${category}`;
+        }
+        
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Error al cargar documentos');
+        
+        const documents = await response.json();
+        
+        // Filtrar por búsqueda local
+        let filteredDocs = documents;
+        if (search) {
+            const searchLower = search.toLowerCase();
+            filteredDocs = documents.filter(doc => 
+                doc.title.toLowerCase().includes(searchLower) ||
+                doc.content.toLowerCase().includes(searchLower)
+            );
+        }
+        
+        if (filteredDocs.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">📄</div>
+                    <div class="empty-state-text">No hay documentos de conocimiento</div>
+                    <p>Crea tu primer documento para que tu chatbot pueda responder preguntas sobre tu negocio</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = '<div class="documents-grid"></div>';
+        const grid = container.querySelector('.documents-grid');
+        
+        filteredDocs.forEach(doc => {
+            grid.appendChild(createDocumentCard(doc));
+        });
+        
+    } catch (error) {
+        console.error('Error:', error);
+        container.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">⚠️</div>
+                <div class="empty-state-text">Error al cargar documentos</div>
+                <p>${error.message}</p>
+            </div>
+        `;
+    }
+}
+
+function createDocumentCard(doc) {
+    const card = document.createElement('div');
+    card.className = 'document-card';
+    
+    const priorityText = {1: 'Alta', 2: 'Media', 3: 'Baja'};
+    const priorityClass = `badge-priority-${doc.priority}`;
+    
+    const syncStatus = doc.last_synced_at ? 'Sincronizado' : 'Sin sincronizar';
+    const syncClass = doc.last_synced_at ? 'badge-synced' : 'badge-not-synced';
+    
+    const tagsHtml = doc.tags && doc.tags.length > 0 
+        ? doc.tags.map(tag => `<span class="tag">#${tag}</span>`).join('')
+        : '';
+    
+    card.innerHTML = `
+        <div class="document-header">
+            <h3 class="document-title">${escapeHtml(doc.title)}</h3>
+        </div>
+        
+        <div class="document-meta">
+            <span class="badge badge-category">${doc.category}</span>
+            <span class="badge ${priorityClass}">⭐ ${priorityText[doc.priority]}</span>
+            <span class="badge ${syncClass}">🔄 ${syncStatus}</span>
+            <span class="badge" style="background: rgba(0,0,0,0.05);">v${doc.version}</span>
+        </div>
+        
+        <div class="document-content">
+            ${escapeHtml(doc.content)}
+        </div>
+        
+        ${tagsHtml ? `<div class="document-tags">${tagsHtml}</div>` : ''}
+        
+        <div class="document-footer">
+            <div class="document-info">
+                Actualizado: ${formatDate(doc.updated_at)}
+            </div>
+            <div class="document-actions">
+                <button class="btn-action btn-edit" onclick="editDocument(${doc.id})">
+                    ✏️ Editar
+                </button>
+                <button class="btn-action btn-sync" onclick="syncDocument(${doc.id})">
+                    🔄 Sincronizar
+                </button>
+                <button class="btn-action btn-delete" onclick="deleteDocument(${doc.id}, '${escapeHtml(doc.title)}')">
+                    🗑️ Eliminar
+                </button>
+            </div>
+        </div>
+    `;
+    
+    return card;
+}
+
+function editDocument(documentId) {
+    window.location.href = `/webapp/knowledge/form/${businessId}/${documentId}`;
+}
+
+async function syncDocument(documentId) {
+    if (!confirm('¿Sincronizar este documento con el sistema RAG?')) return;
+    
+    try {
+        const response = await fetch(`/api/v1/knowledge/sync/${businessId}`, {
+            method: 'POST'
+        });
+        
+        if (!response.ok) throw new Error('Error al sincronizar');
+        
+        alert('Documento sincronizado correctamente');
+        loadDocuments();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error al sincronizar el documento');
+    }
+}
+
+async function deleteDocument(documentId, title) {
+    if (!confirm(`¿Eliminar el documento "${title}"?\n\nEsta acción no se puede deshacer.`)) return;
+    
+    try {
+        const response = await fetch(`/api/v1/knowledge/${documentId}?business_id=${businessId}`, {
+            method: 'DELETE'
+        });
+        
+        if (!response.ok) throw new Error('Error al eliminar');
+        
+        alert('Documento eliminado correctamente');
+        loadDocuments();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error al eliminar el documento');
+    }
+}
+
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-ES', { 
+        year: 'numeric', 
+        month: 'short', 
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+{% endblock %}
