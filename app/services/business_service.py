@@ -1,6 +1,7 @@
 import asyncio
 from app.services.rag_service import remove_business_from_rag, sync_business_to_rag
 from app.services.telegram_bot_manager import TelegramBotManager, active_polling_tasks, active_bots
+from app.services.telegram_service import start_single_bot
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
@@ -24,10 +25,8 @@ class BusinessService:
 
             # Manejar configuración de bot de forma asíncrona
             try:
-                await TelegramBotManager.reload_bot_configs()
-                
                 if db_business.telegram_bot_token and db_business.chatbot_enabled:
-                    await TelegramBotManager.start_single_bot(db_business.id)
+                    await start_single_bot(db_business.id)
 
             except Exception as e:
                 _logger.error(f"Error al configurar bot para negocio {db_business.id}: {e}")
@@ -107,12 +106,9 @@ class BusinessService:
                                 pass
                             _logger.info(f"Polling detenido para bot {business_id} durante actualización")
 
-                    # Recargar configuraciones
-                    await TelegramBotManager.reload_bot_configs()
-
-                    # Iniciar nuevo polling si está habilitado y tiene token
+                    # Recargar configuraciones y reiniciar bot si está habilitado
                     if db_business.telegram_bot_token and db_business.chatbot_enabled:
-                        await TelegramBotManager.start_single_bot(db_business.id)
+                        await start_single_bot(db_business.id)
 
                 except Exception as e:
                     _logger.error(f"Error al actualizar configuración de bot {business_id}: {e}")
