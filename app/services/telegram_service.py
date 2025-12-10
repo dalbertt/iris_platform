@@ -269,6 +269,12 @@ async def send_conversational_messages(chat_id: int, text: str, telegram_api_url
 async def process_user_message(user_message: str, chat_id: int, telegram_user: dict, 
                                bot_instance: BotInstance, source_type: str = "text"):
     """Método unificado para procesar mensajes de usuario (texto, voz, audio)"""
+    
+    # Mostrar typing SOLO para mensajes de texto
+    # (voz/audio ya tienen mensaje de "Procesando...")
+    if source_type == "text":
+        await send_typing_action(chat_id, bot_instance.telegram_api_url)
+    
     db = next(get_database())
 
     try:
