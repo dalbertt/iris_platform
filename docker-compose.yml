@@ -11,6 +11,10 @@ services:
     volumes:
       - ./chroma_db:/app/chroma_db
     restart: unless-stopped
+    # Configurar DNS para resolver dominios externos (api.manychat.com)
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
