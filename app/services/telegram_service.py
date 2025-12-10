@@ -182,15 +182,17 @@ def split_message_intelligently(text: str, max_length: int = 150) -> List[str]:
 async def send_typing_action(chat_id: int, telegram_api_url: str):
     """Envía acción de 'escribiendo' para simular naturalidad"""
     try:
-        async with httpx.AsyncClient(timeout=5) as client:
+        async with httpx.AsyncClient(timeout=10) as client:
             url = f"{telegram_api_url}/sendChatAction"
             payload = {
                 "chat_id": chat_id,
                 "action": "typing"
             }
-            await client.post(url, json=payload)
+            response = await client.post(url, json=payload)
+            response.raise_for_status()
+            _logger.info(f"Accion 'typing' enviada a {chat_id}")
     except Exception as e:
-        _logger.debug(f"Error enviando acción typing: {e}")
+        _logger.warning(f"Error enviando accion typing a {chat_id}: {e}")
 
 
 # ==================== MESSAGE PROCESSORS ====================
