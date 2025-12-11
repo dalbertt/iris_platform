@@ -182,15 +182,17 @@ def split_message_intelligently(text: str, max_length: int = 150) -> List[str]:
 async def send_typing_action(chat_id: int, telegram_api_url: str):
     """Envía acción de 'escribiendo' para simular naturalidad"""
     try:
-        async with httpx.AsyncClient(timeout=5) as client:
+        async with httpx.AsyncClient(timeout=10) as client:
             url = f"{telegram_api_url}/sendChatAction"
             payload = {
                 "chat_id": chat_id,
                 "action": "typing"
             }
-            await client.post(url, json=payload)
+            response = await client.post(url, json=payload)
+            response.raise_for_status()
+            _logger.info(f"Accion 'typing' enviada a {chat_id}")
     except Exception as e:
-        _logger.debug(f"Error enviando acción typing: {e}")
+        _logger.warning(f"Error enviando accion typing a {chat_id}: {e}")
 
 
 # ==================== MESSAGE PROCESSORS ====================
@@ -269,6 +271,12 @@ async def send_conversational_messages(chat_id: int, text: str, telegram_api_url
 async def process_user_message(user_message: str, chat_id: int, telegram_user: dict, 
                                bot_instance: BotInstance, source_type: str = "text"):
     """Método unificado para procesar mensajes de usuario (texto, voz, audio)"""
+    
+    # Mostrar typing SOLO para mensajes de texto
+    # (voz/audio ya tienen mensaje de "Procesando...")
+    if source_type == "text":
+        await send_typing_action(chat_id, bot_instance.telegram_api_url)
+    
     db = next(get_database())
 
     try:
