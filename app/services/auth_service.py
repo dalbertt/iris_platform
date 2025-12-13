@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.models.business_user import BusinessUser, BusinessRole, PlatformRole
 from app.models.business import Business
-from app.core.security import JWTManager
+from app.core.security import JWTManager, SecurityConfig
 from app.schemas.auth import TokenResponse, UserOAuthResponse, BusinessRoleInfo
 import logging
 
@@ -148,7 +148,7 @@ class AuthService:
                 access_token=access_token,
                 refresh_token=refresh_token,
                 token_type="bearer",
-                expires_in=30 * 60,  # 30 minutos en segundos
+                expires_in=SecurityConfig.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Leer dinámicamente desde .env
                 user=user_response
             )
             
