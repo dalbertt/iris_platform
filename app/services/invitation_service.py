@@ -272,7 +272,7 @@ class InvitationService:
     @staticmethod
     def generate_invitation_link(
         invitation: Invitation, 
-        base_url: str = "http://localhost:8000/api/v1"
+        base_url: str = "https://iris.lab406.com/api/v1"
     ) -> str:
         """
         Genera el enlace completo de invitación
