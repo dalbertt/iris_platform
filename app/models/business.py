@@ -41,6 +41,8 @@ class Business(Base):
 
     # Configuración de Manychat/Instagram
     manychat_enabled = Column(Boolean, default=True)  # Habilitar respuestas via Manychat/Instagram
+    manychat_api_token = Column(String(500), nullable=True)  # API Token para Manychat Send API
+    manychat_webhook_secret = Column(String(255), nullable=True)  # Secret para validar webhooks de Manychat
     
     # Nuevos campos para notificaciones de ventas
     sales_notification_enabled = Column(Boolean, default=True)
