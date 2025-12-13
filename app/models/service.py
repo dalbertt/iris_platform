@@ -68,6 +68,9 @@ class Service(Base):
     # Tags para búsqueda y categorización
     tags = Column(JSONB, default=[])
     
+    # 🆕 Categoría personalizada del negocio (texto libre)
+    category_name = Column(String(100), nullable=True, index=True)  # Ej: "Extensiones de Pestañas", "Depilaciones"
+    
     # Configuración para chatbot
     keywords = Column(JSONB, default=[])  # Array de palabras clave para RAG
     is_featured = Column(Boolean, default=False)  # Servicio destacado

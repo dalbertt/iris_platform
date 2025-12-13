@@ -12,6 +12,35 @@ import logging
 
 _logger = logging.getLogger(__name__)
 
+
+def normalize_category_name(category_name: Optional[str]) -> Optional[str]:
+    """
+    Normaliza el nombre de categoría de servicio para consistencia.
+    
+    Transformaciones:
+    - Elimina espacios en blanco al inicio y final
+    - Convierte a lowercase y luego capitaliza cada palabra
+    - Ejemplo: "  extensiones de pestañas  " → "Extensiones De Pestañas"
+    
+    Args:
+        category_name: Nombre de categoría a normalizar
+        
+    Returns:
+        str normalizado o None si el input es None/vacío
+    """
+    if not category_name:
+        return None
+    
+    # Strip y verificar si queda algo
+    normalized = category_name.strip()
+    if not normalized:
+        return None
+    
+    # Capitalizar cada palabra (Title Case)
+    normalized = normalized.title()
+    
+    return normalized
+
 class ServiceValidationError(Exception):
     """Excepción personalizada para errores de validación de servicios"""
     def __init__(self, message: str, status_code: int = status.HTTP_400_BAD_REQUEST):
