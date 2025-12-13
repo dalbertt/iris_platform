@@ -268,6 +268,83 @@ async def google_oauth_callback(
             status_code=302
         )
 
+@router.get("/check-token")
+async def check_token_status(
+    request: Request,
+    threshold_minutes: int = 10  # Threshold optimizado para tokens de 30 minutos (33% del lifetime)
+):
+    """
+    Verifica el estado del access token sin requerir autenticación completa.
+    Permite al frontend verificar proactivamente si necesita refrescar el token.
+    
+    Args:
+        request: Request de FastAPI (para leer cookies)
+        threshold_minutes: Minutos antes de expiración para marcar needs_refresh (default: 10 para tokens de 30 min)
+        
+    Returns:
+        JSONResponse: Estado del token
+    """
+    try:
+        from app.core.security import JWTManager, SecurityConfig
+        from datetime import datetime
+        
+        # Obtener access token de cookies
+        access_token = request.cookies.get("access_token")
+        
+        if not access_token:
+            return JSONResponse({
+                "valid": False,
+                "needs_refresh": True,
+                "expires_in_seconds": 0,
+                "message": "No access token found"
+            })
+        
+        # Verificar si el token es válido
+        payload = JWTManager.verify_token(access_token)
+        
+        if payload is None:
+            return JSONResponse({
+                "valid": False,
+                "needs_refresh": True,
+                "expires_in_seconds": 0,
+                "message": "Invalid or expired token"
+            })
+        
+        # Calcular tiempo restante hasta expiración
+        exp = payload.get("exp")
+        if exp:
+            expires_at = datetime.fromtimestamp(exp)
+            now = datetime.utcnow()
+            expires_in_seconds = int((expires_at - now).total_seconds())
+            
+            # Verificar si está próximo a expirar (5 minutos)
+            needs_refresh = JWTManager.is_token_near_expiry(access_token, threshold_minutes=5)
+            
+            _logger.debug(f"Token check: válido, expira en {expires_in_seconds}s, needs_refresh={needs_refresh}")
+            
+            return JSONResponse({
+                "valid": True,
+                "needs_refresh": needs_refresh,
+                "expires_in_seconds": expires_in_seconds,
+                "message": "Token válido"
+            })
+        else:
+            return JSONResponse({
+                "valid": False,
+                "needs_refresh": True,
+                "expires_in_seconds": 0,
+                "message": "Token sin información de expiración"
+            })
+    
+    except Exception as e:
+        _logger.error(f"Error verificando estado del token: {str(e)}")
+        return JSONResponse({
+            "valid": False,
+            "needs_refresh": True,
+            "expires_in_seconds": 0,
+            "message": "Error verificando token"
+        })
+
 @router.post("/refresh")
 async def refresh_access_token(
     request: Request,
@@ -291,6 +368,7 @@ async def refresh_access_token(
             refresh_token = request.cookies.get("refresh_token")
         
         if not refresh_token:
+            _logger.warning("⚠️ Intento de refresh sin refresh token")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="No refresh token provided"
@@ -300,6 +378,7 @@ async def refresh_access_token(
         token_response = AuthService.refresh_user_token(db, refresh_token)
         
         if not token_response:
+            _logger.warning("⚠️ Refresh token inválido o expirado")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid refresh token"
@@ -332,7 +411,7 @@ async def refresh_access_token(
             samesite="lax"
         )
         
-        _logger.info("Access token refrescado exitosamente")
+        _logger.info("✅ Access token refrescado exitosamente")
         return response
     
     except HTTPException:

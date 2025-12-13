@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.endpoints import (
@@ -30,6 +31,19 @@ app = FastAPI(
     title="Telegram SaaS - Conversational Commerce",
     description="Plataforma para automatizar ventas en Telegram usando un Chatbot con IA (RAG).",
     version="0.1.0"
+)
+
+# Configurar CORS para permitir cookies en desarrollo y producción
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:8000",
+        "http://localhost:3000",
+        "https://iris.lab406.com"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Agregar SessionMiddleware para OAuth
