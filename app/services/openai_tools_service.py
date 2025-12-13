@@ -70,12 +70,16 @@ NO confirmes citas basándote en "razonamiento", usa los datos reales de esta he
         "type": "function",
         "function": {
             "name": "get_available_slots",
-            "description": """Obtiene TODOS los horarios disponibles para un servicio en una fecha específica.
+            "description": """Obtiene TODOS los horarios disponibles para un servicio en una fecha o rango de fechas.
 
 CUÁNDO USAR:
 - Cliente pregunta qué horarios hay: "¿qué horarios tienen?"
 - check_availability retornó available=false: ofrecer alternativas reales
 - Cliente dice "cualquier hora" o "cuando tengan disponible"
+- Cliente pregunta por "la próxima semana" o "varios días": usa date_from y date_to
+
+🆕 OPTIMIZACIÓN: Si necesitas buscar en varios días, USA date_from y date_to en UNA SOLA LLAMADA.
+Ejemplo: en lugar de 5 llamadas (lunes, martes, miércoles, jueves, viernes), usa date_from='2025-12-16' y date_to='2025-12-20'.
 
 Esta herramienta retorna la lista completa de horarios libres con el profesional asignado.""",
             "parameters": {
@@ -87,14 +91,22 @@ Esta herramienta retorna la lista completa de horarios libres con el profesional
                     },
                     "date": {
                         "type": "string",
-                        "description": "Fecha en formato YYYY-MM-DD"
+                        "description": "Fecha específica en formato YYYY-MM-DD (usar SOLO para consultas de un día)"
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Fecha inicial del rango en formato YYYY-MM-DD (usar para consultas de varios días)"
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "Fecha final del rango en formato YYYY-MM-DD (usar para consultas de varios días)"
                     },
                     "employee_name": {
                         "type": "string",
                         "description": "Filtrar solo slots de este profesional (opcional)"
                     }
                 },
-                "required": ["service_name", "date"]
+                "required": ["service_name"]
             }
         }
     },
@@ -342,36 +354,131 @@ class OpenAIToolsService:
     def _tool_get_available_slots(
         self,
         service_name: str,
-        date: str,
+        date: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
         employee_name: Optional[str] = None
     ) -> Dict:
         """
-        Obtiene TODOS los slots disponibles para un servicio en una fecha
+        Obtiene TODOS los slots disponibles para un servicio en una fecha o rango de fechas
+        🆕 Ahora soporta rangos de fechas para evitar múltiples llamadas
         
         Returns:
+            Para fecha única:
             {
                 "date": str,
                 "day_of_week": str,
                 "service": str,
-                "available_slots": [
+                "available_slots": [...],
+                "total_available": int
+            }
+            
+            Para rango de fechas:
+            {
+                "date_range": {"from": str, "to": str},
+                "service": str,
+                "days": [
                     {
-                        "time": str,
-                        "employee": str,
-                        "duration_minutes": int
+                        "date": str,
+                        "day_of_week": str,
+                        "available_slots": [...],
+                        "total_available": int
                     }
                 ],
-                "total_available": int,
-                "message": str
+                "total_slots_in_range": int
             }
         """
         try:
-            # 1. Parsear fecha
-            target_date = datetime.strptime(date, "%Y-%m-%d").date()
             day_name_es = {
                 0: "lunes", 1: "martes", 2: "miércoles",
                 3: "jueves", 4: "viernes", 5: "sábado", 6: "domingo"
-            }.get(target_date.weekday(), "desconocido")
+            }
             
+            # 1. Determinar si es fecha única o rango
+            if date:
+                # Modo fecha única (comportamiento original)
+                target_date = datetime.strptime(date, "%Y-%m-%d").date()
+                dates_to_check = [target_date]
+                is_range = False
+            elif date_from and date_to:
+                # Modo rango de fechas
+                start_date = datetime.strptime(date_from, "%Y-%m-%d").date()
+                end_date = datetime.strptime(date_to, "%Y-%m-%d").date()
+                
+                # Generar lista de fechas
+                dates_to_check = []
+                current_date = start_date
+                while current_date <= end_date:
+                    dates_to_check.append(current_date)
+                    current_date += timedelta(days=1)
+                
+                is_range = True
+            else:
+                return {
+                    "error": "Debe proporcionar 'date' O 'date_from'+'date_to'",
+                    "message": "Parámetros inválidos"
+                }
+            
+            # Para fecha única, usar comportamiento original
+            if not is_range:
+                target_date = dates_to_check[0]
+                day_week = day_name_es.get(target_date.weekday(), "desconocido")
+                
+                # 2. Buscar servicio
+                service = self.db.query(Service).filter(
+                    Service.business_id == self.business_id,
+                    Service.name.ilike(f"%{service_name}%"),
+                    Service.status == ServiceStatus.ACTIVE
+                ).first()
+                
+                if not service:
+                    return {
+                        "date": date,
+                        "day_of_week": day_week,
+                        "service": service_name,
+                        "available_slots": [],
+                        "total_available": 0,
+                        "error": "Servicio no encontrado",
+                        "message": f"No encontramos el servicio '{service_name}'"
+                    }
+                
+                # 3. Obtener availability del servicio
+                availability_data = self.appointment_service.get_available_slots_for_service(
+                    business_id=self.business_id,
+                    service_id=service.id,
+                    target_date=target_date,
+                    preferred_employee_id=None,
+                    db=self.db
+                )
+                
+                # 4. Consolidar slots de todos los empleados
+                all_slots = []
+                for employee_data in availability_data.get("employees", []):
+                    employee_name_result = employee_data.get("employee_name")
+                    
+                    for slot in employee_data.get("available_slots", []):
+                        if slot.get("is_available", False):
+                            all_slots.append({
+                                "time": slot.get("time"),
+                                "employee": employee_name_result,
+                                "employee_id": employee_data.get("employee_id"),
+                                "duration_minutes": slot.get("duration_minutes", service.duration_minutes),
+                                "slot_id": slot.get("slot_id")
+                            })
+                
+                # 5. Ordenar por hora
+                all_slots.sort(key=lambda x: x["time"])
+                
+                return {
+                    "date": date,
+                    "day_of_week": day_week,
+                    "service": service.name,
+                    "available_slots": all_slots,
+                    "total_available": len(all_slots),
+                    "message": f"Encontrados {len(all_slots)} horarios disponibles para {service.name} el {day_week} {date}"
+                }
+            
+            # MODO RANGO DE FECHAS - Búsqueda optimizada en múltiples días
             # 2. Buscar servicio
             service = self.db.query(Service).filter(
                 Service.business_id == self.business_id,
@@ -381,49 +488,60 @@ class OpenAIToolsService:
             
             if not service:
                 return {
-                    "date": date,
-                    "day_of_week": day_name_es,
+                    "date_range": {"from": date_from, "to": date_to},
                     "service": service_name,
-                    "available_slots": [],
-                    "total_available": 0,
+                    "days": [],
+                    "total_slots_in_range": 0,
                     "error": "Servicio no encontrado",
                     "message": f"No encontramos el servicio '{service_name}'"
                 }
             
-            # 3. Obtener availability del servicio
-            availability_data = self.appointment_service.get_available_slots_for_service(
-                business_id=self.business_id,
-                service_id=service.id,
-                target_date=target_date,
-                preferred_employee_id=None,
-                db=self.db
-            )
+            # 3. Obtener availability para cada fecha del rango
+            days_data = []
+            total_slots_count = 0
             
-            # 4. Consolidar slots de todos los empleados
-            all_slots = []
-            for employee_data in availability_data.get("employees", []):
-                employee_name_result = employee_data.get("employee_name")
+            for check_date in dates_to_check:
+                day_week = day_name_es.get(check_date.weekday(), "desconocido")
                 
-                for slot in employee_data.get("available_slots", []):
-                    if slot.get("is_available", False):
-                        all_slots.append({
-                            "time": slot.get("time"),
-                            "employee": employee_name_result,
-                            "employee_id": employee_data.get("employee_id"),
-                            "duration_minutes": slot.get("duration_minutes", service.duration_minutes),
-                            "slot_id": slot.get("slot_id")
-                        })
-            
-            # 5. Ordenar por hora
-            all_slots.sort(key=lambda x: x["time"])
+                availability_data = self.appointment_service.get_available_slots_for_service(
+                    business_id=self.business_id,
+                    service_id=service.id,
+                    target_date=check_date,
+                    preferred_employee_id=None,
+                    db=self.db
+                )
+                
+                # Consolidar slots del día
+                day_slots = []
+                for employee_data in availability_data.get("employees", []):
+                    employee_name_result = employee_data.get("employee_name")
+                    
+                    for slot in employee_data.get("available_slots", []):
+                        if slot.get("is_available", False):
+                            day_slots.append({
+                                "time": slot.get("time"),
+                                "employee": employee_name_result,
+                                "employee_id": employee_data.get("employee_id"),
+                                "duration_minutes": slot.get("duration_minutes", service.duration_minutes),
+                                "slot_id": slot.get("slot_id")
+                            })
+                
+                day_slots.sort(key=lambda x: x["time"])
+                total_slots_count += len(day_slots)
+                
+                days_data.append({
+                    "date": check_date.strftime("%Y-%m-%d"),
+                    "day_of_week": day_week,
+                    "available_slots": day_slots,
+                    "total_available": len(day_slots)
+                })
             
             return {
-                "date": date,
-                "day_of_week": day_name_es,
+                "date_range": {"from": date_from, "to": date_to},
                 "service": service.name,
-                "available_slots": all_slots,
-                "total_available": len(all_slots),
-                "message": f"Encontrados {len(all_slots)} horarios disponibles para {service.name} el {day_name_es} {date}"
+                "days": days_data,
+                "total_slots_in_range": total_slots_count,
+                "message": f"Encontrados {total_slots_count} horarios disponibles para {service.name} entre {date_from} y {date_to} ({len(dates_to_check)} días)"
             }
             
         except Exception as e:

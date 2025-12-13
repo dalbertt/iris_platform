@@ -14,6 +14,7 @@ from app.api.utils.service_validators import (
     validate_service_business_constraints,
     validate_service_name_uniqueness,
     validate_bulk_operation_limits,
+    normalize_category_name,
     ServiceValidationError
 )
 import logging
@@ -47,6 +48,9 @@ def create_service(
         # Validar unicidad del nombre
         validate_service_name_uniqueness(service_in.name, service_in.business_id, db)
         
+        # 🆕 Normalizar categoría si está presente
+        normalized_category_name = normalize_category_name(service_in.category_name)
+        
         # Crear el servicio
         service = Service(
             name=service_in.name,
@@ -66,6 +70,7 @@ def create_service(
             attributes=service_in.attributes,
             variants=service_in.variants,
             tags=service_in.tags,
+            category_name=normalized_category_name,
             keywords=service_in.keywords,
             is_featured=service_in.is_featured,
             has_variable_pricing=service_in.has_variable_pricing,
@@ -83,8 +88,13 @@ def create_service(
         try:
             sync_service_to_rag(service)
             _logger.info(f"Servicio {service.id} sincronizado con RAG exitosamente")
+            
+            # 🆕 Sincronizar business para actualizar resumen de categorías
+            from app.services.rag_service import sync_business_to_rag
+            sync_business_to_rag(business, db_session=db)
+            _logger.info(f"Business {business.id} re-sincronizado con categorias actualizadas")
         except Exception as e:
-            _logger.warning(f"Error sincronizando servicio {service.id} con RAG: {e}")
+            _logger.warning(f"Error sincronizando con RAG: {e}")
             # No fallar la creación por error de sincronización RAG
         
         return service
@@ -248,6 +258,10 @@ def update_service(
         # Preparar datos de actualización
         update_data = service_update.dict(exclude_unset=True)
         
+        # 🆕 Normalizar category_name si se está actualizando
+        if "category_name" in update_data:
+            update_data["category_name"] = normalize_category_name(update_data["category_name"])
+        
         # Validar constraints de negocio para los nuevos datos
         if update_data:
             # Combinar datos actuales con actualizaciones para validación completa
@@ -283,8 +297,14 @@ def update_service(
         try:
             sync_service_to_rag(service)
             _logger.info(f"Servicio {service.id} re-sincronizado con RAG exitosamente")
+            
+            # 🆕 Sincronizar business si se actualizó category_name
+            if "category_name" in update_data:
+                from app.services.rag_service import sync_business_to_rag
+                sync_business_to_rag(business, db_session=db)
+                _logger.info(f"Business {business.id} re-sincronizado con categorias actualizadas")
         except Exception as e:
-            _logger.warning(f"Error re-sincronizando servicio {service.id} con RAG: {e}")
+            _logger.warning(f"Error re-sincronizando con RAG: {e}")
             # No fallar la actualización por errores de RAG
         
         return service
@@ -349,6 +369,50 @@ def delete_service(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error interno del servidor al eliminar el servicio"
+        )
+
+@router.get("/categories/{business_id}", response_model=List[str])
+def get_service_categories(
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    🆕 Obtener lista de categorías únicas de servicios de un negocio.
+    
+    Útil para:
+    - Autocompletado en formularios de creación/edición
+    - Filtros de categorías en listados
+    - Mantener consistencia en nombres de categorías
+    
+    Returns:
+        List[str]: Lista de categorías únicas ordenadas alfabéticamente
+    """
+    try:
+        _logger.info(f"Obteniendo categorías de servicios para business {business_id}")
+        
+        # Validar business existe y está activo
+        business = validate_business_exists_and_active(business_id, db)
+        
+        # Consultar categorías únicas (solo de servicios activos)
+        categories = db.query(Service.category_name).filter(
+            Service.business_id == business_id,
+            Service.status == ServiceStatus.ACTIVE,
+            Service.category_name.isnot(None)
+        ).distinct().order_by(Service.category_name).all()
+        
+        # Extraer valores de tuplas
+        category_list = [cat[0] for cat in categories]
+        
+        _logger.info(f"Encontradas {len(category_list)} categorías para business {business_id}")
+        return category_list
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        _logger.error(f"Error obteniendo categorías para business {business_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error interno del servidor al obtener categorías"
         )
 
 # ===============================

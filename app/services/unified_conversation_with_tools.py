@@ -127,11 +127,11 @@ class UnifiedConversationWithTools:
             ]
             
             # ==============================================================
-            # PASO 3: Loop de ejecución de Tools (máx 5 iteraciones)
+            # PASO 3: Loop de ejecución de Tools (máx 10 iteraciones)
             # ==============================================================
             
             tools_executed = []
-            max_iterations = 5
+            max_iterations = 10
             iteration = 0
             
             while iteration < max_iterations:
@@ -246,85 +246,37 @@ class UnifiedConversationWithTools:
         intent_analysis
     ) -> Dict:
         """
-        Analiza al cliente en múltiples dimensiones
-        Retorna JSON con stage, persona, sentiment, etc.
+        Transforma el análisis del IntentAnalyzer en estructura completa de customer_analysis.
+        🆕 Sin llamadas adicionales a OpenAI - solo inferencia desde IntentAnalyzer.
+        
+        Returns:
+            Dict con stage, persona, sentiment, intention (todo inferido)
         """
         
-        # Prompt especializado SOLO para análisis (sin generar respuesta)
-        analysis_prompt = f"""Eres un experto en análisis de clientes para servicios de belleza/bienestar.
-
-Analiza el siguiente mensaje del cliente y retorna un JSON con tu análisis.
-
-**CONTEXTO PREVIO:**
-{conversation_context}
-
-**MENSAJE ACTUAL:**
-{user_message}
-
-Retorna un JSON con esta estructura EXACTA:
-{{
-    "stage": "discovery|consideration|intent|action|post_booking",
-    "intention": "consultar_servicios|agendar_cita|consultar_disponibilidad|...",
-    "sentiment_score": 0.5,
-    "emotional_intensity": "low|moderate|high",
-    "urgency_level": "relaxed|moderate|urgent",
-    "service_mentioned": "nombre del servicio o null",
-    "employee_preference": "nombre del empleado o null",
-    "temporal_preference": "mañana|martes|próxima semana o null",
-    "time_preference": "por la mañana|a las 3pm o null",
-    "flexibility": "flexible|specific|urgent",
-    "confidence": 0.85,
-    "analysis_reasoning": "breve explicación",
-    "persona": "exploradora|consultora|facilitadora|coordinadora|asistente",
-    "tone": "descripción del tono a usar",
-    "communication_style": "estilo conversacional"
-}}
-
-ETAPAS:
-- discovery: Cliente explorando, sin decisión clara
-- consideration: Comparando opciones
-- intent: Decidido a agendar, necesita guía
-- action: Listo para confirmar detalles
-- post_booking: Ya tiene cita, quiere modificar
-
-PERSONAS:
-- exploradora: (discovery) Empática, hace preguntas
-- consultora: (consideration) Educativa, compara opciones
-- facilitadora: (intent) Directa, simplifica proceso
-- coordinadora: (action) Profesional, confirma detalles
-- asistente: (post_booking) Flexible, resuelve cambios"""
-
-        try:
-            response = await self.client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[{"role": "user", "content": analysis_prompt}],
-                response_format={"type": "json_object"},
-                temperature=0.2,  # Baja temperatura para análisis consistente
-                max_tokens=500
-            )
-            
-            analysis_json = response.choices[0].message.content
-            return json.loads(analysis_json)
-            
-        except Exception as e:
-            _logger.error(f"[UnifiedTools] Error en análisis: {e}")
-            return {
-                "stage": "discovery",
-                "intention": "consultar_servicios",
-                "sentiment_score": 0.5,
-                "emotional_intensity": "moderate",
-                "urgency_level": "relaxed",
-                "service_mentioned": None,
-                "employee_preference": None,
-                "temporal_preference": None,
-                "time_preference": None,
-                "flexibility": "flexible",
-                "confidence": 0.3,
-                "analysis_reasoning": "Análisis fallback por error",
-                "persona": "exploradora",
-                "tone": "amigable",
-                "communication_style": "conversacional"
-            }
+        # Si tenemos IntentAnalyzer, inferir todo desde ahí (SIN llamadas a OpenAI)
+        if intent_analysis:
+            _logger.info("[UnifiedTools] Infiriendo análisis completo desde IntentAnalyzer (sin llamadas adicionales)")
+            return self._get_analysis_from_intent_only(intent_analysis)
+        
+        # Fallback: análisis mínimo sin IntentAnalyzer
+        _logger.warning("[UnifiedTools] No hay IntentAnalyzer - usando análisis por defecto")
+        return {
+            "stage": "discovery",
+            "intention": "consultar_servicios",
+            "sentiment_score": 0.5,
+            "emotional_intensity": "moderate",
+            "urgency_level": "relaxed",
+            "service_mentioned": None,
+            "employee_preference": None,
+            "temporal_preference": None,
+            "time_preference": None,
+            "flexibility": "flexible",
+            "confidence": 0.3,
+            "persona": "exploradora",
+            "tone": "amigable",
+            "communication_style": "conversacional",
+            "analysis_reasoning": "Fallback - no hay IntentAnalyzer disponible"
+        }
     
     def _build_conversation_prompt(
         self,
@@ -334,20 +286,42 @@ PERSONAS:
     ) -> str:
         """
         Construye system prompt para conversación basado en análisis de cliente
+        🆕 Ahora adapta contenido según la intención del cliente
         """
         
         stage = customer_analysis.get("stage", "discovery")
         persona = customer_analysis.get("persona", "exploradora")
         tone = customer_analysis.get("tone", "amigable")
+        intention = customer_analysis.get("intention", "consultar_servicios")
         
-        # Formatear documentos
-        services_info = self._format_retrieved_docs(retrieved_documents, "service")
+        # 🆕 FORMATEAR DOCUMENTOS DE FORMA CONDICIONAL
+        # Si la intención es consulta general, NO mostrar servicios específicos
+        if intention == "consultar_servicios":
+            # Solo mostrar resumen del negocio para respuestas panorámicas
+            services_info = "Ver 'DATOS DEL NEGOCIO' para resumen de categorías"
+            _logger.info("[UnifiedTools] Intención general detectada - usando solo resumen de negocio")
+        else:
+            # Para consultas específicas, mostrar servicios individuales
+            services_info = self._format_retrieved_docs(retrieved_documents, "service")
+        
         employees_info = self._format_retrieved_docs(retrieved_documents, "employee")
         knowledge_info = self._format_retrieved_docs(retrieved_documents, "knowledge")
         business_info = self._format_retrieved_docs(retrieved_documents, "business")
         
-        # 🆕 CONTEXTO DE FECHA ACTUAL
-        # from datetime import datetime
+        # Instruccion especifica para consultas generales
+        section_prompt = """═══════════════════════════════════════════════════════════════
+ 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES
+ ═══════════════════════════════════════════════════════════════
+ 
+ Esta es una CONSULTA GENERAL sobre servicios ("¿Qué ofrecen?", "¿Qué servicios tienen?").
+ 
+ RESPONDE CON PANORAMA GENERAL:
+ - USA el resumen de categorías de "DATOS DEL NEGOCIO"
+ - NO listes servicios individuales con precios
+ - Formato: "Ofrecemos [categoría 1], [categoría 2], [categoría 3]..."
+ - Ejemplo: "¡Hola mi amor! Nos especializamos en Extensiones De Pestañas, Micropigmentación, Tratamientos Faciales y más. ¿Te interesa algo en particular?"
+ 
+ Si el cliente pregunta por un servicio ESPECÍFICO después, entonces sí puedes dar detalles y precios."""
         
         return f"""Eres Iris, asistente virtual de un salón de belleza cubano.
 
@@ -430,6 +404,7 @@ INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
 DATOS DEL NEGOCIO:
 {business_info}
 
+{section_prompt if intention == "consultar_servicios" else ''}
 ═══════════════════════════════════════════════════════════════
 ESTILO CONVERSACIONAL CUBANO
 ═══════════════════════════════════════════════════════════════
@@ -479,6 +454,64 @@ IMPORTANTE:
             content += f"- {doc.page_content}\n"
         
         return content.strip() or "No disponible"
+    
+    def _get_analysis_from_intent_only(self, intent_analysis) -> Dict:
+        """
+        Genera análisis completo SOLO desde IntentAnalyzer (sin llamada adicional a OpenAI)
+        
+        Args:
+            intent_analysis: Objeto IntentAnalysis del IntentAnalyzer
+            
+        Returns:
+            Dict con análisis completo inferido
+        """
+        
+        intention = intent_analysis.intention
+        entities = intent_analysis.entities
+        confidence = intent_analysis.confidence
+        
+        # Mapeo de intención → stage
+        intention_to_stage = {
+            "consultar_servicios": "discovery",
+            "solicitar_info_servicio": "consideration",
+            "comparar_opciones": "consideration",
+            "pregunta_precio": "consideration",
+            "agendar_cita": "intent",
+            "consultar_disponibilidad": "intent",
+            "preferencia_empleado": "intent",
+            "modificar_cita": "post_booking",
+            "cancelar_cita": "post_booking"
+        }
+        
+        # Mapeo de stage → persona
+        stage_to_persona = {
+            "discovery": "exploradora",
+            "consideration": "consultora",
+            "intent": "facilitadora",
+            "action": "coordinadora",
+            "post_booking": "asistente"
+        }
+        
+        stage = intention_to_stage.get(intention, "discovery")
+        persona = stage_to_persona.get(stage, "exploradora")
+        
+        return {
+            "intention": intention,
+            "service_mentioned": entities.get("service"),
+            "employee_preference": entities.get("employee"),
+            "temporal_preference": entities.get("date"),
+            "time_preference": entities.get("time"),
+            "flexibility": "specific" if entities.get("date") or entities.get("time") else "flexible",
+            "confidence": confidence,
+            "stage": stage,
+            "sentiment_score": 0.6,
+            "emotional_intensity": "moderate",
+            "urgency_level": "relaxed",
+            "persona": persona,
+            "tone": "amigable",
+            "communication_style": "conversacional",
+            "analysis_reasoning": f"Inferido directamente de IntentAnalyzer: {intention}"
+        }
     
     def _get_fallback_response(self) -> Dict:
         """Respuesta por defecto en caso de error"""
