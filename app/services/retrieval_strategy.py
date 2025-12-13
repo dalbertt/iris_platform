@@ -46,11 +46,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "consultar_servicios": RetrievalConfig(
-        doc_types=["service", "knowledge", "business"],
+        doc_types=["business", "knowledge", "service"],  # 🆕 Business primero para panorama general
         k=8,
         metadata_filters=None,  # Sin filtros, mostrar todo disponible
-        boost_keywords=["servicio", "tratamiento", "procedimiento", "ofrecer"],
-        k_distribution={"service": 5, "knowledge": 2, "business": 1}
+        boost_keywords=["servicio", "tratamiento", "procedimiento", "ofrecer", "catálogo", "oferta", "especialidad"],
+        k_distribution={"business": 2, "knowledge": 2, "service": 4}  # 🆕 Más peso a business/knowledge
     ),
     
     "solicitar_info_servicio": RetrievalConfig(

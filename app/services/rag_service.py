@@ -150,18 +150,69 @@ class RAGService:
 
         return "\n".join(doc_sections)
 
-    def _create_business_document(self, business: Business) -> str:
-        """Convierte un negocio de SQL a texto para embeddings"""
-        doc_text = f"""
-        Negocio: {business.name}
-        Tipo de negocio: {business.business_type.value}
-        Descripción: {business.description or 'Sin descripción'}
-        Email de contacto: {business.email}
-        Teléfono: {business.phone or 'No disponible'}
-        Dirección: {business.address or 'No especificada'}
+    def _create_business_document(self, business: Business, db_session=None) -> str:
         """
+        Convierte un negocio de SQL a texto para embeddings.
+        🆕 Ahora incluye resumen automático de categorías de servicios.
+        
+        Args:
+            business: Objeto Business de SQLAlchemy
+            db_session: Sesión de BD opcional para consultar servicios (requerido para resumen de categorías)
+        
+        Returns:
+            str: Documento formateado para embeddings con info general + categorías de servicios
+        """
+        doc_sections = [
+            f"Negocio: {business.name}",
+            f"Tipo de negocio: {business.business_type.value}",
+            f"Descripción: {business.description or 'Sin descripción'}",
+            f"Email de contacto: {business.email}",
+            f"Teléfono: {business.phone or 'No disponible'}",
+            f"Dirección: {business.address or 'No especificada'}"
+        ]
+        
+        # 🆕 AGREGAR RESUMEN DE CATEGORÍAS DE SERVICIOS
+        if db_session:
+            try:
+                from app.models.service import Service, ServiceStatus
+                from sqlalchemy import func
+                
+                # Consultar categorías únicas con conteo de servicios activos
+                categories_query = db_session.query(
+                    Service.category_name,
+                    func.count(Service.id).label('count')
+                ).filter(
+                    Service.business_id == business.id,
+                    Service.status == ServiceStatus.ACTIVE,
+                    Service.category_name.isnot(None)
+                ).group_by(Service.category_name).all()
+                
+                if categories_query:
+                    # Formatear categorías con conteo
+                    categories_text = ", ".join([
+                        f"{cat.category_name} ({cat.count} servicio{'s' if cat.count > 1 else ''})"
+                        for cat in categories_query
+                    ])
+                    
+                    doc_sections.append(
+                        f"\n📂 CATEGORÍAS DE SERVICIOS DISPONIBLES:\n{categories_text}"
+                    )
+                    _logger.debug(f"Agregadas {len(categories_query)} categorías al documento del negocio {business.id}")
+                else:
+                    # Si no hay categorías, mencionar tipos de servicios genéricos
+                    services_count = db_session.query(func.count(Service.id)).filter(
+                        Service.business_id == business.id,
+                        Service.status == ServiceStatus.ACTIVE
+                    ).scalar()
+                    
+                    if services_count > 0:
+                        doc_sections.append(
+                            f"\n📂 SERVICIOS DISPONIBLES: {services_count} servicio{'s' if services_count > 1 else ''} activo{'s' if services_count > 1 else ''}"
+                        )
+            except Exception as e:
+                _logger.warning(f"Error obteniendo categorías de servicios para negocio {business.id}: {e}")
 
-        return doc_text.strip()
+        return "\n".join(doc_sections)
     
     def _create_knowledge_document(self, knowledge_doc) -> str:
         """Convierte un documento de conocimiento a texto para embeddings"""
@@ -387,7 +438,14 @@ class RAGService:
             doc_type: "service", "employee", "knowledge", "business"
         """
         vector_store_key = f"{doc_type}_{business_id}"
-        collection_name = f"{doc_type}s_{business_id}"  # services_1, employees_1
+        
+        # 🆕 PLURALIZAR de forma inteligente (evitar dobles 's')
+        # business → business_docs, knowledge → knowledge_docs (sin plural incorrecto)
+        if doc_type in ["business", "knowledge"]:
+            collection_name = f"{doc_type}_docs_{business_id}"
+        else:
+            collection_name = f"{doc_type}s_{business_id}"  # services_1, employees_1
+        
         persist_directory = f"./chroma_db/business_{business_id}/{collection_name}"
 
         # Si no hay OpenAI key retornar None temprano
@@ -451,8 +509,15 @@ class RAGService:
             keep_separator=True
         )
     
-    def sync_business_to_vector_db(self, business: Business):
-        """Sincroniza un negocio al vector DB"""
+    def sync_business_to_vector_db(self, business: Business, db_session=None):
+        """
+        Sincroniza un negocio al vector DB.
+        🆕 Ahora acepta db_session para incluir resumen de categorías de servicios.
+        
+        Args:
+            business: Objeto Business de SQLAlchemy
+            db_session: Sesión de BD para consultar servicios (recomendado)
+        """
         vector_store = self.get_vector_store(business.id, doc_type="business")
 
         if not vector_store:
@@ -467,8 +532,8 @@ class RAGService:
                 vector_store.delete(ids=existing_docs['ids'])
                 _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del negocio {business.id}")
 
-            # Crear documento para el negocio
-            doc_text = self._create_business_document(business)
+            # 🆕 Crear documento con resumen de categorías (si db_session disponible)
+            doc_text = self._create_business_document(business, db_session=db_session)
             document = Document(
                 page_content=doc_text,
                 metadata={
@@ -485,7 +550,7 @@ class RAGService:
 
             # Agregar al vector store
             vector_store.add_documents(split_documents)
-            _logger.info(f"Negocio {business.id} sincronizado a vector DB")
+            _logger.info(f"Negocio {business.id} sincronizado a vector DB con categorías de servicios")
 
         except Exception as e:
             _logger.info(f"Error sincronizando negocio {business.id}: {e}")
@@ -1249,8 +1314,8 @@ def initialize_vector_db_for_business(business_id: int):
         
         _logger.info(f"📦 Inicializando vector DB para negocio {business_id}: {business.name}")
         
-        # 1. Sincronizar información del negocio
-        rag_service.sync_business_to_vector_db(business)
+        # 1. Sincronizar información del negocio (🆕 con db_session para categorías)
+        rag_service.sync_business_to_vector_db(business, db_session=db)
         
         # 2. Sincronizar servicios activos
         services = db.query(Service).filter(
@@ -1305,9 +1370,12 @@ def sync_service_to_rag(service):
     """Sincroniza servicio individual al RAG (llamar al crear/actualizar)"""
     rag_service.sync_service_to_vector_db(service)
 
-def sync_business_to_rag(business: Business):
-    """Sincroniza negocio al RAG (llamar al crear/actualizar)"""
-    rag_service.sync_business_to_vector_db(business)
+def sync_business_to_rag(business: Business, db_session=None):
+    """
+    Sincroniza negocio al RAG (llamar al crear/actualizar).
+    🆕 Ahora acepta db_session para incluir resumen de categorías de servicios.
+    """
+    rag_service.sync_business_to_vector_db(business, db_session=db_session)
 
 def remove_product_from_rag(product_id: int, business_id: int):
     """Elimina producto del RAG (llamar al eliminar)"""
