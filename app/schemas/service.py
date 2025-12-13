@@ -52,6 +52,9 @@ class ServiceBase(BaseModel):
     tags: Optional[List[str]] = []
     keywords: Optional[List[str]] = []
     
+    # 🆕 Categoría personalizada del negocio
+    category_name: Optional[str] = Field(None, max_length=100, description="Categoría personalizada del negocio")
+    
     # Configuración de precios
     is_featured: bool = False
     has_variable_pricing: bool = False
