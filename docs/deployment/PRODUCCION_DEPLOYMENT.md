@@ -58,11 +58,25 @@ El script ya está en `scripts/cleanup_and_resync_chromadb.py`. Asegúrate de qu
 ### 2.2 Ejecutar Limpieza
 
 ```bash
-# Opción 1: Ejecutar desde el host (recomendado)
-cd /path/to/telegram_saas_platform
-docker-compose exec app python scripts/cleanup_and_resync_chromadb.py
+# En el VPS, ir al directorio del proyecto
+cd /opt/telegram_saas/telegram_saas_platform
 
-# Cuando te pida confirmación, escribe: SI
+# Verificar que el script existe en el host
+ls -la scripts/cleanup_and_resync_chromadb.py
+
+# OPCIÓN 1: Copiar script al contenedor y ejecutar
+docker compose cp scripts/cleanup_and_resync_chromadb.py app:/app/cleanup_chromadb.py
+echo "SI" | docker compose exec -T app python /app/cleanup_chromadb.py
+
+# OPCIÓN 2: Ejecutar con pipe desde el host (más directo)
+echo "SI" | docker compose exec -T app python - < scripts/cleanup_and_resync_chromadb.py
+
+# OPCIÓN 3: Ejecutar interactivamente (pedirá confirmación manual)
+docker compose cp scripts/cleanup_and_resync_chromadb.py app:/app/
+docker compose exec app python /app/cleanup_and_resync_chromadb.py
+# Escribir: SI
+
+# NOTA: Si usas docker-compose antiguo (con guión), reemplaza "docker compose" por "docker-compose"
 ```
 
 **⚠️ IMPORTANTE:** Este script hará lo siguiente:
@@ -82,7 +96,7 @@ docker-compose exec app python scripts/cleanup_and_resync_chromadb.py
 
 ```bash
 # Verificar estructura de ChromaDB
-docker-compose exec app ls -la chroma_db/business_1/
+docker compose exec app ls -la chroma_db/business_1/
 
 # Deberías ver:
 # business_docs_1/
@@ -91,7 +105,7 @@ docker-compose exec app ls -la chroma_db/business_1/
 # employees_1/
 
 # Ver logs del contenedor para confirmar sincronización
-docker-compose logs -f app | grep -i "chroma\|sync\|rag"
+docker compose logs -f app | grep -i "chroma\|sync\|rag"
 ```
 
 ---
