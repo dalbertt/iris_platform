@@ -33,6 +33,9 @@ app = FastAPI(
     version="0.1.0"
 )
 
+# NOTA: Security headers manejados por Nginx (más eficiente)
+# No se agregan middlewares de seguridad aquí para evitar duplicación
+
 # Configurar CORS para permitir cookies en desarrollo y producción
 app.add_middleware(
     CORSMiddleware,
