@@ -4,7 +4,34 @@
 
 ---
 
-## 📐 Architecture (Arquitectura del Sistema)
+## � Security (Seguridad) ⭐ **¡IMPORTANTE!**
+
+**Directorio:** `docs/` (raíz)
+
+Guías de seguridad VPS, protección contra ataques y análisis de logs.
+
+| Archivo | Descripción |
+|---------|-------------|
+| **`GUIA_SEGURIDAD_COMPLETA.md`** ⭐ | **¡EMPIEZA AQUÍ!** Guía completa de seguridad VPS con análisis de logs, plan de acción prioritario (urgente/importante/recomendado), protección Cloudflare, Fail2Ban, restricción SSH y troubleshooting. |
+| `DESPLIEGUE_SEGURIDAD.md` | Despliegue paso a paso de mejoras de seguridad (headers, rate limiting) con procedimientos de rollback. |
+| `SEGURIDAD_BASICA.md` | Conceptos básicos de seguridad VPS y checklist inicial. |
+
+**Scripts relacionados:**
+- `scripts/verificar_seguridad_completa.sh` - Script automatizado de verificación de seguridad (Nginx, Docker, Fail2Ban, UFW, SSL, logs)
+
+**Configuraciones de Nginx:**
+- `nginx/iris.lab406.com.conf` - Configuración básica con security headers
+- `nginx/iris.lab406.com.conf.cloudflare` - Configuración avanzada con Cloudflare IP whitelist (bloquea acceso directo a IP del VPS)
+
+### 🚨 ¿Ves logs sospechosos (BCSCOL, CSCOE, escaneos)?
+👉 Lee **`GUIA_SEGURIDAD_COMPLETA.md`** que explica:
+- Qué significan esos escaneos (bots buscando vulnerabilidades Cisco VPN)
+- Por qué ves IP 172.18.0.1 (es Docker, no el atacante)
+- Cómo protegerte completamente con Cloudflare + Fail2Ban + SSH restringido
+
+---
+
+## �📐 Architecture (Arquitectura del Sistema)
 
 **Directorio:** `docs/architecture/`
 

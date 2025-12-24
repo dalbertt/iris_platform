@@ -1,5 +1,11 @@
 # 🚀 Guía de Despliegue - Mejoras de Seguridad Nginx
 
+> **⚠️ IMPORTANTE:** Si estás viendo escaneos sospechosos en tus logs (BCSCOL, CSCOE, etc.), lee primero [GUIA_SEGURIDAD_COMPLETA.md](GUIA_SEGURIDAD_COMPLETA.md) que explica:
+> - Qué son esos escaneos y por qué aparecen
+> - Por qué ves la IP 172.18.0.1 (es Docker, no el atacante)
+> - Cómo protegerte con Cloudflare IP whitelist y Fail2Ban
+> - Cómo restringir SSH solo a tu IP
+
 ## 📋 Resumen
 
 Esta guía te ayudará a aplicar las mejoras de seguridad en tu VPS de Hostinger de forma segura y con posibilidad de rollback.
@@ -10,6 +16,8 @@ Esta guía te ayudará a aplicar las mejoras de seguridad en tu VPS de Hostinger
 3. ❌ Firewall UFW: NO tocaremos (por seguridad)
 
 **Tiempo estimado:** 10-15 minutos
+
+> **💡 TIP:** Esta guía es para la configuración BÁSICA. Para protección avanzada contra escaneos y ataques, usa la configuración con Cloudflare IP whitelist (ver guía completa arriba).
 
 ---
 
