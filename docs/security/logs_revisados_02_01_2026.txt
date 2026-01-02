@@ -1,0 +1,152 @@
+app-1  | INFO:     172.18.0.1:42700 - "GET / HTTP/1.1" 302 Found
+app-1  | INFO:app.api.dependencies.auth:🔒 No hay access token - será manejado por TokenManager frontend
+app-1  | INFO:     172.18.0.1:42708 - "GET /webapp/dashboard HTTP/1.1" 302 Found
+app-1  | INFO:     172.18.0.1:42724 - "GET /api/v1/auth/login?next=http://31.97.138.88/webapp/dashboard HTTP/1.0" 200 OK
+
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+app-1  | INFO:     172.18.0.1:44790 - "GET /%2BCSCOL%2B/Java.jar HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44792 - "GET /%2BCSCOE%2B/logon_forms.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44808 - "GET /%2BCSCOL%2B/a1.jar HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44810 - "GET /%2BCSCOE%2B/transfer.js HTTP/1.1" 404 Not Found
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+app-1  | INFO:     172.18.0.1:60386 - "GET / HTTP/1.1" 302 Found
+app-1  | INFO:app.api.dependencies.auth:🔒 No hay access token - será manejado por TokenManager frontend
+app-1  | INFO:     172.18.0.1:60388 - "GET /webapp/dashboard HTTP/1.1" 302 Found
+app-1  | INFO:     172.18.0.1:60398 - "GET /api/v1/auth/login?next=http://iris.lab406.com/webapp/dashboard HTTP/1.0" 200 OK
+app-1  | INFO:     172.18.0.1:60404 - "GET /.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60410 - "GET /.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60420 - "GET /.env.bak HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60436 - "GET /.env.save HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60450 - "GET /backend/.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60462 - "GET /admin/.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60472 - "GET /.git/config HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60480 - "GET /config.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60496 - "GET /config.php.bak HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:60508 - "GET /config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53526 - "GET /aws-config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53528 - "GET /aws.config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53536 - "GET /.git/HEAD HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53538 - "GET /.git/config HTTP/1.1" 404 Not Found
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+app-1  | INFO:     172.18.0.1:49348 - "POST /hello.world?%ADd+allow_url_include%3d1+%ADd+auto_prepend_file%3dphp://input HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49362 - "GET /vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49364 - "GET /vendor/phpunit/phpunit/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49376 - "GET /vendor/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49392 - "GET /vendor/phpunit/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49400 - "GET /vendor/phpunit/phpunit/LICENSE/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49408 - "GET /vendor/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49418 - "GET /phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49434 - "GET /phpunit/phpunit/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49436 - "GET /phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49440 - "GET /phpunit/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49446 - "GET /lib/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49462 - "GET /lib/phpunit/phpunit/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49472 - "GET /lib/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49482 - "GET /lib/phpunit/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49498 - "GET /lib/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49512 - "GET /laravel/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57034 - "GET /www/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57038 - "GET /ws/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57052 - "GET /yii/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57060 - "GET /zend/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57070 - "GET /ws/ec/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57082 - "GET /V2/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57090 - "GET /tests/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57096 - "GET /test/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57102 - "GET /testing/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57112 - "GET /api/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57122 - "GET /demo/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57136 - "GET /cms/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57144 - "GET /crm/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57150 - "GET /admin/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57154 - "GET /backup/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57168 - "GET /blog/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57184 - "GET /workspace/drupal/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57190 - "GET /panel/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57204 - "GET /public/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57208 - "GET /apps/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52074 - "GET /app/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52088 - "GET /index.php?s=/index/\think\app/invokefunction&function=call_user_func_array&vars[0]=md5&vars[1][]=Hello HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52094 - "GET /public/index.php?s=/index/\think\app/invokefunction&function=call_user_func_array&vars[0]=md5&vars[1][]=Hello HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52098 - "GET /index.php?lang=../../../../../../../../usr/local/lib/php/pearcmd&+config-create+/&/<?echo(md5("hi"));?>+/tmp/index1.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52106 - "GET /index.php?lang=../../../../../../../../tmp/index1 HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52114 - "GET /containers/json HTTP/1.1" 404 Not Found
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+app-1  | INFO:     172.18.0.1:43120 - "HEAD / HTTP/1.1" 405 Method Not Allowed
+app-1  | INFO:     172.18.0.1:43132 - "GET /.git/config HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:40382 - "GET / HTTP/1.1" 302 Found
+app-1  | INFO:     172.18.0.1:41144 - "GET /.DS_Store HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:41158 - "GET / HTTP/1.1" 302 Found
+app-1  | INFO:app.api.dependencies.auth:🔒 No hay access token - será manejado por TokenManager frontend
+app-1  | INFO:     172.18.0.1:41162 - "GET /webapp/dashboard HTTP/1.1" 302 Found
+app-1  | INFO:     172.18.0.1:41176 - "GET /api/v1/auth/login?next=http://31.97.138.88/webapp/dashboard HTTP/1.0" 200 OK
+app-1  | INFO:app.core.oauth:Stored OAuth state in session: 87ALpJ5TIlhnkCKnemKFdvPhIcexkzgIAZV10_j_7Ok
+app-1  | INFO:app.core.oauth:Generated authorization URL with state: 87ALpJ5TIlhnkCKnemKFdvPhIcexkzgIAZV10_j_7Ok
+app-1  | INFO:app.api.endpoints.auth:Iniciando flujo OAuth con Google
+app-1  | INFO:     172.18.0.1:41192 - "GET /api/v1/auth/login/google HTTP/1.0" 307 Temporary Redirect
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
+app-1  | INFO:     172.18.0.1:58320 - "POST /.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58336 - "GET /.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58348 - "GET /.env.prod HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58354 - "GET /.env.production HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58362 - "GET /redmine/.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58366 - "GET /__tests__/test-become/.env HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58382 - "GET / HTTP/1.1" 302 Found
+app-1  | INFO:     172.18.0.1:58390 - "GET /frontend_dev.php/%24 HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58396 - "GET /debug/default/view?panel=config/frontend_dev.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58408 - "GET /debug/default/view?panel=config HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58416 - "GET /debug/default/view.html HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:58424 - "GET /debug/default/view HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:38632 - "GET /config.dev.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49284 - "GET /config.local.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49298 - "GET /config.prod.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49300 - "GET /config.production.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49312 - "GET /production.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:49316 - "GET /configs.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44290 - "GET /settings.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44304 - "GET /sftp-config.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44308 - "GET /.vscode/sftp.json HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44320 - "GET / HTTP/1.1" 302 Found
+app-1  | INFO:     172.18.0.1:44322 - "GET /assets/env.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44338 - "GET /config/config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44352 - "GET /web/config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44358 - "GET /src/config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44372 - "GET /src/api/config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:44376 - "GET /web/api/config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:52998 - "GET /env.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53000 - "GET /env.prod.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53012 - "GET /env.production.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53140 - "GET /env.test.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53150 - "GET /..%3B/env.dev.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:53158 - "GET /..%3B/env.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:39290 - "GET /api/config.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:43852 - "GET /main.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:43856 - "GET /index.js HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:43858 - "GET /.aws/credentials HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57750 - "GET /app_dev.php/_profiler/open?file=app/config/parameters.yml HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57760 - "GET /_profiler/open?file=app/config/parameters.yml HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57764 - "GET /app/config/parameters.yml HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57766 - "GET /config/parameters.yml HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:57776 - "GET /parameters.yml HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:56642 - "HEAD /phpinfo.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:56650 - "GET /phpinfo.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:56664 - "HEAD /owncloud/apps/graphapi/vendor/microsoft/microsoft-graph/tests/GetPhpInfo.php HTTP/1.1" 404 Not Found
+app-1  | INFO:     172.18.0.1:56676 - "PROPFIND / HTTP/1.1" 405 Method Not Allowed
+app-1  | INFO:     172.18.0.1:46808 - "HEAD /info.php HTTP/1.1" 404 Not Found
+app-1  | INFO:app.services.telegram_bot_manager:Cargados 1 bots activos desde la base de datos
+app-1  | INFO:app.services.telegram_bot_manager:Configuraciones de bots recargadas: [2]
