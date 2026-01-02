@@ -221,8 +221,8 @@ class BusinessAccessDep:
             """
             # Si no hay usuario, redirigir al login
             if not business_user:
-                current_url = str(request.url)
-                login_url = f"/api/v1/auth/login?next={current_url}"
+                current_path = request.url.path
+                login_url = f"/api/v1/auth/login?next={current_path}"
                 raise HTTPException(
                     status_code=status.HTTP_302_FOUND,
                     detail="Redirecting to login",
