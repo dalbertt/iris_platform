@@ -129,14 +129,16 @@ server {
     client_max_body_size 50M;
 
     # Rate limiting global (protección contra abuso)
-    # 10 requests por segundo por IP, con burst de 20
-    limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
-    limit_req_status 429;
+    # NOTA: Comentado temporalmente - limit_req_zone debe estar en http context (nginx.conf), no aquí
+    # Para habilitarlo, agregar estas líneas en /etc/nginx/nginx.conf dentro del bloque http:
+    # limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
+    # limit_req_status 429;
+    # Luego descomentar la línea limit_req dentro de location / abajo
 
     # Proxy a FastAPI
     location / {
-        # Aplicar rate limiting con burst (permite picos de tráfico)
-        limit_req zone=api_limit burst=20 nodelay;
+        # Rate limiting comentado temporalmente (ver nota arriba)
+        # limit_req zone=api_limit burst=20 nodelay;
         
         proxy_pass http://localhost:8000;
         proxy_set_header Host $host;
