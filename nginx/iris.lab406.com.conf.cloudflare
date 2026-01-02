@@ -5,9 +5,10 @@
 # Bloquea acceso directo a la IP del VPS
 
 # 🔒 MÓDULO GEO: Whitelist de IPs de Cloudflare
-# Este método es compatible con real_ip_header y se evalúa correctamente
+# CRÍTICO: Usar $realip_remote_addr para evaluar la IP ANTES de real_ip_header
+# Si usamos la variable por defecto, se evalúa DESPUÉS del reemplazo y falla
 # Lista completa: https://www.cloudflare.com/ips/
-geo $cloudflare_ip {
+geo $realip_remote_addr $cloudflare_ip {
     default 0;  # Por defecto, NO es IP de Cloudflare
     
     # IPv4 de Cloudflare

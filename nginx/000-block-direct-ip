@@ -1,0 +1,36 @@
+# ============================================
+# CATCH-ALL: Bloquear acceso directo por IP
+# ============================================
+# Este server block captura TODAS las peticiones que NO coincidan
+# con server_name específicos (como iris.lab406.com)
+#
+# IMPORTANTE: default_server significa "usar si no hay coincidencia"
+# NO afecta a las peticiones que coinciden con server_name específicos
+
+# HTTP - Bloquear acceso directo por IP
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    
+    server_name _;  # Wildcard que captura todo lo que no coincide
+    
+    # Retornar 444 (cierra conexión sin respuesta)
+    # 444 es un código especial de Nginx que cierra la conexión TCP sin enviar headers
+    return 444;
+}
+
+# HTTPS - Bloquear acceso directo por IP
+server {
+    listen 443 ssl http2 default_server;
+    listen [::]:443 ssl http2 default_server;
+    
+    server_name _;
+    
+    # SSL dummy (Nginx requiere certificado aunque vayamos a rechazar inmediatamente)
+    # Usa el mismo certificado de Cloudflare para simplificar
+    ssl_certificate /etc/ssl/cloudflare/cert.pem;
+    ssl_certificate_key /etc/ssl/cloudflare/key.pem;
+    
+    # Retornar 444 inmediatamente
+    return 444;
+}
