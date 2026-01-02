@@ -30,8 +30,8 @@ def check_auth_or_redirect(request: Request, user: BusinessUser = None) -> Redir
     """
     if user is None:
         # Usuario no autenticado, redirigir a login con next parameter
-        current_url = str(request.url)
-        login_url = f"/api/v1/auth/login?next={current_url}"
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}"
         return RedirectResponse(url=login_url, status_code=302)
     return None
 
@@ -49,8 +49,8 @@ async def get_dashboard(
     """
     # Verificar autenticación y redirigir si es necesario
     if current_user is None:
-        current_url = str(request.url)
-        login_url = f"/api/v1/auth/login?next={current_url}"
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}"
         return RedirectResponse(url=login_url, status_code=302)
     
     logger.info(f"Usuario {current_user.email} accediendo al dashboard principal")
@@ -128,8 +128,8 @@ async def get_webapp_redirect(
     """
     # Si no hay usuario autenticado, redirigir al login
     if current_user is None:
-        current_url = str(request.url)
-        login_url = f"/api/v1/auth/login?next={current_url}"
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}"
         return RedirectResponse(url=login_url, status_code=302)
     
     # Si no hay business_id, redirigir al selector de negocios
@@ -286,8 +286,8 @@ async def get_business_settings(
     """
     # Verificar autenticación
     if current_user is None:
-        current_url = str(request.url)
-        login_url = f"/api/v1/auth/login?next={current_url}"
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}"
         return RedirectResponse(url=login_url, status_code=302)
     
     # Verificar acceso al negocio

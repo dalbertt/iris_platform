@@ -33,6 +33,9 @@ app = FastAPI(
     version="0.1.0"
 )
 
+# NOTA: Security headers manejados por Nginx (más eficiente)
+# No se agregan middlewares de seguridad aquí para evitar duplicación
+
 # Configurar CORS para permitir cookies en desarrollo y producción
 app.add_middleware(
     CORSMiddleware,
@@ -112,8 +115,8 @@ async def webapp_exception_handler(request: Request, exc: HTTPException):
         )
     
     if exc.status_code == 401:
-        current_url = str(request.url)
-        login_url = f"/api/v1/auth/login?next={current_url}"
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}"
         return RedirectResponse(url=login_url, status_code=302)
     
     return templates.TemplateResponse(
