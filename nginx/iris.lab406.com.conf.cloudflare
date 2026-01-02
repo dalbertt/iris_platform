@@ -4,40 +4,49 @@
 # Esta configuración solo permite tráfico desde Cloudflare
 # Bloquea acceso directo a la IP del VPS
 
+# 🔒 MÓDULO GEO: Whitelist de IPs de Cloudflare
+# Este método es compatible con real_ip_header y se evalúa correctamente
+# Lista completa: https://www.cloudflare.com/ips/
+geo $cloudflare_ip {
+    default 0;  # Por defecto, NO es IP de Cloudflare
+    
+    # IPv4 de Cloudflare
+    173.245.48.0/20 1;
+    103.21.244.0/22 1;
+    103.22.200.0/22 1;
+    103.31.4.0/22 1;
+    141.101.64.0/18 1;
+    108.162.192.0/18 1;
+    190.93.240.0/20 1;
+    188.114.96.0/20 1;
+    197.234.240.0/22 1;
+    198.41.128.0/17 1;
+    162.158.0.0/15 1;
+    104.16.0.0/13 1;
+    104.24.0.0/14 1;
+    172.64.0.0/13 1;
+    131.0.72.0/22 1;
+    
+    # IPv6 de Cloudflare (opcional - descomenta si usas IPv6)
+    # 2400:cb00::/32 1;
+    # 2606:4700::/32 1;
+    # 2803:f800::/32 1;
+    # 2405:b500::/32 1;
+    # 2405:8100::/32 1;
+    # 2a06:98c0::/29 1;
+    # 2c0f:f248::/32 1;
+}
+
 # Redirigir HTTP a HTTPS
 server {
     listen 80;
     server_name iris.lab406.com;
     
-    # 🔒 SOLO PERMITIR IPs DE CLOUDFLARE
-    # Lista completa: https://www.cloudflare.com/ips/
-    # IPv4
-    allow 173.245.48.0/20;
-    allow 103.21.244.0/22;
-    allow 103.22.200.0/22;
-    allow 103.31.4.0/22;
-    allow 141.101.64.0/18;
-    allow 108.162.192.0/18;
-    allow 190.93.240.0/20;
-    allow 188.114.96.0/20;
-    allow 197.234.240.0/22;
-    allow 198.41.128.0/17;
-    allow 162.158.0.0/15;
-    allow 104.16.0.0/13;
-    allow 104.24.0.0/14;
-    allow 172.64.0.0/13;
-    allow 131.0.72.0/22;
-    
-    # IPv6 (opcional - comentar si no usas IPv6)
-    # allow 2400:cb00::/32;
-    # allow 2606:4700::/32;
-    # allow 2803:f800::/32;
-    # allow 2405:b500::/32;
-    # allow 2405:8100::/32;
-    # allow 2a06:98c0::/29;
-    # allow 2c0f:f248::/32;
-    
-    deny all;  # Bloquear todo lo demás
+    # 🔒 VALIDAR que la conexión viene de Cloudflare
+    # Si $cloudflare_ip = 0, significa que NO es IP de Cloudflare → bloquear
+    if ($cloudflare_ip = 0) {
+        return 403 "Access denied: Direct IP access not allowed. Use domain name.";
+    }
     
     return 301 https://$server_name$request_uri;
 }
@@ -47,37 +56,15 @@ server {
     listen 443 ssl http2;
     server_name iris.lab406.com;
 
-    # 🔒 SOLO PERMITIR IPs DE CLOUDFLARE
-    # Lista completa: https://www.cloudflare.com/ips/
-    # IPv4
-    allow 173.245.48.0/20;
-    allow 103.21.244.0/22;
-    allow 103.22.200.0/22;
-    allow 103.31.4.0/22;
-    allow 141.101.64.0/18;
-    allow 108.162.192.0/18;
-    allow 190.93.240.0/20;
-    allow 188.114.96.0/20;
-    allow 197.234.240.0/22;
-    allow 198.41.128.0/17;
-    allow 162.158.0.0/15;
-    allow 104.16.0.0/13;
-    allow 104.24.0.0/14;
-    allow 172.64.0.0/13;
-    allow 131.0.72.0/22;
-    
-    # IPv6 (opcional)
-    # allow 2400:cb00::/32;
-    # allow 2606:4700::/32;
-    # allow 2803:f800::/32;
-    # allow 2405:b500::/32;
-    # allow 2405:8100::/32;
-    # allow 2a06:98c0::/29;
-    # allow 2c0f:f248::/32;
-    
-    deny all;  # Bloquear todo lo demás
+    # 🔒 VALIDAR que la conexión viene de Cloudflare
+    # IMPORTANTE: Esta validación ocurre ANTES de real_ip_header
+    # Valida la IP de la conexión TCP (IP de Cloudflare)
+    if ($cloudflare_ip = 0) {
+        return 403 "Access denied: Direct IP access not allowed. Use domain name.";
+    }
 
     # 🌐 CLOUDFLARE: Confiar en CF-Connecting-IP para obtener IP real del cliente
+    # DESPUÉS de validar que viene de Cloudflare, extraemos la IP real del usuario
     set_real_ip_from 173.245.48.0/20;
     set_real_ip_from 103.21.244.0/22;
     set_real_ip_from 103.22.200.0/22;
@@ -140,7 +127,9 @@ server {
         # Rate limiting comentado temporalmente (ver nota arriba)
         # limit_req zone=api_limit burst=20 nodelay;
         
-        proxy_pass http://localhost:8000;
+        # Usar 127.0.0.1 explícito en lugar de localhost para forzar IPv4
+        # (evita intentos de conexión a [::1]:8000 que fallan)
+        proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -165,7 +154,7 @@ server {
 
     # OAuth callback (CRÍTICO - sin rate limiting agresivo)
     location /api/v1/auth/ {
-        proxy_pass http://localhost:8000;
+        proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -176,12 +165,12 @@ server {
 
     # Health checks (sin rate limiting ni logs)
     location /health {
-        proxy_pass http://localhost:8000/health;
+        proxy_pass http://127.0.0.1:8000/health;
         access_log off;
     }
     
     location /api/v1/health {
-        proxy_pass http://localhost:8000/api/v1/health;
+        proxy_pass http://127.0.0.1:8000/api/v1/health;
         access_log off;
     }
 }
