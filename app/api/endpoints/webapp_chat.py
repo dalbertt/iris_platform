@@ -1,0 +1,407 @@
+"""
+Chat WebApp Endpoints - Interfaz de chat para clientes sin Telegram
+Responsabilidades:
+- Renderizar interfaz de chat para cada negocio
+- Procesar mensajes del usuario
+- Integrar con pipeline RAG existente
+- Gestionar sesiones de chat vía Redis
+"""
+
+from fastapi import APIRouter, Request, HTTPException, Depends, status
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+from datetime import datetime
+import logging
+import json
+import time
+import os
+import secrets
+
+from app.database import get_database
+from app.models import Business
+from app.schemas.chat import (
+    ChatMessageRequest, 
+    ChatMessageResponse, 
+    ChatHistoryResponse,
+    ChatMessage,
+    MessageRole
+)
+from app.services.conversation_context_service import conversation_context_service
+from app.services.intent_analyzer import intent_analyzer
+from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities
+from app.services.rag_service import rag_service
+from app.services.unified_conversation_with_tools import unified_conversation_with_tools
+
+_logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+# Configurar templates
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_DIR = os.path.dirname(os.path.dirname(CURRENT_DIR))
+TEMPLATES_DIR = os.path.join(APP_DIR, "templates")
+
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
+
+
+# ==================== RATE LIMITING ====================
+# Diccionario simple para rate limiting: {session_id: [timestamps]}
+rate_limit_storage = {}
+MAX_MESSAGES_PER_MINUTE = 10
+
+
+def check_rate_limit(session_id: str) -> bool:
+    """
+    Verifica si el usuario ha excedido el límite de mensajes por minuto
+    Returns: True si está dentro del límite, False si lo excedió
+    """
+    current_time = time.time()
+    
+    if session_id not in rate_limit_storage:
+        rate_limit_storage[session_id] = []
+    
+    # Limpiar timestamps antiguos (más de 60 segundos)
+    rate_limit_storage[session_id] = [
+        ts for ts in rate_limit_storage[session_id]
+        if current_time - ts < 60
+    ]
+    
+    # Verificar límite
+    if len(rate_limit_storage[session_id]) >= MAX_MESSAGES_PER_MINUTE:
+        return False
+    
+    # Agregar timestamp actual
+    rate_limit_storage[session_id].append(current_time)
+    return True
+
+
+def markdown_to_plain_text(text: str) -> str:
+    """Convierte markdown a texto plano para chat web"""
+    import re
+    # Mantener formato básico pero quitar sintaxis markdown
+    text = re.sub(r'\*\*(.*?)\*\*', r'\1', text)  # Negrita
+    text = re.sub(r'\*(.*?)\*', r'\1', text)      # Cursiva
+    text = re.sub(r'`(.*?)`', r'\1', text)        # Código
+    text = re.sub(r'\[(.*?)\]\(.*?\)', r'\1', text)  # Links
+    return text
+
+
+# ==================== ENDPOINTS ====================
+
+@router.get("/chat/{business_id}", response_class=HTMLResponse)
+async def render_chat_interface(
+    business_id: int,
+    request: Request,
+    db: Session = Depends(get_database)
+):
+    """
+    Renderiza la interfaz de chat para un negocio específico.
+    URL: /chat/{business_id}
+    
+    Esta es la página principal que los usuarios abren desde Instagram/Facebook.
+    """
+    try:
+        # Verificar que el negocio existe
+        business = db.query(Business).filter(
+            Business.id == business_id
+        ).first()
+        
+        if not business:
+            _logger.warning(f"[WebChat] Intento de acceso a negocio inexistente: {business_id}")
+            return templates.TemplateResponse(
+                "error.html",
+                {
+                    "request": request,
+                    "error_title": "Negocio no encontrado",
+                    "error_message": f"El negocio con ID {business_id} no existe o no está disponible."
+                },
+                status_code=404
+            )
+        
+        # Verificar que el chatbot está habilitado
+        if not business.chatbot_enabled:
+            return templates.TemplateResponse(
+                "error.html",
+                {
+                    "request": request,
+                    "error_title": "Chat no disponible",
+                    "error_message": f"El chat de {business.name} no está disponible en este momento."
+                },
+                status_code=403
+            )
+        
+        # Preparar datos para el template
+        context = {
+            "request": request,
+            "business_id": business.id,
+            "business_name": business.name,
+            "business_description": business.description or "",
+            "welcome_message": business.welcome_message or "¡Hola! ¿En qué puedo ayudarte?",
+            "business_type": business.business_type.value if business.business_type else "service",
+        }
+        
+        _logger.info(f"[WebChat] Renderizando interfaz para negocio '{business.name}' (ID: {business_id})")
+        
+        return templates.TemplateResponse(
+            "chat/chat_wrapper.html",
+            context
+        )
+        
+    except Exception as e:
+        _logger.error(f"[WebChat] Error renderizando chat para business {business_id}: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "error.html",
+            {
+                "request": request,
+                "error_title": "Error al cargar el chat",
+                "error_message": "Ocurrió un error al intentar cargar el chat. Por favor intenta de nuevo más tarde."
+            },
+            status_code=500
+        )
+
+
+@router.post("/api/v1/chat/send", response_model=ChatMessageResponse)
+async def send_chat_message(
+    message_data: ChatMessageRequest,
+    db: Session = Depends(get_database)
+):
+    """
+    Procesa un mensaje del usuario y retorna la respuesta del chatbot.
+    
+    Este endpoint integra con el mismo pipeline RAG que usa Telegram:
+    1. Obtener contexto de Redis
+    2. Análisis de intención
+    3. Retrieval RAG
+    4. Procesamiento con OpenAI Tools
+    5. Guardar contexto actualizado
+    """
+    try:
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 1: VALIDACIONES
+        # ═══════════════════════════════════════════════════════════════
+        
+        # Verificar rate limit
+        if not check_rate_limit(message_data.session_id):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Demasiados mensajes. Por favor espera un momento."
+            )
+        
+        # Verificar que el negocio existe
+        business = db.query(Business).filter(
+            Business.id == message_data.business_id
+        ).first()
+        
+        if not business:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Negocio con ID {message_data.business_id} no encontrado"
+            )
+        
+        if not business.chatbot_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="El chatbot no está habilitado para este negocio"
+            )
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 2: RECUPERAR CONTEXTO DE REDIS
+        # ═══════════════════════════════════════════════════════════════
+        
+        # Usar prefijo "webapp_" para diferenciar de sesiones de Telegram
+        chat_id = f"webapp_{message_data.session_id}_{message_data.business_id}"
+        
+        context = conversation_context_service.get_context(chat_id)
+        
+        _logger.info(
+            f"[WebChat] Mensaje recibido de sesión {message_data.session_id[:10]}... "
+            f"para negocio '{business.name}' (contexto: {len(context)} mensajes)"
+        )
+        
+        # Agregar mensaje del usuario al contexto
+        context.append({
+            "role": "user",
+            "content": message_data.message,
+            "timestamp": time.time()
+        })
+        
+        # Formatear contexto para el modelo
+        user_message = message_data.message
+        
+        if len(context) > 1:
+            conversation_context = f"Conversación continua del chat web.\n\nHistorial reciente:\n"
+            for msg in context[:-1]:
+                role = "Cliente" if msg["role"] == "user" else "Asistente"
+                conversation_context += f"{role}: {msg['content']}\n"
+            conversation_context += f"\nNueva consulta del cliente: {user_message}"
+        else:
+            conversation_context = f"Nueva conversación del chat web.\nPrimera consulta: {user_message}"
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 3: ANÁLISIS DE INTENCIÓN
+        # ═══════════════════════════════════════════════════════════════
+        
+        intent_analysis = await intent_analyzer.analyze_light(
+            user_message=user_message,
+            conversation_context=context[-3:] if len(context) > 1 else []
+        )
+        
+        _logger.info(f"[WebChat] Intención detectada: {intent_analysis.intention}")
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 4: RECUPERACIÓN RAG
+        # ═══════════════════════════════════════════════════════════════
+        
+        retrieval_config = get_retrieval_config(intent_analysis.intention)
+        retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
+        
+        retrieved_documents = []
+        if not retrieval_config.skip_retrieval:
+            retrieved_documents = await rag_service.retrieve_from_vector_db(
+                query=intent_analysis.expanded_query,
+                business_id=message_data.business_id,
+                k=retrieval_config.k,
+                doc_types=retrieval_config.doc_types,
+                metadata_filters=retrieval_config.metadata_filters,
+                k_distribution=retrieval_config.k_distribution
+            )
+            _logger.info(f"[WebChat] Documentos recuperados: {len(retrieved_documents)}")
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 5: PROCESAMIENTO CON OPENAI TOOLS
+        # ═══════════════════════════════════════════════════════════════
+        
+        unified_response_data = await unified_conversation_with_tools.process_message_with_tools(
+            user_message=user_message,
+            conversation_context=conversation_context,
+            business_id=message_data.business_id,
+            chat_id=chat_id,
+            db=db,
+            retrieved_documents=retrieved_documents,
+            intent_analysis=intent_analysis
+        )
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 6: EXTRAER Y FORMATEAR RESPUESTA
+        # ═══════════════════════════════════════════════════════════════
+        
+        messages_to_send = unified_response_data.get("messages", [])
+        
+        if not messages_to_send:
+            _logger.warning("[WebChat] No hay mensajes en la respuesta del modelo")
+            messages_to_send = [{
+                "content": "Disculpa, no pude procesar tu consulta. ¿Podrías reformularla?"
+            }]
+        
+        # Combinar mensajes en uno solo para simplicidad (Fase 1)
+        message_contents = [
+            msg.get("content", "")
+            for msg in messages_to_send
+            if isinstance(msg, dict) and msg.get("content")
+        ]
+        
+        combined_response = "\n\n".join(message_contents) if message_contents else \
+            "Hola, soy tu asistente virtual. ¿En qué puedo ayudarte?"
+        
+        # Convertir markdown a texto plano
+        plain_response = markdown_to_plain_text(combined_response)
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 7: GUARDAR RESPUESTA EN CONTEXTO
+        # ═══════════════════════════════════════════════════════════════
+        
+        context.append({
+            "role": "assistant",
+            "content": plain_response,
+            "timestamp": time.time()
+        })
+        
+        conversation_context_service.save_context(chat_id, context)
+        
+        _logger.info(
+            f"[WebChat] Respuesta enviada a sesión {message_data.session_id[:10]}... "
+            f"({len(plain_response)} caracteres)"
+        )
+        
+        # ═══════════════════════════════════════════════════════════════
+        # PASO 8: RETORNAR RESPUESTA
+        # ═══════════════════════════════════════════════════════════════
+        
+        # Generar message_id único
+        message_id = f"msg_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
+        
+        return ChatMessageResponse(
+            response=plain_response,
+            timestamp=datetime.now(),
+            message_id=message_id,
+            conversation_ended=False
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        _logger.error(f"[WebChat] Error procesando mensaje: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error al procesar tu mensaje. Por favor intenta de nuevo."
+        )
+
+
+@router.get("/api/v1/chat/history/{session_id}", response_model=ChatHistoryResponse)
+async def get_chat_history(
+    session_id: str,
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Obtiene el historial de conversación de una sesión.
+    Útil para recuperar mensajes al recargar la página.
+    """
+    try:
+        # Verificar que el negocio existe
+        business = db.query(Business).filter(Business.id == business_id).first()
+        
+        if not business:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Negocio con ID {business_id} no encontrado"
+            )
+        
+        # Obtener contexto de Redis
+        chat_id = f"webapp_{session_id}_{business_id}"
+        context = conversation_context_service.get_context(chat_id)
+        
+        # Convertir a formato ChatMessage
+        messages = []
+        for msg in context:
+            role = MessageRole.USER if msg["role"] == "user" else MessageRole.ASSISTANT
+            messages.append(ChatMessage(
+                role=role,
+                content=msg["content"],
+                timestamp=datetime.fromtimestamp(msg.get("timestamp", time.time())),
+                message_id=None
+            ))
+        
+        _logger.info(
+            f"[WebChat] Historial recuperado para sesión {session_id[:10]}... "
+            f"({len(messages)} mensajes)"
+        )
+        
+        return ChatHistoryResponse(
+            session_id=session_id,
+            business_id=business_id,
+            messages=messages,
+            total_messages=len(messages),
+            created_at=messages[0].timestamp if messages else None,
+            last_activity=messages[-1].timestamp if messages else None
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        _logger.error(f"[WebChat] Error obteniendo historial: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error al obtener el historial de conversación"
+        )
