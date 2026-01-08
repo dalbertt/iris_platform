@@ -4,6 +4,7 @@ from .product_management import router as product_router
 from .service_management import router as service_router
 from .appointments import router as appointments_router
 from .webapp import router as webapp_router
+from .webapp_chat import router as webapp_chat_router
 from .webapp_appointments import router as webapp_appointments_router
 from .webapp_employees import router as webapp_employees_router
 from .telegram_webhook import router as telegram_webhook_router
@@ -19,6 +20,7 @@ __all__ = [
     "service_router",
     "appointments_router",
     "webapp_router",
+    "webapp_chat_router",
     "webapp_appointments_router",
     "webapp_employees_router",
     "telegram_webhook_router",
