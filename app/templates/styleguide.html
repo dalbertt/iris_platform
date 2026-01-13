@@ -1,0 +1,538 @@
+{% extends "base.html" %}
+
+{% block title %}Styleguide - Lab406 Design System{% endblock %}
+
+{% block head %}
+<style>
+    /* Estilos específicos del styleguide */
+    .styleguide-wrapper {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: var(--space-2xl) var(--space-lg);
+    }
+    
+    .styleguide-hero {
+        text-align: center;
+        padding: var(--space-3xl) 0;
+        border-bottom: 2px solid var(--color-gray-200);
+        margin-bottom: var(--space-3xl);
+    }
+    
+    .styleguide-section {
+        margin-bottom: var(--space-3xl);
+        padding: var(--space-2xl);
+        background-color: var(--color-white);
+        border-radius: var(--radius-xl);
+        border: 1px solid var(--color-gray-200);
+        box-shadow: var(--shadow-sm);
+    }
+    
+    .styleguide-section-title {
+        font-family: var(--font-family-serif);
+        font-size: var(--font-size-3xl);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-primary);
+        margin: 0 0 var(--space-lg);
+        padding-bottom: var(--space-md);
+        border-bottom: 2px solid var(--color-primary-light);
+    }
+    
+    .styleguide-subsection {
+        margin-top: var(--space-xl);
+    }
+    
+    .styleguide-subsection-title {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-gray-900);
+        margin: 0 0 var(--space-md);
+    }
+    
+    .styleguide-demo {
+        padding: var(--space-xl);
+        background-color: var(--color-gray-50);
+        border-radius: var(--radius-lg);
+        margin-bottom: var(--space-md);
+        border: 1px dashed var(--color-gray-300);
+    }
+    
+    .styleguide-code {
+        background-color: var(--color-gray-900);
+        color: var(--color-gray-100);
+        padding: var(--space-md);
+        border-radius: var(--radius-md);
+        font-family: 'Courier New', monospace;
+        font-size: var(--font-size-sm);
+        overflow-x: auto;
+    }
+    
+    .color-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: var(--space-md);
+    }
+    
+    .color-swatch {
+        text-align: center;
+    }
+    
+    .color-box {
+        width: 100%;
+        height: 100px;
+        border-radius: var(--radius-md);
+        margin-bottom: var(--space-sm);
+        border: 2px solid var(--color-gray-200);
+    }
+    
+    .color-name {
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-gray-900);
+    }
+    
+    .color-value {
+        font-size: var(--font-size-xs);
+        color: var(--color-gray-600);
+        font-family: monospace;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="styleguide-wrapper">
+    <!-- Hero -->
+    <div class="styleguide-hero">
+        <h1 class="text-4xl" style="margin-bottom: var(--space-md);">Lab406 Design System</h1>
+        <p class="text-lg text-gray-600">Guía completa de componentes y estilos de la plataforma</p>
+    </div>
+
+    <!-- Sección: Colors -->
+    <section class="styleguide-section" id="colors">
+        <h2 class="styleguide-section-title">🎨 Colores</h2>
+        
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Colores Primarios</h3>
+            <div class="color-grid">
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-primary);"></div>
+                    <div class="color-name">Primary</div>
+                    <div class="color-value">#3163B4</div>
+                </div>
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-primary-dark);"></div>
+                    <div class="color-name">Primary Dark</div>
+                    <div class="color-value">#11275E</div>
+                </div>
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-secondary);"></div>
+                    <div class="color-name">Secondary</div>
+                    <div class="color-value">#5B68DB</div>
+                </div>
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-accent);"></div>
+                    <div class="color-name">Accent</div>
+                    <div class="color-value">#38A8D3</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Colores Semánticos</h3>
+            <div class="color-grid">
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-success);"></div>
+                    <div class="color-name">Success</div>
+                    <div class="color-value">#10b981</div>
+                </div>
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-warning);"></div>
+                    <div class="color-name">Warning</div>
+                    <div class="color-value">#f59e0b</div>
+                </div>
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-error);"></div>
+                    <div class="color-name">Error</div>
+                    <div class="color-value">#ef4444</div>
+                </div>
+                <div class="color-swatch">
+                    <div class="color-box" style="background-color: var(--color-info);"></div>
+                    <div class="color-name">Info</div>
+                    <div class="color-value">#3b82f6</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección: Typography -->
+    <section class="styleguide-section" id="typography">
+        <h2 class="styleguide-section-title">📝 Tipografía</h2>
+        
+        <div class="styleguide-demo">
+            <h1>Heading 1 - DM Serif Display</h1>
+            <h2>Heading 2 - DM Serif Display</h2>
+            <h3>Heading 3 - DM Serif Display</h3>
+            <h4>Heading 4 - Montserrat</h4>
+            <h5>Heading 5 - Montserrat</h5>
+            <h6>Heading 6 - Montserrat</h6>
+            <p>Body text - Montserrat. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+            <p class="text-sm">Small text - Montserrat. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.</p>
+        </div>
+    </section>
+
+    <!-- Sección: Buttons -->
+    <section class="styleguide-section" id="buttons">
+        <h2 class="styleguide-section-title">🔘 Botones</h2>
+        
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Variantes de Color</h3>
+            <div class="styleguide-demo flex-row gap-md flex-wrap">
+                <button class="btn btn-primary">Primary</button>
+                <button class="btn btn-secondary">Secondary</button>
+                <button class="btn btn-ghost">Ghost</button>
+                <button class="btn btn-danger">Danger</button>
+                <button class="btn btn-success">Success</button>
+                <button class="btn btn-warning">Warning</button>
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Tamaños</h3>
+            <div class="styleguide-demo flex-row gap-md flex-wrap items-center">
+                <button class="btn btn-primary btn-sm">Small</button>
+                <button class="btn btn-primary">Medium (default)</button>
+                <button class="btn btn-primary btn-lg">Large</button>
+                <button class="btn btn-primary btn-xl">Extra Large</button>
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Con Iconos (Lucide)</h3>
+            <div class="styleguide-demo flex-row gap-md flex-wrap">
+                <button class="btn btn-primary">
+                    <i data-lucide="plus"></i>
+                    Agregar
+                </button>
+                <button class="btn btn-secondary">
+                    <i data-lucide="save"></i>
+                    Guardar
+                </button>
+                <button class="btn btn-danger">
+                    <i data-lucide="trash-2"></i>
+                    Eliminar
+                </button>
+                <button class="btn btn-icon btn-primary">
+                    <i data-lucide="settings"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Estados</h3>
+            <div class="styleguide-demo flex-row gap-md flex-wrap">
+                <button class="btn btn-primary">Normal</button>
+                <button class="btn btn-primary" disabled>Disabled</button>
+                <button class="btn btn-primary is-loading">Loading</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección: Forms -->
+    <section class="styleguide-section" id="forms">
+        <h2 class="styleguide-section-title">📋 Formularios</h2>
+        
+        <div class="styleguide-demo">
+            <form class="form">
+                <div class="form-group">
+                    <label class="form-label form-label-required" for="input-demo">Input Text</label>
+                    <input type="text" id="input-demo" class="form-input" placeholder="Escribe algo...">
+                    <div class="form-help">Este es un texto de ayuda</div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="textarea-demo">Textarea</label>
+                    <textarea id="textarea-demo" class="form-textarea" placeholder="Escribe un mensaje..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="select-demo">Select</label>
+                    <select id="select-demo" class="form-select">
+                        <option>Opción 1</option>
+                        <option>Opción 2</option>
+                        <option>Opción 3</option>
+                    </select>
+                </div>
+
+                <div class="form-check">
+                    <input type="checkbox" id="check-demo" class="form-checkbox">
+                    <label for="check-demo">Acepto los términos y condiciones</label>
+                </div>
+
+                <div class="form-check">
+                    <input type="radio" id="radio-demo-1" name="radio-demo" class="form-radio">
+                    <label for="radio-demo-1">Opción A</label>
+                </div>
+
+                <div class="form-check">
+                    <input type="radio" id="radio-demo-2" name="radio-demo" class="form-radio">
+                    <label for="radio-demo-2">Opción B</label>
+                </div>
+
+                <div class="form-switch-wrapper">
+                    <label class="form-switch">
+                        <input type="checkbox">
+                        <span class="form-switch-slider"></span>
+                    </label>
+                    <span class="form-switch-label">Activar notificaciones</span>
+                </div>
+
+                <div class="flex-row gap-md">
+                    <button type="submit" class="btn btn-primary">Enviar</button>
+                    <button type="button" class="btn btn-secondary">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Estados de Validación</h3>
+            <div class="styleguide-demo">
+                <div class="form-group is-success">
+                    <label class="form-label">Input con éxito</label>
+                    <input type="text" class="form-input" value="correo@ejemplo.com">
+                    <div class="form-success">
+                        <i data-lucide="check-circle"></i>
+                        Email válido
+                    </div>
+                </div>
+
+                <div class="form-group is-error">
+                    <label class="form-label">Input con error</label>
+                    <input type="text" class="form-input" value="correo-invalido">
+                    <div class="form-error">
+                        <i data-lucide="alert-circle"></i>
+                        Por favor ingresa un email válido
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección: Cards -->
+    <section class="styleguide-section" id="cards">
+        <h2 class="styleguide-section-title">🃏 Cards</h2>
+        
+        <div class="styleguide-demo">
+            <div class="card-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-header-title">Card Básica</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-description">Esta es una card básica con header y contenido.</p>
+                    </div>
+                    <div class="card-footer">
+                        <button class="btn btn-sm btn-primary">Acción</button>
+                    </div>
+                </div>
+
+                <div class="card card-interactive">
+                    <div class="card-body">
+                        <h3 class="card-title">Card Interactiva</h3>
+                        <p class="card-subtitle">Pasa el cursor por encima</p>
+                        <p class="card-description">Esta card tiene efecto hover.</p>
+                        <div class="card-badges">
+                            <span class="card-badge card-badge-primary">Nuevo</span>
+                            <span class="card-badge card-badge-success">Activo</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-highlighted">
+                    <div class="card-body">
+                        <h3 class="card-title">Card Destacada</h3>
+                        <p class="card-description">Esta card está resaltada con un borde de color.</p>
+                        <div class="card-meta">
+                            <div class="card-meta-item">
+                                <i data-lucide="calendar"></i>
+                                <span>24 Ene 2025</span>
+                            </div>
+                            <div class="card-meta-item">
+                                <i data-lucide="user"></i>
+                                <span>Admin</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección: Tables -->
+    <section class="styleguide-section" id="tables">
+        <h2 class="styleguide-section-title">📊 Tablas</h2>
+        
+        <div class="styleguide-demo">
+            <div class="table-wrapper">
+                <table class="table table-responsive">
+                    <thead>
+                        <tr>
+                            <th class="sortable sort-asc">Nombre</th>
+                            <th class="sortable">Email</th>
+                            <th>Estado</th>
+                            <th class="table-text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Juan Pérez</td>
+                            <td>juan@ejemplo.com</td>
+                            <td><span class="table-badge table-badge-success">Activo</span></td>
+                            <td class="table-text-right">
+                                <div class="table-actions">
+                                    <button class="btn btn-sm btn-ghost btn-icon">
+                                        <i data-lucide="edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-ghost btn-icon">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>María García</td>
+                            <td>maria@ejemplo.com</td>
+                            <td><span class="table-badge table-badge-warning">Pendiente</span></td>
+                            <td class="table-text-right">
+                                <div class="table-actions">
+                                    <button class="btn btn-sm btn-ghost btn-icon">
+                                        <i data-lucide="edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-ghost btn-icon">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Carlos López</td>
+                            <td>carlos@ejemplo.com</td>
+                            <td><span class="table-badge table-badge-error">Inactivo</span></td>
+                            <td class="table-text-right">
+                                <div class="table-actions">
+                                    <button class="btn btn-sm btn-ghost btn-icon">
+                                        <i data-lucide="edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-ghost btn-icon">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección: Navigation -->
+    <section class="styleguide-section" id="navigation">
+        <h2 class="styleguide-section-title">🧭 Navegación</h2>
+        
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Breadcrumbs</h3>
+            <div class="styleguide-demo">
+                <nav class="breadcrumb">
+                    <a href="#" class="breadcrumb-item">Inicio</a>
+                    <span class="breadcrumb-separator">/</span>
+                    <a href="#" class="breadcrumb-item">Productos</a>
+                    <span class="breadcrumb-separator">/</span>
+                    <span class="breadcrumb-item is-active">Detalle</span>
+                </nav>
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Tabs</h3>
+            <div class="styleguide-demo">
+                <nav class="tabs">
+                    <a href="#" class="tabs-item is-active">General <span class="tabs-item-count">5</span></a>
+                    <a href="#" class="tabs-item">Configuración <span class="tabs-item-count">2</span></a>
+                    <a href="#" class="tabs-item">Usuarios</a>
+                    <a href="#" class="tabs-item">Historial</a>
+                </nav>
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Pagination</h3>
+            <div class="styleguide-demo">
+                <nav class="pagination">
+                    <a href="#" class="pagination-item is-disabled">
+                        <i data-lucide="chevron-left"></i>
+                    </a>
+                    <a href="#" class="pagination-item is-active">1</a>
+                    <a href="#" class="pagination-item">2</a>
+                    <a href="#" class="pagination-item">3</a>
+                    <a href="#" class="pagination-item">4</a>
+                    <a href="#" class="pagination-item">5</a>
+                    <a href="#" class="pagination-item">
+                        <i data-lucide="chevron-right"></i>
+                    </a>
+                </nav>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección: Badges & Tags -->
+    <section class="styleguide-section" id="badges">
+        <h2 class="styleguide-section-title">🏷️ Badges & Tags</h2>
+        
+        <div class="styleguide-demo flex-row gap-md flex-wrap">
+            <span class="table-badge table-badge-success">Success</span>
+            <span class="table-badge table-badge-warning">Warning</span>
+            <span class="table-badge table-badge-error">Error</span>
+            <span class="table-badge table-badge-info">Info</span>
+            <span class="table-badge table-badge-neutral">Neutral</span>
+        </div>
+    </section>
+
+    <!-- Sección: Utilities -->
+    <section class="styleguide-section" id="utilities">
+        <h2 class="styleguide-section-title">🛠️ Utilidades</h2>
+        
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Spacing</h3>
+            <div class="styleguide-code">
+.m-xs   (4px)   |  .p-xs   (4px)<br>
+.m-sm   (8px)   |  .p-sm   (8px)<br>
+.m-md   (16px)  |  .p-md   (16px)<br>
+.m-lg   (24px)  |  .p-lg   (24px)<br>
+.m-xl   (32px)  |  .p-xl   (32px)<br>
+.m-2xl  (48px)  |  .p-2xl  (48px)<br>
+.m-3xl  (64px)  |  .p-3xl  (64px)
+            </div>
+        </div>
+
+        <div class="styleguide-subsection">
+            <h3 class="styleguide-subsection-title">Flexbox</h3>
+            <div class="styleguide-code">
+.flex-row          /* display: flex; flex-direction: row */<br>
+.flex-column       /* display: flex; flex-direction: column */<br>
+.items-center      /* align-items: center */<br>
+.justify-center    /* justify-content: center */<br>
+.justify-between   /* justify-content: space-between */<br>
+.gap-sm            /* gap: 8px */<br>
+.gap-md            /* gap: 16px */<br>
+.gap-lg            /* gap: 24px */
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<!-- Script para inicializar iconos de Lucide -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        lucide.createIcons();
+    });
+</script>
+{% endblock %}

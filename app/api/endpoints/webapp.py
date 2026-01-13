@@ -36,6 +36,17 @@ def check_auth_or_redirect(request: Request, user: BusinessUser = None) -> Redir
     return None
 
 
+@router.get("/webapp/styleguide", response_class=HTMLResponse)
+async def get_styleguide(request: Request):
+    """
+    Página de documentación del Design System Lab406
+    Muestra todos los componentes visuales disponibles
+    """
+    return templates.TemplateResponse("styleguide.html", {
+        "request": request
+    })
+
+
 @router.get("/webapp/dashboard", response_class=HTMLResponse)
 async def get_dashboard(
     request: Request,
