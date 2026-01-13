@@ -1,0 +1,1686 @@
+# Plan de Rediseño de Interfaz Gráfica - Lab406 Platform
+## Documento de Diseño y Arquitectura Visual
+
+**Versión:** 1.0  
+**Fecha:** 12 de Enero, 2026  
+**Estado:** Planificación
+
+---
+
+## 📋 Tabla de Contenidos
+1. [Análisis del Estado Actual](#análisis-del-estado-actual)
+2. [Objetivos de Diseño](#objetivos-de-diseño)
+3. [Sistema de Diseño](#sistema-de-diseño)
+4. [Estrategia Mobile-First](#estrategia-mobile-first)
+5. [Sistema de Imágenes de Negocio](#sistema-de-imágenes-de-negocio)
+6. [Componentes Reutilizables](#componentes-reutilizables)
+7. [Paleta de Colores y Tipografía](#paleta-de-colores-y-tipografía)
+8. [Plan de Implementación](#plan-de-implementación)
+9. [Estándares de Código](#estándares-de-código)
+
+---
+
+## 🔍 Análisis del Estado Actual
+
+### Estado Actual de la UI
+- **Base técnica**: Telegram Web App + HTMX + CSS vanilla
+- **Estructura**: `base.html` minimalista con bloques de contenido
+- **Estilos**: Inline CSS en cada template (no hay sistema centralizado)
+- **Inconsistencias detectadas**:
+  - Colores hardcodeados diferentes en cada template
+  - Gradientes variados (#667eea → #764ba2 en algunos, otros colores en otros)
+  - No hay sistema de spacing/sizing consistente
+  - Botones con estilos diferentes en cada página
+  - No hay manejo de estados responsive documentado
+  - Uso excesivo de emojis como iconografía
+
+### Limitaciones Actuales
+1. **Sin sistema de diseño unificado**: Cada template define sus propios estilos
+2. **No hay gestión de assets de negocio**: El modelo `Business` no tiene campos para logo/imágenes
+3. **Responsive incompleto**: Media queries básicas, no hay enfoque mobile-first
+4. **Iconografía inconsistente**: Mezcla de emojis y sin sistema de iconos profesional
+5. **Sin documentación visual**: No hay guía de componentes reutilizables
+
+### Fortalezas a Mantener
+- ✅ Integración con Telegram Web App
+- ✅ Sistema de autenticación funcional
+- ✅ HTMX para interactividad sin frameworks pesados
+- ✅ Estructura de templates con Jinja2
+- ✅ Token manager para JWT
+
+---
+
+## 🎯 Objetivos de Diseño
+
+### Objetivo Principal
+**Crear una interfaz moderna, profesional y responsive que genere confianza inmediata y facilite la adopción de la plataforma, permitiendo a cada negocio proyectar su identidad visual.**
+
+### Objetivos Específicos
+1. **Primera Impresión Profesional**
+   - Diseño limpio y moderno que inspire confianza
+   - Animaciones sutiles y transiciones fluidas
+   - Jerarquía visual clara y consistente
+
+2. **Identidad por Negocio**
+   - Sistema de logos/imágenes personalizadas por business
+   - Paleta de colores adaptable (con Lab406 como base)
+   - Espacio para branding del cliente
+
+3. **Experiencia Mobile-First**
+   - Diseño optimizado para móviles primero
+   - Navegación touch-friendly
+   - Rendimiento en conexiones lentas
+
+4. **Consistencia y Escalabilidad**
+   - Sistema de componentes reutilizables
+   - Variables CSS globales
+   - Guía de estilos documentada
+
+5. **Accesibilidad y Usabilidad**
+   - Contraste adecuado (WCAG AA mínimo)
+   - Tamaños de fuente escalables
+   - Feedback visual claro de acciones
+
+---
+
+## 🎨 Sistema de Diseño
+
+### Principios de Diseño
+
+#### 1. **Claridad sobre Complejidad**
+- Interfaces limpias con información jerárquica
+- Máximo 3 niveles de profundidad visual
+- Espaciado generoso entre elementos
+
+#### 2. **Consistencia Primero**
+- Mismo componente, mismo comportamiento en toda la app
+- Paleta de colores limitada y predecible
+- Tipografía con máximo 3 variantes de peso
+
+#### 3. **Feedback Inmediato**
+- Estados hover/active/disabled claros
+- Animaciones de 200-300ms
+- Mensajes de carga y éxito visibles
+
+#### 4. **Progresivo Enhancement**
+- Funcional sin JavaScript
+- Mejoras visuales con HTMX
+- Animaciones opcionales
+
+---
+
+## 📱 Estrategia Mobile-First
+
+### Breakpoints Definidos
+```css
+/* Mobile: base (320px - 767px) */
+/* Tablet: 768px - 1023px */
+/* Desktop: 1024px+ */
+/* Wide: 1440px+ */
+```
+
+### Enfoque de Implementación
+1. **Diseñar para 375px primero** (iPhone estándar)
+2. **Testear en 320px** (dispositivos pequeños)
+3. **Expandir a tablet** (768px+)
+4. **Optimizar desktop** (1024px+)
+
+### Patrones Mobile-First
+
+#### Navegación
+- **Mobile**: Hamburger menu o tab bar fijo inferior
+- **Desktop**: Sidebar o top navigation
+
+#### Grids
+- **Mobile**: Single column, stack vertical
+- **Tablet**: 2 columnas
+- **Desktop**: 3-4 columnas
+
+#### Formularios
+- **Mobile**: Full-width, stack labels arriba
+- **Desktop**: Inline labels, multi-columna cuando sea apropiado
+
+#### Tablas
+- **Mobile**: Cards apiladas o scroll horizontal
+- **Desktop**: Tabla tradicional
+
+### Tamaños Touch-Friendly
+- **Botones principales**: mínimo 48x48px
+- **Links/botones secundarios**: mínimo 40x40px
+- **Spacing entre elementos interactivos**: mínimo 8px
+- **Form inputs**: altura mínima 44px
+
+### Optimización de Performance Mobile
+- **Imágenes**: Lazy loading, WebP con fallback
+- **CSS**: Critical CSS inline, resto async
+- **Fonts**: System fonts primero, Web fonts opcionales
+- **Animaciones**: `will-change` con cuidado, `transform` sobre `position`
+
+---
+
+## 🖼️ Sistema de Imágenes de Negocio
+
+### Modelo de Base de Datos
+
+#### Campos a Agregar en Business Model
+```python
+# app/models/business.py - NUEVOS CAMPOS
+
+# Imágenes y branding
+logo_url = Column(String(500), nullable=True)  # URL del logo principal
+logo_small_url = Column(String(500), nullable=True)  # Logo para favicon/small spaces
+banner_image_url = Column(String(500), nullable=True)  # Banner para headers
+brand_color_primary = Column(String(7), nullable=True)  # Hex color: #3163B4
+brand_color_secondary = Column(String(7), nullable=True)  # Hex color secundario
+brand_color_accent = Column(String(7), nullable=True)  # Color de acento
+
+# Personalización adicional
+custom_css_url = Column(String(500), nullable=True)  # CSS personalizado opcional
+favicon_url = Column(String(500), nullable=True)  # Favicon personalizado
+```
+
+### Sistema de Almacenamiento
+
+#### Opción 1: Almacenamiento Local (MVP)
+```
+app/static/uploads/
+  ├── business_1/
+  │   ├── logo.png
+  │   ├── logo_small.png
+  │   ├── banner.jpg
+  │   └── favicon.ico
+  ├── business_2/
+  │   └── ...
+```
+
+**Pros**: Simple, sin dependencias externas  
+**Cons**: No escalable, problemas con múltiples instancias
+
+#### Opción 2: Cloud Storage (Producción Recomendada)
+- **AWS S3** o **Cloudflare R2** o **DigitalOcean Spaces**
+- URLs firmadas para seguridad
+- CDN integrado
+- Gestión de caché automática
+
+**Estructura recomendada:**
+```
+bucket: lab406-business-assets/
+  ├── business_1/logo.png
+  ├── business_1/banner.jpg
+  └── ...
+```
+
+### Especificaciones de Imágenes
+
+#### Logo Principal
+- **Tamaños**: 512x512px (original), 256x256px, 128x128px
+- **Formato**: PNG con transparencia
+- **Peso máximo**: 200KB
+- **Uso**: Header, dashboard principal, modales
+
+#### Logo Pequeño
+- **Tamaño**: 64x64px, 32x32px
+- **Formato**: PNG con transparencia
+- **Peso máximo**: 20KB
+- **Uso**: Favicon, navegación mobile, badges
+
+#### Banner
+- **Tamaños**: 1920x400px (desktop), 768x200px (mobile)
+- **Formato**: JPG o WebP
+- **Peso máximo**: 300KB
+- **Uso**: Headers de páginas principales
+
+### Fallbacks y Defaults
+
+#### Sistema de Cascada
+```css
+/* 1. Logo del negocio (si existe) */
+/* 2. Iniciales del negocio en círculo con brand_color */
+/* 3. Logo Lab406 genérico */
+```
+
+#### Implementación de Fallback
+```html
+<!-- Logo con fallback -->
+<div class="business-logo">
+  {% if business.logo_url %}
+    <img src="{{ business.logo_url }}" 
+         alt="{{ business.name }}"
+         onerror="this.parentElement.innerHTML='{{ business.name[0] }}';">
+  {% else %}
+    <div class="logo-fallback" style="background: {{ business.brand_color_primary or '#3163B4' }}">
+      {{ business.name[0] }}
+    </div>
+  {% endif %}
+</div>
+```
+
+### Endpoints de Gestión de Imágenes
+
+#### API Endpoints a Crear
+```python
+# app/api/endpoints/business_assets.py
+
+@router.post("/businesses/{business_id}/upload-logo")
+async def upload_business_logo(...)
+
+@router.post("/businesses/{business_id}/upload-banner")
+async def upload_business_banner(...)
+
+@router.delete("/businesses/{business_id}/assets/{asset_type}")
+async def delete_business_asset(...)
+
+@router.get("/businesses/{business_id}/assets")
+async def get_business_assets(...)
+```
+
+### Interfaz de Gestión
+
+#### WebApp para Upload
+- Página en `/webapp/business/settings/{business_id}`
+- Sección "Branding y Apariencia"
+- Drag & drop o file picker
+- Preview en tiempo real
+- Crop/resize integrado (usar library como Cropper.js)
+
+---
+
+## 🧩 Componentes Reutilizables
+
+### Arquitectura de Componentes
+
+#### Estructura de Archivos CSS
+```
+app/static/css/
+  ├── core/
+  │   ├── reset.css          # Normalize + reset básico
+  │   ├── variables.css      # Variables CSS globales
+  │   ├── typography.css     # Fuentes y estilos de texto
+  │   └── utilities.css      # Clases utilitarias
+  ├── components/
+  │   ├── buttons.css        # Sistema de botones
+  │   ├── cards.css          # Cards y containers
+  │   ├── forms.css          # Inputs, selects, etc.
+  │   ├── navigation.css     # Menus y navegación
+  │   ├── modals.css         # Modales y overlays
+  │   ├── tables.css         # Tablas responsive
+  │   └── badges.css         # Tags y badges
+  ├── layouts/
+  │   ├── grid.css           # Sistema de grid
+  │   ├── header.css         # Headers de página
+  │   └── sidebar.css        # Sidebars
+  └── themes/
+      ├── lab406.css         # Tema por defecto Lab406
+      └── business.css       # Overrides por negocio
+```
+
+### Sistema de Variables CSS
+
+#### variables.css
+```css
+:root {
+  /* ===== COLORES LAB406 (DEFAULT) ===== */
+  --color-primary: #3163B4;
+  --color-primary-dark: #11275E;
+  --color-secondary: #5B68DB;
+  --color-accent: #38A8D3;
+  --color-white: #ffffff;
+  
+  /* Grises */
+  --color-gray-50: #F9FAFB;
+  --color-gray-100: #F3F4F6;
+  --color-gray-200: #E5E7EB;
+  --color-gray-300: #D1D5DB;
+  --color-gray-400: #9CA3AF;
+  --color-gray-500: #6B7280;
+  --color-gray-600: #4B5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1F2937;
+  --color-gray-900: #111827;
+  
+  /* Estados */
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-error: #EF4444;
+  --color-info: #3B82F6;
+  
+  /* ===== SPACING ===== */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+  
+  /* ===== TYPOGRAPHY ===== */
+  --font-family-serif: 'DM Serif Display', Georgia, serif;
+  --font-family-sans: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+  
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+  
+  /* ===== BORDER RADIUS ===== */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  
+  /* ===== SHADOWS ===== */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  
+  /* ===== TRANSITIONS ===== */
+  --transition-fast: 150ms ease;
+  --transition-base: 250ms ease;
+  --transition-slow: 350ms ease;
+  
+  /* ===== BREAKPOINTS (para uso en JS) ===== */
+  --breakpoint-mobile: 320px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1024px;
+  --breakpoint-wide: 1440px;
+  
+  /* ===== Z-INDEX SCALE ===== */
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-fixed: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-popover: 1060;
+  --z-tooltip: 1070;
+}
+
+/* Variables dinámicas por negocio (inyectadas inline o via JS) */
+[data-business-theme] {
+  --color-primary: var(--business-primary, #3163B4);
+  --color-secondary: var(--business-secondary, #5B68DB);
+  --color-accent: var(--business-accent, #38A8D3);
+}
+```
+
+### Componentes Core
+
+#### 1. Sistema de Botones
+```css
+/* buttons.css */
+.btn {
+  /* Base button */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Variantes */
+.btn-primary {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-dark);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-secondary {
+  background-color: transparent;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-gray-50);
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--color-gray-700);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--color-gray-100);
+}
+
+.btn-danger {
+  background-color: var(--color-error);
+  color: var(--color-white);
+}
+
+/* Tamaños */
+.btn-sm {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--font-size-sm);
+}
+
+.btn-lg {
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--font-size-lg);
+}
+
+.btn-full {
+  width: 100%;
+}
+
+/* Touch-friendly en mobile */
+@media (max-width: 767px) {
+  .btn {
+    min-height: 48px;
+    padding: var(--space-sm) var(--space-lg);
+  }
+}
+```
+
+#### 2. Cards System
+```css
+/* cards.css */
+.card {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: all var(--transition-base);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.card-header {
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-gray-200);
+  background-color: var(--color-gray-50);
+}
+
+.card-body {
+  padding: var(--space-lg);
+}
+
+.card-footer {
+  padding: var(--space-md) var(--space-lg);
+  border-top: 1px solid var(--color-gray-200);
+  background-color: var(--color-gray-50);
+}
+
+/* Variantes */
+.card-interactive {
+  cursor: pointer;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--color-primary);
+}
+
+.card-highlighted {
+  border-color: var(--color-primary);
+  border-width: 2px;
+}
+```
+
+#### 3. Forms System
+```css
+/* forms.css */
+.form-group {
+  margin-bottom: var(--space-lg);
+}
+
+.form-label {
+  display: block;
+  margin-bottom: var(--space-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-gray-700);
+}
+
+.form-label.required::after {
+  content: " *";
+  color: var(--color-error);
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  transition: all var(--transition-fast);
+  background-color: var(--color-white);
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(49, 99, 180, 0.1);
+}
+
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  background-color: var(--color-gray-100);
+  cursor: not-allowed;
+}
+
+.form-error {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+}
+
+.form-help {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-sm);
+  color: var(--color-gray-500);
+}
+
+/* Mobile optimization */
+@media (max-width: 767px) {
+  .form-input,
+  .form-select {
+    min-height: 44px;
+    font-size: 16px; /* Evita zoom en iOS */
+  }
+}
+```
+
+#### 4. Navigation Components
+```css
+/* navigation.css */
+
+/* Top Header */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background-color: var(--color-white);
+  border-bottom: 1px solid var(--color-gray-200);
+  box-shadow: var(--shadow-sm);
+}
+
+.header-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-decoration: none;
+}
+
+.header-logo-img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.header-logo-text {
+  font-family: var(--font-family-serif);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary);
+}
+
+/* Mobile Navigation */
+.mobile-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-fixed);
+  background-color: var(--color-white);
+  border-top: 1px solid var(--color-gray-200);
+  box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+  display: none;
+}
+
+.mobile-nav-list {
+  display: flex;
+  justify-content: space-around;
+  padding: var(--space-sm) 0;
+  margin: 0;
+  list-style: none;
+}
+
+.mobile-nav-item {
+  flex: 1;
+  text-align: center;
+}
+
+.mobile-nav-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  color: var(--color-gray-600);
+  text-decoration: none;
+  font-size: var(--font-size-xs);
+  transition: color var(--transition-fast);
+}
+
+.mobile-nav-link.active {
+  color: var(--color-primary);
+}
+
+.mobile-nav-icon {
+  font-size: var(--font-size-xl);
+}
+
+@media (max-width: 767px) {
+  .mobile-nav {
+    display: block;
+  }
+  
+  /* Add bottom padding to main content */
+  .main-content {
+    padding-bottom: calc(60px + var(--space-lg));
+  }
+}
+
+/* Desktop Sidebar */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 260px;
+  background-color: var(--color-white);
+  border-right: 1px solid var(--color-gray-200);
+  overflow-y: auto;
+  display: none;
+}
+
+.sidebar-nav {
+  padding: var(--space-lg);
+}
+
+.sidebar-nav-item {
+  margin-bottom: var(--space-xs);
+}
+
+.sidebar-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  color: var(--color-gray-700);
+  text-decoration: none;
+  transition: all var(--transition-fast);
+}
+
+.sidebar-nav-link:hover {
+  background-color: var(--color-gray-100);
+}
+
+.sidebar-nav-link.active {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+}
+
+@media (min-width: 1024px) {
+  .sidebar {
+    display: block;
+  }
+  
+  .main-content {
+    margin-left: 260px;
+  }
+}
+```
+
+#### 5. Modal System
+```css
+/* modals.css */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: var(--z-modal-backdrop);
+  display: none;
+  animation: fadeIn var(--transition-base);
+}
+
+.modal-backdrop.active {
+  display: block;
+}
+
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-modal);
+  background-color: var(--color-white);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: hidden;
+  display: none;
+  animation: slideUp var(--transition-base);
+}
+
+.modal.active {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-lg);
+  border-bottom: 1px solid var(--color-gray-200);
+}
+
+.modal-title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-gray-900);
+  margin: 0;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: var(--font-size-2xl);
+  color: var(--color-gray-500);
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  transition: all var(--transition-fast);
+}
+
+.modal-close:hover {
+  background-color: var(--color-gray-100);
+  color: var(--color-gray-900);
+}
+
+.modal-body {
+  padding: var(--space-lg);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-footer {
+  display: flex;
+  gap: var(--space-sm);
+  justify-content: flex-end;
+  padding: var(--space-lg);
+  border-top: 1px solid var(--color-gray-200);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0;
+    transform: translate(-50%, -45%);
+  }
+  to { 
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Mobile adjustments */
+@media (max-width: 767px) {
+  .modal {
+    max-width: 95vw;
+    max-height: 95vh;
+  }
+}
+```
+
+#### 6. Tables Responsive
+```css
+/* tables.css */
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: var(--space-lg);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--radius-lg);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.table thead {
+  background-color: var(--color-gray-50);
+  border-bottom: 2px solid var(--color-gray-200);
+}
+
+.table th {
+  padding: var(--space-md);
+  text-align: left;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-gray-700);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-md);
+  border-top: 1px solid var(--color-gray-200);
+  color: var(--color-gray-900);
+}
+
+.table tbody tr:hover {
+  background-color: var(--color-gray-50);
+}
+
+/* Mobile: Convertir tabla a cards */
+@media (max-width: 767px) {
+  .table-responsive {
+    border: none;
+  }
+  
+  .table-responsive thead {
+    display: none;
+  }
+  
+  .table-responsive tbody tr {
+    display: block;
+    margin-bottom: var(--space-md);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-md);
+    padding: var(--space-md);
+  }
+  
+  .table-responsive td {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-sm) 0;
+    border: none;
+  }
+  
+  .table-responsive td::before {
+    content: attr(data-label);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-600);
+  }
+}
+```
+
+---
+
+## 🎨 Paleta de Colores y Tipografía
+
+### Paleta de Colores Lab406
+
+#### Colores Principales
+```css
+/* Basado en Guia_Visual_Lab406.md */
+--color-primary: #3163B4;      /* Azul principal */
+--color-primary-dark: #11275E; /* Azul negro */
+--color-secondary: #5B68DB;     /* Azul secundario */
+--color-accent: #38A8D3;        /* Celeste */
+--color-white: #ffffff;         /* Blanco */
+```
+
+#### Aplicación de Colores
+
+**Primario (#3163B4)**
+- Botones principales
+- Links
+- Headers de secciones importantes
+- Iconos principales
+
+**Primario Oscuro (#11275E)**
+- Hover states en botones primarios
+- Texto de títulos importantes
+- Fondos de headers
+
+**Secundario (#5B68DB)**
+- Botones secundarios
+- Badges y tags
+- Highlights
+
+**Acento (#38A8D3)**
+- Estados de información
+- Loading states
+- Elementos interactivos secundarios
+
+#### Sistema de Colores Semánticos
+```css
+--color-success: #10B981;  /* Verde - confirmaciones */
+--color-warning: #F59E0B;  /* Amarillo - advertencias */
+--color-error: #EF4444;    /* Rojo - errores */
+--color-info: #3B82F6;     /* Azul claro - información */
+```
+
+### Tipografía
+
+#### Fuentes Web (Google Fonts)
+```html
+<!-- En base.html <head> -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+```
+
+#### Jerarquía Tipográfica
+
+**DM Serif Display** - Títulos y Encabezados
+```css
+h1, .h1 {
+  font-family: var(--font-family-serif);
+  font-size: var(--font-size-4xl); /* 36px */
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-tight);
+  color: var(--color-primary-dark);
+}
+
+h2, .h2 {
+  font-family: var(--font-family-serif);
+  font-size: var(--font-size-3xl); /* 30px */
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-tight);
+}
+
+h3, .h3 {
+  font-family: var(--font-family-serif);
+  font-size: var(--font-size-2xl); /* 24px */
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-tight);
+}
+```
+
+**Montserrat** - Cuerpo y UI
+```css
+body {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base); /* 16px */
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+  color: var(--color-gray-900);
+}
+
+.text-sm {
+  font-size: var(--font-size-sm); /* 14px */
+}
+
+.text-lg {
+  font-size: var(--font-size-lg); /* 18px */
+}
+
+strong, .font-semibold {
+  font-weight: var(--font-weight-semibold);
+}
+
+.font-bold {
+  font-weight: var(--font-weight-bold);
+}
+```
+
+#### Responsive Typography
+```css
+/* Ajustar tamaños en mobile */
+@media (max-width: 767px) {
+  h1, .h1 { font-size: var(--font-size-3xl); }
+  h2, .h2 { font-size: var(--font-size-2xl); }
+  h3, .h3 { font-size: var(--font-size-xl); }
+}
+```
+
+### Iconografía
+
+#### Sistema de Iconos Recomendado
+
+**Opción 1: Lucide Icons** (Recomendado)
+- Modern, clean, open-source
+- SVG inline para performance
+- Tamaño configurable vía CSS
+```html
+<script src="https://unpkg.com/lucide@latest"></script>
+<i data-lucide="calendar"></i>
+```
+
+**Opción 2: Heroicons**
+- Diseñado por TailwindCSS team
+- SVG con clases customizables
+
+**Reemplazo de Emojis**
+```
+❌ 🚀 → ✅ <i data-lucide="rocket"></i>
+❌ 📅 → ✅ <i data-lucide="calendar"></i>
+❌ 👥 → ✅ <i data-lucide="users"></i>
+❌ 📊 → ✅ <i data-lucide="bar-chart"></i>
+```
+
+---
+
+## 📋 Plan de Implementación
+
+### Fase 1: Infraestructura Base (Prioridad Alta)
+**Objetivo**: Establecer fundamentos sin romper funcionalidad existente
+
+#### 1.1 Migración de Base de Datos
+- [ ] Crear migración Alembic para nuevos campos en Business model
+  - `logo_url`, `logo_small_url`, `banner_image_url`
+  - `brand_color_primary`, `brand_color_secondary`, `brand_color_accent`
+  - `custom_css_url`, `favicon_url`
+- [ ] Ejecutar migración en dev y validar
+- [ ] Poblar registros existentes con valores por defecto (NULL permitido)
+
+#### 1.2 Sistema de Archivos CSS
+- [ ] Crear estructura de carpetas en `app/static/css/`
+  - `core/`, `components/`, `layouts/`, `themes/`
+- [ ] Crear `variables.css` con todas las variables definidas
+- [ ] Crear `reset.css` y `typography.css`
+- [ ] Importar Google Fonts (DM Serif Display + Montserrat)
+
+#### 1.3 Actualizar base.html
+- [ ] Cargar nuevos CSS en orden correcto
+- [ ] Agregar variables CSS dinámicas por negocio
+- [ ] Integrar sistema de iconos (Lucide)
+- [ ] Mantener compatibilidad con templates existentes
+
+**Tiempo estimado**: 2-3 días  
+**Criterio de éxito**: Templates existentes se ven igual pero usan nuevas variables
+
+---
+
+### Fase 2: Componentes Core (Prioridad Alta)
+**Objetivo**: Crear componentes reutilizables básicos
+
+#### 2.1 Sistema de Botones
+- [ ] Crear `buttons.css` completo
+- [ ] Documentar todas las variantes (primary, secondary, ghost, danger)
+- [ ] Testear en mobile (touch-friendly)
+- [ ] Crear página de ejemplo en `/webapp/styleguide`
+
+#### 2.2 Sistema de Cards
+- [ ] Crear `cards.css`
+- [ ] Variantes: default, interactive, highlighted
+- [ ] Responsive en mobile
+
+#### 2.3 Sistema de Forms
+- [ ] Crear `forms.css`
+- [ ] Inputs, selects, textareas, checkboxes, radios
+- [ ] Estados: focus, disabled, error, success
+- [ ] Accesibilidad (labels, ARIA)
+
+#### 2.4 Navegación
+- [ ] Mobile navigation (bottom tab bar)
+- [ ] Desktop sidebar (opcional, colapsable)
+- [ ] Header responsive
+
+**Tiempo estimado**: 3-4 días  
+**Criterio de éxito**: Guía de estilos funcional con todos los componentes
+
+---
+
+### Fase 3: Sistema de Imágenes (Prioridad Alta)
+**Objetivo**: Implementar gestión de logos y banners de negocio
+
+#### 3.1 Backend - Upload API
+- [ ] Crear endpoints en `business_assets.py`
+  - `POST /businesses/{id}/upload-logo`
+  - `POST /businesses/{id}/upload-banner`
+  - `DELETE /businesses/{id}/assets/{type}`
+- [ ] Implementar validación (tipo, tamaño, dimensiones)
+- [ ] Almacenamiento local temporal (MVP)
+  - Carpetas por business en `app/static/uploads/`
+- [ ] Generar thumbnails automáticos (Pillow)
+
+#### 3.2 Frontend - Interfaz de Upload
+- [ ] Agregar sección "Branding" en `/webapp/business/settings/{id}`
+- [ ] Drag & drop para logos y banners
+- [ ] Preview en tiempo real
+- [ ] Crop/resize integrado (Cropper.js)
+
+#### 3.3 Integración en Templates
+- [ ] Actualizar `base.html` para mostrar logo del negocio
+- [ ] Crear componente `business-logo` con fallbacks
+- [ ] Agregar banners en headers de dashboards
+
+**Tiempo estimado**: 4-5 días  
+**Criterio de éxito**: Negocio puede subir logo y se ve en toda la plataforma
+
+---
+
+### Fase 4: Rediseño de Páginas Principales (Prioridad Media)
+**Objetivo**: Aplicar nuevo diseño a interfaces principales
+
+#### 4.1 Página de Inicio (`webapp/index.html`)
+- [ ] Rediseñar con grid de cards moderno
+- [ ] Logo del negocio prominente
+- [ ] Navegación mobile-first
+- [ ] Animaciones sutiles
+
+#### 4.2 Dashboard de Citas (`appointments/dashboard.html`)
+- [ ] Header con banner del negocio
+- [ ] Stats cards con nuevo diseño
+- [ ] Tabla responsive (cards en mobile)
+- [ ] Calendario mejorado visualmente
+
+#### 4.3 Dashboard de Empleados (`employees/dashboard.html`)
+- [ ] Aplicar nuevos componentes
+- [ ] Cards de empleados con fotos
+- [ ] Grid responsive
+
+#### 4.4 Gestión de Servicios (`services/manage.html`)
+- [ ] Modal de creación/edición mejorado
+- [ ] Lista de servicios con cards
+- [ ] Filtros y búsqueda visual
+
+**Tiempo estimado**: 5-6 días  
+**Criterio de éxito**: Páginas principales modernas y responsive
+
+---
+
+### Fase 5: Páginas Secundarias (Prioridad Media-Baja)
+**Objetivo**: Completar rediseño de resto de interfaces
+
+#### 5.1 Knowledge Base
+- [ ] `knowledge/dashboard.html`
+- [ ] `knowledge/form.html`
+
+#### 5.2 Configuración de Negocio
+- [ ] `business/settings.html`
+- [ ] Tabs para organizar configuraciones
+
+#### 5.3 Authentication
+- [ ] `auth/login.html`
+- [ ] `auth/callback.html`
+
+**Tiempo estimado**: 3-4 días  
+**Criterio de éxito**: Toda la plataforma con diseño consistente
+
+---
+
+### Fase 6: Optimización y Refinamiento (Prioridad Baja)
+**Objetivo**: Performance, accesibilidad y detalles finales
+
+#### 6.1 Performance
+- [ ] Lazy loading de imágenes
+- [ ] Minificar CSS/JS
+- [ ] Critical CSS inline
+- [ ] WebP para imágenes
+
+#### 6.2 Accesibilidad
+- [ ] Audit con Lighthouse
+- [ ] ARIA labels completos
+- [ ] Keyboard navigation
+- [ ] Contraste WCAG AA
+
+#### 6.3 Testing Cross-browser
+- [ ] Chrome, Firefox, Safari
+- [ ] iOS Safari (Telegram WebApp)
+- [ ] Android Chrome (Telegram WebApp)
+
+#### 6.4 Documentación
+- [ ] Guía de estilos completa
+- [ ] Ejemplos de uso de componentes
+- [ ] Guidelines para contribuidores
+
+**Tiempo estimado**: 3-4 días  
+**Criterio de éxito**: 90+ en Lighthouse, funciona en todos los navegadores
+
+---
+
+### Fase 7 (Opcional): Personalización Avanzada
+**Objetivo**: Features premium
+
+#### 7.1 Temas Personalizados
+- [ ] Generador de paletas por negocio
+- [ ] Preview de cambios en tiempo real
+- [ ] Export/import de temas
+
+#### 7.2 Cloud Storage
+- [ ] Migrar de local a S3/R2
+- [ ] CDN para assets
+- [ ] Signed URLs
+
+#### 7.3 Editor Visual
+- [ ] Drag & drop de elementos en algunas páginas
+- [ ] Customización sin código
+
+**Tiempo estimado**: 1-2 semanas  
+**Criterio de éxito**: Negocios pueden personalizar completamente su look
+
+---
+
+## 📐 Estándares de Código
+
+### Convenciones CSS
+
+#### Naming Convention (BEM simplificado)
+```css
+/* Bloques */
+.card { }
+.button { }
+.modal { }
+
+/* Elementos */
+.card-header { }
+.card-body { }
+.button-icon { }
+
+/* Modificadores */
+.card--highlighted { }
+.button--large { }
+.modal--fullscreen { }
+
+/* Estados */
+.button.is-loading { }
+.card.is-active { }
+```
+
+#### Orden de Propiedades
+```css
+.selector {
+  /* Positioning */
+  position: relative;
+  top: 0;
+  z-index: 1;
+  
+  /* Display & Box Model */
+  display: flex;
+  width: 100%;
+  padding: 1rem;
+  margin: 0 auto;
+  
+  /* Typography */
+  font-family: sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  
+  /* Visual */
+  background: white;
+  border: 1px solid;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px;
+  
+  /* Animation */
+  transition: all 0.3s;
+  
+  /* Misc */
+  cursor: pointer;
+}
+```
+
+#### Variables sobre Valores Hardcoded
+```css
+/* ❌ MAL */
+.card {
+  padding: 16px;
+  border-radius: 8px;
+  color: #3163B4;
+}
+
+/* ✅ BIEN */
+.card {
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  color: var(--color-primary);
+}
+```
+
+#### Mobile-First Media Queries
+```css
+/* ✅ Estilo base: mobile */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-md);
+}
+
+/* Tablet y superior */
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Desktop y superior */
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+```
+
+### Convenciones HTML
+
+#### Estructura Semántica
+```html
+<!-- ✅ BIEN -->
+<header class="app-header">
+  <nav class="header-nav">
+    <ul class="nav-list">
+      <li class="nav-item">...</li>
+    </ul>
+  </nav>
+</header>
+
+<main class="main-content">
+  <section class="dashboard-section">
+    <h1 class="section-title">Dashboard</h1>
+    <article class="stat-card">...</article>
+  </section>
+</main>
+
+<footer class="app-footer">...</footer>
+```
+
+#### Accesibilidad
+```html
+<!-- Botones -->
+<button 
+  type="button"
+  class="btn btn-primary"
+  aria-label="Agregar nuevo servicio"
+  aria-pressed="false">
+  <i data-lucide="plus" aria-hidden="true"></i>
+  Agregar
+</button>
+
+<!-- Forms -->
+<div class="form-group">
+  <label for="service-name" class="form-label required">
+    Nombre del Servicio
+  </label>
+  <input 
+    type="text"
+    id="service-name"
+    name="name"
+    class="form-input"
+    aria-required="true"
+    aria-describedby="service-name-help">
+  <p id="service-name-help" class="form-help">
+    Mínimo 3 caracteres
+  </p>
+</div>
+
+<!-- Modales -->
+<div 
+  class="modal"
+  role="dialog"
+  aria-labelledby="modal-title"
+  aria-describedby="modal-description"
+  aria-modal="true">
+  <header class="modal-header">
+    <h2 id="modal-title">Título del Modal</h2>
+  </header>
+  <div class="modal-body">
+    <p id="modal-description">Descripción...</p>
+  </div>
+</div>
+```
+
+#### Data Attributes para JS
+```html
+<!-- Usar data-* para hooks de JavaScript -->
+<button 
+  class="btn btn-danger"
+  data-action="delete"
+  data-service-id="123"
+  data-confirm="¿Eliminar este servicio?">
+  Eliminar
+</button>
+```
+
+### Convenciones Jinja2
+
+#### Bloques de Template
+```jinja
+{% extends "base.html" %}
+
+{% block title %}{{ business.name }} - Dashboard{% endblock %}
+
+{% block head %}
+  {# CSS específico de página #}
+  <style>
+    .page-specific { }
+  </style>
+{% endblock %}
+
+{% block content %}
+  {# Contenido principal #}
+{% endblock %}
+
+{% block scripts %}
+  {# JS específico de página #}
+  <script>
+    // JavaScript here
+  </script>
+{% endblock %}
+```
+
+#### Variables de Negocio
+```jinja
+{# Siempre verificar existencia antes de usar #}
+{% if business.logo_url %}
+  <img src="{{ business.logo_url }}" alt="{{ business.name }}">
+{% else %}
+  <div class="logo-fallback">{{ business.name[0] }}</div>
+{% endif %}
+
+{# Colores personalizados #}
+<style>
+  :root {
+    --business-primary: {{ business.brand_color_primary or '#3163B4' }};
+    --business-secondary: {{ business.brand_color_secondary or '#5B68DB' }};
+  }
+</style>
+```
+
+### Performance Guidelines
+
+#### CSS
+- Evitar selectores demasiado específicos
+- Minimizar `!important`
+- Usar `will-change` solo cuando necesario
+- Preferir `transform` y `opacity` para animaciones
+
+#### Imágenes
+- Formato WebP con fallback JPG/PNG
+- Lazy loading: `loading="lazy"`
+- Dimensiones definidas para evitar layout shift
+- Usar srcset para responsive images
+
+#### JavaScript
+- Defer scripts no críticos
+- Event delegation en lugar de múltiples listeners
+- Debounce en scroll/resize handlers
+
+---
+
+## 🎯 Métricas de Éxito
+
+### KPIs de Diseño
+
+#### Performance
+- **Lighthouse Score**: > 90
+- **First Contentful Paint**: < 1.5s
+- **Time to Interactive**: < 3s
+- **Cumulative Layout Shift**: < 0.1
+
+#### Accesibilidad
+- **Lighthouse Accessibility**: > 95
+- **WCAG 2.1 Level**: AA completo
+- **Keyboard Navigation**: 100% funcional
+
+#### Usabilidad
+- **Mobile Navigation**: < 3 taps para funciones principales
+- **Form Completion Rate**: > 85%
+- **Time to Complete Task**: Reducción del 30%
+
+### Testing Checklist
+
+#### Visual Testing
+- [ ] Chrome Desktop (Windows)
+- [ ] Chrome Mobile (Android)
+- [ ] Safari Desktop (macOS)
+- [ ] Safari Mobile (iOS - Telegram WebApp)
+- [ ] Firefox Desktop
+- [ ] Edge Desktop
+
+#### Functional Testing
+- [ ] Todas las páginas cargan sin errores
+- [ ] Forms funcionan correctamente
+- [ ] Navegación entre páginas
+- [ ] Upload de imágenes
+- [ ] Modales abren y cierran
+- [ ] Responsive breakpoints
+
+#### Accessibility Testing
+- [ ] Screen reader (NVDA/JAWS)
+- [ ] Keyboard-only navigation
+- [ ] Color contrast checker
+- [ ] Focus indicators visibles
+- [ ] ARIA labels correctos
+
+---
+
+## 📚 Recursos y Referencias
+
+### Herramientas de Desarrollo
+- **Chrome DevTools**: Testing responsive
+- **Lighthouse**: Performance audit
+- **axe DevTools**: Accessibility testing
+- **Wave**: Accessibility checker
+- **Sizzy**: Multi-device testing
+
+### Inspiración de Diseño
+- **Dribbble**: Dashboard designs
+- **Behance**: SaaS platforms
+- **Mobbin**: Mobile UI patterns
+- **UI Movement**: Micro-interactions
+
+### Documentación
+- **MDN Web Docs**: HTML/CSS reference
+- **Can I Use**: Browser compatibility
+- **CSS Tricks**: CSS techniques
+- **A11y Project**: Accessibility guidelines
+
+---
+
+## 🚀 Próximos Pasos
+
+### Acción Inmediata
+1. **Revisar y aprobar este documento**
+2. **Crear issue/ticket para Fase 1**
+3. **Setup de environment de desarrollo**
+4. **Backup de database antes de migración**
+
+### Primera Semana
+- Implementar Fase 1 completa (infraestructura)
+- Comenzar Fase 2 (componentes core)
+- Setup de guía de estilos en `/webapp/styleguide`
+
+### Primera Quincena
+- Completar Fase 2 y Fase 3
+- Rediseñar página principal (`index.html`)
+- Testing en dispositivos reales
+
+### Primer Mes
+- Completar Fases 4 y 5
+- Optimizaciones de performance
+- Launch beta con nuevos diseños
+
+---
+
+## 📝 Changelog
+
+### Versión 1.0 - 12 Enero 2026
+- Documento inicial creado
+- Análisis completo del estado actual
+- Plan de implementación detallado en 7 fases
+- Sistema de diseño completo documentado
+- Componentes core definidos
+- Estrategia mobile-first establecida
+- Sistema de imágenes de negocio planificado
+
+---
+
+## ✅ Aprobación
+
+**Autor**: GitHub Copilot  
+**Fecha**: 12 Enero 2026  
+**Estado**: Pendiente de revisión
+
+**Para aprobar, verificar**:
+- [ ] Los objetivos de diseño están alineados con la visión del producto
+- [ ] El plan de implementación es realista y priorizado correctamente
+- [ ] Los componentes propuestos cubren todas las necesidades
+- [ ] La estrategia mobile-first es adecuada
+- [ ] El sistema de imágenes de negocio cumple requisitos
+
+---
+
+**Notas finales**: Este documento es un plan vivo. Se debe actualizar conforme se implementen las fases y se descubran nuevos requisitos o limitaciones técnicas. Todo cambio significativo debe documentarse en el Changelog.
