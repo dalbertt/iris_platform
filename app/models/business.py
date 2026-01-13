@@ -50,6 +50,20 @@ class Business(Base):
     sales_notification_channel = Column(String, nullable=True)  # Canal de Telegram opcional
     auto_order_detection = Column(Boolean, default=True)  # Detectar órdenes automáticamente
     
+    # 🎨 Campos de Branding e Identidad Visual (UI Redesign - Fase 1)
+    logo_url = Column(String(500), nullable=True)  # URL del logo principal (512x512px)
+    logo_small_url = Column(String(500), nullable=True)  # Logo pequeño para favicon/badges (64x64px)
+    banner_image_url = Column(String(500), nullable=True)  # Banner para headers (1920x400px desktop)
+    favicon_url = Column(String(500), nullable=True)  # Favicon personalizado
+    
+    # Colores de marca (formato HEX: #RRGGBB)
+    brand_color_primary = Column(String(7), nullable=True)  # Color principal del negocio
+    brand_color_secondary = Column(String(7), nullable=True)  # Color secundario
+    brand_color_accent = Column(String(7), nullable=True)  # Color de acento
+    
+    # Personalización avanzada
+    custom_css_url = Column(String(500), nullable=True)  # URL a CSS personalizado (opcional)
+    
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
