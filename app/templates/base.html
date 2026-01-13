@@ -3,7 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Business Manager{% endblock %}</title>
+    <title>{% block title %}Lab406 - Business Manager{% endblock %}</title>
+    
+    <!-- Preconnect para fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <!-- Google Fonts: DM Serif Display + Montserrat -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- Telegram Web App Script -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -11,11 +18,42 @@
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
     <!-- Token Manager - Auto-refresh JWT -->
     <script src="{{ url_for('static', path='js/token-manager.js') }}"></script>
     
-    <!-- CSS -->
+    <!-- CSS - Sistema de Diseño Lab406 (orden importante) -->
+    <link rel="stylesheet" href="{{ url_for('static', path='css/core/variables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/core/reset.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/core/typography.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/core/utilities.css') }}">
+    
+    <!-- CSS Legacy (mantener por compatibilidad temporal) -->
     <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+    
+    <!-- Variables CSS dinámicas por negocio -->
+    {% if business %}
+    <style>
+        :root {
+            {% if business.brand_color_primary %}
+            --business-primary: {{ business.brand_color_primary }};
+            {% endif %}
+            {% if business.brand_color_secondary %}
+            --business-secondary: {{ business.brand_color_secondary }};
+            {% endif %}
+            {% if business.brand_color_accent %}
+            --business-accent: {{ business.brand_color_accent }};
+            {% endif %}
+        }
+    </style>
+    {% endif %}
+    
+    <!-- Custom CSS del negocio (si existe) -->
+    {% if business and business.custom_css_url %}
+    <link rel="stylesheet" href="{{ business.custom_css_url }}">
+    {% endif %}
     
     {% block head %}{% endblock %}
 </head>
@@ -37,6 +75,14 @@
     <div id="app">
         {% block content %}{% endblock %}
     </div>
+    
+    <!-- Inicializar Lucide Icons -->
+    <script>
+        // Inicializar todos los iconos de Lucide
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    </script>
     
     {% block scripts %}{% endblock %}
 </body>
