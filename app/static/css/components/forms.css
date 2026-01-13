@@ -1,0 +1,565 @@
+/**
+ * Forms Component - Lab406 Platform
+ * Sistema completo de formularios con validación y estados
+ * Mobile-first con inputs touch-friendly
+ */
+
+/* ===== BASE FORM ===== */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* ===== FORM GROUPS ===== */
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* Label */
+.form-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-gray-900);
+  line-height: var(--line-height-tight);
+}
+
+.form-label-required::after {
+  content: " *";
+  color: var(--color-error);
+}
+
+/* Helper text */
+.form-help {
+  font-size: var(--font-size-sm);
+  color: var(--color-gray-600);
+  line-height: var(--line-height-normal);
+}
+
+/* Error message */
+.form-error {
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+  line-height: var(--line-height-normal);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.form-error svg,
+.form-error i {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+/* ===== INPUTS BASE ===== */
+
+.form-input,
+.form-select,
+.form-textarea {
+  /* Layout */
+  width: 100%;
+  
+  /* Spacing */
+  padding: var(--space-sm) var(--space-md);
+  
+  /* Typography */
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  color: var(--color-gray-900);
+  
+  /* Background */
+  background-color: var(--color-white);
+  
+  /* Border */
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--radius-md);
+  
+  /* Animation */
+  transition: all var(--transition-base);
+}
+
+/* Focus state */
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+/* Hover state */
+.form-input:hover:not(:disabled):not(:focus),
+.form-select:hover:not(:disabled):not(:focus),
+.form-textarea:hover:not(:disabled):not(:focus) {
+  border-color: var(--color-gray-400);
+}
+
+/* Disabled state */
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  background-color: var(--color-gray-50);
+  color: var(--color-gray-500);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Placeholder */
+.form-input::placeholder,
+.form-textarea::placeholder {
+  color: var(--color-gray-400);
+}
+
+/* ===== TEXTAREA ===== */
+
+.form-textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: var(--line-height-relaxed);
+}
+
+.form-textarea-sm {
+  min-height: 80px;
+}
+
+.form-textarea-lg {
+  min-height: 200px;
+}
+
+/* ===== SELECT ===== */
+
+.form-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-sm) center;
+  background-size: 20px;
+  padding-right: var(--space-xl);
+  cursor: pointer;
+}
+
+.form-select:focus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%233163B4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+/* ===== CHECKBOX Y RADIO ===== */
+
+.form-checkbox,
+.form-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-gray-300);
+  background-color: var(--color-white);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  flex-shrink: 0;
+}
+
+.form-checkbox {
+  border-radius: var(--radius-sm);
+}
+
+.form-radio {
+  border-radius: 50%;
+}
+
+/* Focus state */
+.form-checkbox:focus,
+.form-radio:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+/* Checked state */
+.form-checkbox:checked,
+.form-radio:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.form-checkbox:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 16px;
+}
+
+.form-radio:checked {
+  background-image: radial-gradient(circle, white 30%, transparent 30%);
+}
+
+/* Disabled state */
+.form-checkbox:disabled,
+.form-radio:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Checkbox/Radio con label */
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  cursor: pointer;
+}
+
+.form-check input {
+  margin: 0;
+}
+
+.form-check label {
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--font-size-base);
+  color: var(--color-gray-700);
+  line-height: var(--line-height-normal);
+}
+
+.form-check:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* ===== SWITCH / TOGGLE ===== */
+
+.form-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 24px;
+}
+
+.form-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.form-switch-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--color-gray-300);
+  transition: var(--transition-base);
+  border-radius: var(--radius-full);
+}
+
+.form-switch-slider::before {
+  position: absolute;
+  content: "";
+  height: 20px;
+  width: 20px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  transition: var(--transition-base);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-switch input:checked + .form-switch-slider {
+  background-color: var(--color-primary);
+}
+
+.form-switch input:checked + .form-switch-slider::before {
+  transform: translateX(24px);
+}
+
+.form-switch input:focus + .form-switch-slider {
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+.form-switch input:disabled + .form-switch-slider {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Switch con label */
+.form-switch-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.form-switch-label {
+  font-size: var(--font-size-base);
+  color: var(--color-gray-700);
+  cursor: pointer;
+}
+
+/* ===== INPUT CON ICONOS ===== */
+
+.form-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form-input-icon {
+  position: absolute;
+  left: var(--space-md);
+  width: 20px;
+  height: 20px;
+  color: var(--color-gray-400);
+  pointer-events: none;
+}
+
+.form-input-wrapper .form-input {
+  padding-left: calc(var(--space-md) + 20px + var(--space-sm));
+}
+
+.form-input-icon-right {
+  left: auto;
+  right: var(--space-md);
+}
+
+.form-input-wrapper .form-input-icon-right ~ .form-input {
+  padding-left: var(--space-md);
+  padding-right: calc(var(--space-md) + 20px + var(--space-sm));
+}
+
+/* ===== ESTADOS DE VALIDACIÓN ===== */
+
+/* Success */
+.form-group.is-success .form-input,
+.form-group.is-success .form-select,
+.form-group.is-success .form-textarea {
+  border-color: var(--color-success);
+}
+
+.form-group.is-success .form-input:focus,
+.form-group.is-success .form-select:focus,
+.form-group.is-success .form-textarea:focus {
+  box-shadow: 0 0 0 3px var(--color-success-light);
+}
+
+.form-group.is-success .form-label {
+  color: var(--color-success);
+}
+
+.form-success {
+  font-size: var(--font-size-sm);
+  color: var(--color-success);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* Error */
+.form-group.is-error .form-input,
+.form-group.is-error .form-select,
+.form-group.is-error .form-textarea {
+  border-color: var(--color-error);
+}
+
+.form-group.is-error .form-input:focus,
+.form-group.is-error .form-select:focus,
+.form-group.is-error .form-textarea:focus {
+  box-shadow: 0 0 0 3px var(--color-error-light);
+}
+
+.form-group.is-error .form-label {
+  color: var(--color-error);
+}
+
+/* ===== TAMAÑOS ===== */
+
+.form-input-sm,
+.form-select-sm,
+.form-textarea-sm {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--font-size-sm);
+}
+
+.form-input-lg,
+.form-select-lg,
+.form-textarea-lg {
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--font-size-lg);
+}
+
+/* ===== FILE INPUT ===== */
+
+.form-file {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.form-file input[type="file"] {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.form-file-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-lg);
+  background-color: var(--color-white);
+  border: 2px dashed var(--color-gray-300);
+  border-radius: var(--radius-md);
+  color: var(--color-gray-700);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+.form-file:hover .form-file-label {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: var(--color-primary-light);
+}
+
+.form-file input:focus ~ .form-file-label {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+/* ===== RANGE INPUT ===== */
+
+.form-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-gray-200);
+  outline: none;
+}
+
+.form-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  cursor: pointer;
+  border: none;
+  transition: all var(--transition-base);
+}
+
+.form-range:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--color-primary-light);
+}
+
+.form-range:hover::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--color-primary-light);
+}
+
+.form-range:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px var(--color-primary-light);
+}
+
+.form-range:focus::-moz-range-thumb {
+  box-shadow: 0 0 0 6px var(--color-primary-light);
+}
+
+/* ===== FORM LAYOUTS ===== */
+
+/* Inline form */
+.form-inline {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: var(--space-md);
+}
+
+.form-inline .form-group {
+  flex: 1;
+}
+
+/* Two column form */
+.form-two-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+}
+
+/* ===== RESPONSIVE - MOBILE FIRST ===== */
+
+@media (max-width: 767px) {
+  /* Inputs más grandes en mobile (touch-friendly) */
+  .form-input,
+  .form-select,
+  .form-textarea {
+    min-height: 44px;
+    padding: var(--space-sm) var(--space-md);
+    font-size: 16px; /* Evita zoom en iOS */
+  }
+  
+  .form-input-lg,
+  .form-select-lg {
+    min-height: 52px;
+  }
+  
+  /* Inline forms se vuelven verticales en mobile */
+  .form-inline {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  /* Two columns se vuelve una columna */
+  .form-two-columns {
+    grid-template-columns: 1fr;
+  }
+  
+  /* Checkbox y radio más grandes */
+  .form-checkbox,
+  .form-radio {
+    width: 24px;
+    height: 24px;
+  }
+  
+  /* Switch más grande */
+  .form-switch {
+    width: 56px;
+    height: 28px;
+  }
+  
+  .form-switch-slider::before {
+    height: 24px;
+    width: 24px;
+  }
+  
+  .form-switch input:checked + .form-switch-slider::before {
+    transform: translateX(28px);
+  }
+}
+
+/* Desktop */
+@media (min-width: 768px) {
+  .form-input,
+  .form-select,
+  .form-textarea {
+    min-height: 40px;
+  }
+}

@@ -25,12 +25,21 @@
     <script src="{{ url_for('static', path='js/token-manager.js') }}"></script>
     
     <!-- CSS - Sistema de Diseño Lab406 (orden importante) -->
+    <!-- 1. Core: Variables, Reset, Typography, Utilities -->
     <link rel="stylesheet" href="{{ url_for('static', path='css/core/variables.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/core/reset.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/core/typography.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/core/utilities.css') }}">
     
-    <!-- CSS Legacy (mantener por compatibilidad temporal) -->
+    <!-- 2. Components: Buttons, Cards, Forms, Navigation, Modals, Tables -->
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/buttons.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/cards.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/forms.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/navigation.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/modals.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/tables.css') }}">
+    
+    <!-- 3. CSS Legacy (mantener por compatibilidad temporal) -->
     <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
     
     <!-- Variables CSS dinámicas por negocio -->
