@@ -49,6 +49,9 @@ httpx = "^0.28.0"
 # Seguridad
 cryptography = "^44.0.0"                      # Actualizado de 41.0.7
 
+# Procesamiento de imágenes
+pillow = "^11.0.0"                            # PIL para resize, thumbnails, conversión de formatos
+
 # OAuth Authentication
 authlib = "^1.2.1"                            # OAuth client para Google
 python-jose = {extras = ["cryptography"], version = "^3.3.0"}  # JWT handling

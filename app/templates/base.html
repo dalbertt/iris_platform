@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Lab406 - Business Manager{% endblock %}</title>
     
+    <!-- Favicon del negocio o Lab406 por defecto -->
+    {% if business and business.favicon_url %}
+    <link rel="icon" type="image/x-icon" href="{{ business.favicon_url }}">
+    {% elif business and business.logo_small_url %}
+    <link rel="icon" type="image/x-icon" href="{{ business.logo_small_url }}">
+    {% else %}
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', path='images/favicon.ico') }}">
+    {% endif %}
+    
     <!-- Preconnect para fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,8 +76,42 @@
     {% block head %}{% endblock %}
 </head>
 <body>
-    <!-- User Header (solo si hay usuario autenticado) -->
-    {% if user %}
+    <!-- App Header con logo del negocio -->
+    {% if business %}
+    <header class="app-header">
+        <div class="header-container">
+            <a href="/webapp?business_id={{ business.id }}" class="header-logo">
+                {% if business.logo_url %}
+                    <img src="{{ business.logo_url }}" alt="{{ business.name }}" class="header-logo-img">
+                {% elif business.logo_small_url %}
+                    <img src="{{ business.logo_small_url }}" alt="{{ business.name }}" class="header-logo-img">
+                {% else %}
+                    <div class="header-logo-fallback" style="background: {{ business.brand_color_primary or 'var(--color-primary)' }}">
+                        {{ business.name[0] }}
+                    </div>
+                {% endif %}
+                <span class="header-logo-text">{{ business.name }}</span>
+            </a>
+            
+            <!-- User actions -->
+            {% if user %}
+            <div class="header-actions">
+                <a href="/webapp/business/{{ business.id }}/branding" class="btn btn-ghost btn-sm">
+                    <i data-lucide="palette" style="width: 16px; height: 16px;"></i>
+                    Branding
+                </a>
+                <a href="/api/v1/auth/logout" class="btn btn-ghost btn-sm">
+                    <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+                    Salir
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </header>
+    {% endif %}
+    
+    <!-- User Header (solo si hay usuario autenticado y NO hay business) -->
+    {% if user and not business %}
     <header class="user-header">
         <div class="user-info">
             <img src="{{ user.avatar_url or '/static/images/default-avatar.png' }}" 

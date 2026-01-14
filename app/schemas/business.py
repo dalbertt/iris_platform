@@ -46,6 +46,15 @@ class BusinessUpdate(BaseModel):
     sales_notification_chat_id: Optional[str] = None
     sales_notification_channel: Optional[str] = None
     auto_order_detection: Optional[bool] = None
+    # Branding fields
+    logo_url: Optional[str] = Field(None, max_length=500)
+    logo_small_url: Optional[str] = Field(None, max_length=500)
+    banner_image_url: Optional[str] = Field(None, max_length=500)
+    favicon_url: Optional[str] = Field(None, max_length=500)
+    brand_color_primary: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
+    brand_color_secondary: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
+    brand_color_accent: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
+    custom_css_url: Optional[str] = Field(None, max_length=500)
 
 
 class BusinessInDB(BaseModel):
@@ -69,6 +78,15 @@ class BusinessInDB(BaseModel):
     sales_notification_chat_id: Optional[str] = None
     sales_notification_channel: Optional[str] = None
     auto_order_detection: Optional[bool] = None
+    # Branding fields
+    logo_url: Optional[str] = None
+    logo_small_url: Optional[str] = None
+    banner_image_url: Optional[str] = None
+    favicon_url: Optional[str] = None
+    brand_color_primary: Optional[str] = None
+    brand_color_secondary: Optional[str] = None
+    brand_color_accent: Optional[str] = None
+    custom_css_url: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     

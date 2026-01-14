@@ -337,3 +337,58 @@ async def get_business_settings(
     except Exception as e:
         logger.error(f"Error sirviendo configuración de negocio: {e}")
         raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@router.get("/webapp/business/{business_id}/branding", response_class=HTMLResponse)
+async def get_business_branding(
+    request: Request,
+    business_id: int,
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
+    db: Session = Depends(get_database)
+):
+    """
+    Sirve la página de configuración de branding del negocio (logos, banners, colores)
+    Fase 3: Sistema de Imágenes - UI Redesign
+    Requiere acceso ADMIN o OWNER
+    """
+    # Verificar autenticación
+    if current_user is None:
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    # Verificar acceso al negocio
+    if not current_user.is_platform_admin():
+        # Usuario regular: solo puede acceder a SU negocio
+        if current_user.business_id != business_id:
+            logger.warning(f"Usuario {current_user.email} intentó acceder a branding de negocio {business_id} sin autorización")
+            return RedirectResponse(url=f"/webapp/business/{current_user.business_id}/branding", status_code=302)
+        
+        # Verificar rol mínimo ADMIN
+        if current_user.role not in [BusinessRole.ADMIN, BusinessRole.OWNER]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Se requiere rol ADMIN o OWNER para gestionar branding del negocio"
+            )
+    
+    logger.info(f"Usuario {current_user.email} accediendo a branding del negocio ID: {business_id}")
+    
+    try:
+        # Obtener información completa del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        
+        if not business:
+            logger.error(f"Negocio {business_id} no encontrado")
+            raise HTTPException(status_code=404, detail="Negocio no encontrado")
+        
+        return templates.TemplateResponse("webapp/branding.html", {
+            "request": request,
+            "business": business,
+            "user": current_user
+        })
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error sirviendo configuración de branding: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")

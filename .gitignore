@@ -144,6 +144,10 @@ chroma_db/
 vector_store/
 embeddings_cache/
 
+# Uploaded assets (logos, banners, etc.)
+app/static/uploads/*
+!app/static/uploads/.gitkeep
+
 # Environments
 .env
 .env.local

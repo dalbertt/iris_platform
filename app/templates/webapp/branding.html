@@ -1,0 +1,683 @@
+{% extends "base.html" %}
+
+{% block title %}Branding - {{ business.name }}{% endblock %}
+
+{% block head %}
+<style>
+/* Estilos para la página de configuración de branding */
+.branding-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: var(--space-2xl) var(--space-lg);
+}
+
+.branding-header {
+    margin-bottom: var(--space-2xl);
+}
+
+.branding-header h1 {
+    margin-bottom: var(--space-sm);
+}
+
+.branding-header p {
+    color: var(--color-gray-500);
+    font-size: var(--font-size-lg);
+}
+
+.branding-sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xl);
+}
+
+/* Sección de assets */
+.asset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: var(--space-lg);
+}
+
+.asset-upload-card {
+    border: 2px dashed var(--color-gray-300);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    text-align: center;
+    transition: all var(--transition-base);
+    cursor: pointer;
+}
+
+.asset-upload-card:hover {
+    border-color: var(--color-primary);
+    background-color: var(--color-gray-50);
+}
+
+.asset-upload-card.has-image {
+    border-style: solid;
+    border-color: var(--color-gray-200);
+}
+
+.asset-preview {
+    width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    margin-bottom: var(--space-md);
+    border-radius: var(--radius-md);
+}
+
+.asset-placeholder {
+    width: 100%;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-gray-100);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-md);
+}
+
+.asset-placeholder i {
+    font-size: 48px;
+    color: var(--color-gray-400);
+}
+
+.asset-info {
+    margin-bottom: var(--space-md);
+}
+
+.asset-title {
+    font-weight: var(--font-weight-semibold);
+    margin-bottom: var(--space-xs);
+    color: var(--color-gray-900);
+}
+
+.asset-specs {
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-500);
+}
+
+.asset-actions {
+    display: flex;
+    gap: var(--space-sm);
+    justify-content: center;
+}
+
+/* Sección de colores */
+.color-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-lg);
+}
+
+.color-picker-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.color-preview-wrapper {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.color-preview {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--color-gray-200);
+    cursor: pointer;
+    transition: transform var(--transition-base);
+}
+
+.color-preview:hover {
+    transform: scale(1.05);
+}
+
+.color-input-wrapper {
+    flex: 1;
+}
+
+.color-input {
+    width: 100%;
+    height: 44px;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    font-family: monospace;
+    text-transform: uppercase;
+}
+
+/* Loading state */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: var(--z-modal);
+}
+
+.loading-overlay.active {
+    display: flex;
+}
+
+.loading-spinner {
+    background-color: white;
+    padding: var(--space-2xl);
+    border-radius: var(--radius-xl);
+    text-align: center;
+}
+
+.spinner {
+    border: 4px solid var(--color-gray-200);
+    border-top: 4px solid var(--color-primary);
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    animation: spin 1s linear infinite;
+    margin: 0 auto var(--space-md);
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Toast notifications */
+.toast {
+    position: fixed;
+    bottom: var(--space-lg);
+    right: var(--space-lg);
+    padding: var(--space-md) var(--space-lg);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    z-index: var(--z-tooltip);
+    animation: slideIn 0.3s ease;
+    max-width: 400px;
+}
+
+.toast.success {
+    background-color: var(--color-success);
+    color: white;
+}
+
+.toast.error {
+    background-color: var(--color-error);
+    color: white;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* Responsive */
+@media (max-width: 767px) {
+    .asset-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .color-picker-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="branding-container">
+    <!-- Header -->
+    <div class="branding-header">
+        <h1>Configuración de Branding</h1>
+        <p>Personaliza la imagen y colores de {{ business.name }}</p>
+    </div>
+
+    <!-- Sección de Assets -->
+    <section class="card branding-section">
+        <div class="card-header">
+            <h2 class="h3">Imágenes y Assets</h2>
+        </div>
+        <div class="card-body">
+            <div class="asset-grid">
+                <!-- Logo Principal -->
+                <div class="asset-upload-card {% if business.logo_url %}has-image{% endif %}" id="logo-card">
+                    {% if business.logo_url %}
+                        <img src="{{ business.logo_url }}" alt="Logo" class="asset-preview" id="logo-preview">
+                    {% else %}
+                        <div class="asset-placeholder">
+                            <i data-lucide="image"></i>
+                        </div>
+                    {% endif %}
+                    <div class="asset-info">
+                        <div class="asset-title">Logo Principal</div>
+                        <div class="asset-specs">512x512px recomendado</div>
+                    </div>
+                    <div class="asset-actions">
+                        <input type="file" id="logo-input" accept="image/*" style="display: none;">
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('logo-input').click()">
+                            <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
+                            Subir
+                        </button>
+                        {% if business.logo_url %}
+                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('logo')">
+                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Logo Pequeño -->
+                <div class="asset-upload-card {% if business.logo_small_url %}has-image{% endif %}" id="logo-small-card">
+                    {% if business.logo_small_url %}
+                        <img src="{{ business.logo_small_url }}" alt="Logo pequeño" class="asset-preview" id="logo-small-preview">
+                    {% else %}
+                        <div class="asset-placeholder">
+                            <i data-lucide="image"></i>
+                        </div>
+                    {% endif %}
+                    <div class="asset-info">
+                        <div class="asset-title">Logo Pequeño</div>
+                        <div class="asset-specs">64x64px para favicon</div>
+                    </div>
+                    <div class="asset-actions">
+                        <input type="file" id="logo-small-input" accept="image/*" style="display: none;">
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('logo-small-input').click()">
+                            <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
+                            Subir
+                        </button>
+                        {% if business.logo_small_url %}
+                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('logo_small')">
+                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Banner -->
+                <div class="asset-upload-card {% if business.banner_image_url %}has-image{% endif %}" id="banner-card">
+                    {% if business.banner_image_url %}
+                        <img src="{{ business.banner_image_url }}" alt="Banner" class="asset-preview" id="banner-preview">
+                    {% else %}
+                        <div class="asset-placeholder">
+                            <i data-lucide="image"></i>
+                        </div>
+                    {% endif %}
+                    <div class="asset-info">
+                        <div class="asset-title">Banner</div>
+                        <div class="asset-specs">1920x400px para headers</div>
+                    </div>
+                    <div class="asset-actions">
+                        <input type="file" id="banner-input" accept="image/*" style="display: none;">
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('banner-input').click()">
+                            <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
+                            Subir
+                        </button>
+                        {% if business.banner_image_url %}
+                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('banner')">
+                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Favicon -->
+                <div class="asset-upload-card {% if business.favicon_url %}has-image{% endif %}" id="favicon-card">
+                    {% if business.favicon_url %}
+                        <img src="{{ business.favicon_url }}" alt="Favicon" class="asset-preview" id="favicon-preview">
+                    {% else %}
+                        <div class="asset-placeholder">
+                            <i data-lucide="image"></i>
+                        </div>
+                    {% endif %}
+                    <div class="asset-info">
+                        <div class="asset-title">Favicon</div>
+                        <div class="asset-specs">32x32px para navegador</div>
+                    </div>
+                    <div class="asset-actions">
+                        <input type="file" id="favicon-input" accept="image/*" style="display: none;">
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('favicon-input').click()">
+                            <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
+                            Subir
+                        </button>
+                        {% if business.favicon_url %}
+                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('favicon')">
+                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección de Colores -->
+    <section class="card branding-section">
+        <div class="card-header">
+            <h2 class="h3">Colores de Marca</h2>
+        </div>
+        <div class="card-body">
+            <form id="colors-form">
+                <div class="color-picker-grid">
+                    <!-- Color Primario -->
+                    <div class="color-picker-item">
+                        <label class="form-label">Color Primario</label>
+                        <div class="color-preview-wrapper">
+                            <div 
+                                class="color-preview" 
+                                id="primary-preview"
+                                style="background-color: {{ business.brand_color_primary or '#3163B4' }};"
+                                onclick="document.getElementById('primary-input').click()">
+                            </div>
+                            <div class="color-input-wrapper">
+                                <input 
+                                    type="color" 
+                                    id="primary-picker" 
+                                    value="{{ business.brand_color_primary or '#3163B4' }}"
+                                    style="position: absolute; opacity: 0; width: 0;">
+                                <input 
+                                    type="text" 
+                                    id="primary-input"
+                                    class="color-input" 
+                                    pattern="^#[0-9A-Fa-f]{6}$"
+                                    value="{{ business.brand_color_primary or '#3163B4' }}"
+                                    placeholder="#3163B4">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Color Secundario -->
+                    <div class="color-picker-item">
+                        <label class="form-label">Color Secundario</label>
+                        <div class="color-preview-wrapper">
+                            <div 
+                                class="color-preview" 
+                                id="secondary-preview"
+                                style="background-color: {{ business.brand_color_secondary or '#5B68DB' }};"
+                                onclick="document.getElementById('secondary-input').click()">
+                            </div>
+                            <div class="color-input-wrapper">
+                                <input 
+                                    type="color" 
+                                    id="secondary-picker" 
+                                    value="{{ business.brand_color_secondary or '#5B68DB' }}"
+                                    style="position: absolute; opacity: 0; width: 0;">
+                                <input 
+                                    type="text" 
+                                    id="secondary-input"
+                                    class="color-input" 
+                                    pattern="^#[0-9A-Fa-f]{6}$"
+                                    value="{{ business.brand_color_secondary or '#5B68DB' }}"
+                                    placeholder="#5B68DB">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Color de Acento -->
+                    <div class="color-picker-item">
+                        <label class="form-label">Color de Acento</label>
+                        <div class="color-preview-wrapper">
+                            <div 
+                                class="color-preview" 
+                                id="accent-preview"
+                                style="background-color: {{ business.brand_color_accent or '#38A8D3' }};"
+                                onclick="document.getElementById('accent-input').click()">
+                            </div>
+                            <div class="color-input-wrapper">
+                                <input 
+                                    type="color" 
+                                    id="accent-picker" 
+                                    value="{{ business.brand_color_accent or '#38A8D3' }}"
+                                    style="position: absolute; opacity: 0; width: 0;">
+                                <input 
+                                    type="text" 
+                                    id="accent-input"
+                                    class="color-input" 
+                                    pattern="^#[0-9A-Fa-f]{6}$"
+                                    value="{{ business.brand_color_accent or '#38A8D3' }}"
+                                    placeholder="#38A8D3">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: var(--space-lg);">
+                    <button type="submit" class="btn btn-primary">
+                        <i data-lucide="save" style="width: 20px; height: 20px;"></i>
+                        Guardar Colores
+                    </button>
+                    <button type="button" class="btn btn-ghost" onclick="resetColors()">
+                        Restaurar Predeterminados
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner">
+        <div class="spinner"></div>
+        <p>Procesando...</p>
+    </div>
+</div>
+
+<script>
+const businessId = {{ business.id }};
+
+// Setup de inputs de archivos
+['logo', 'logo-small', 'banner', 'favicon'].forEach(type => {
+    const input = document.getElementById(`${type}-input`);
+    if (input) {
+        input.addEventListener('change', (e) => uploadAsset(type, e.target.files[0]));
+    }
+});
+
+// Sincronizar color pickers con inputs de texto
+['primary', 'secondary', 'accent'].forEach(color => {
+    const picker = document.getElementById(`${color}-picker`);
+    const input = document.getElementById(`${color}-input`);
+    const preview = document.getElementById(`${color}-preview`);
+    
+    picker.addEventListener('input', (e) => {
+        input.value = e.target.value.toUpperCase();
+        preview.style.backgroundColor = e.target.value;
+    });
+    
+    input.addEventListener('input', (e) => {
+        const value = e.target.value;
+        if (/^#[0-9A-Fa-f]{6}$/.test(value)) {
+            picker.value = value;
+            preview.style.backgroundColor = value;
+        }
+    });
+    
+    input.addEventListener('click', () => picker.click());
+});
+
+// Upload de assets
+async function uploadAsset(type, file) {
+    if (!file) return;
+    
+    const typeMap = {
+        'logo': 'logo',
+        'logo-small': 'logo-small',
+        'banner': 'banner',
+        'favicon': 'favicon'
+    };
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    showLoading();
+    
+    try {
+        const response = await fetch(`/api/v1/businesses/${businessId}/assets/${typeMap[type]}`, {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            showToast('Asset subido exitosamente', 'success');
+            // Actualizar preview
+            updateAssetPreview(type, data.url);
+        } else {
+            showToast(data.detail || 'Error subiendo asset', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+        console.error(error);
+    } finally {
+        hideLoading();
+    }
+}
+
+// Eliminar asset
+async function deleteAsset(type) {
+    if (!confirm('¿Eliminar este asset?')) return;
+    
+    const typeMap = {
+        'logo': 'logo',
+        'logo_small': 'logo_small',
+        'banner': 'banner',
+        'favicon': 'favicon'
+    };
+    
+    showLoading();
+    
+    try {
+        const response = await fetch(`/api/v1/businesses/${businessId}/assets/${typeMap[type]}`, {
+            method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            showToast('Asset eliminado exitosamente', 'success');
+            // Remover preview
+            updateAssetPreview(type.replace('_', '-'), null);
+        } else {
+            showToast(data.detail || 'Error eliminando asset', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+        console.error(error);
+    } finally {
+        hideLoading();
+    }
+}
+
+// Actualizar preview de asset
+function updateAssetPreview(type, url) {
+    const card = document.getElementById(`${type}-card`);
+    const preview = document.getElementById(`${type}-preview`);
+    
+    if (url) {
+        if (preview) {
+            preview.src = url;
+        } else {
+            const placeholder = card.querySelector('.asset-placeholder');
+            if (placeholder) {
+                placeholder.outerHTML = `<img src="${url}" alt="${type}" class="asset-preview" id="${type}-preview">`;
+            }
+        }
+        card.classList.add('has-image');
+    } else {
+        if (preview) {
+            preview.outerHTML = `<div class="asset-placeholder"><i data-lucide="image"></i></div>`;
+        }
+        card.classList.remove('has-image');
+    }
+    
+    // Reinitialize Lucide icons
+    lucide.createIcons();
+    
+    // Reload page to show delete button or not
+    setTimeout(() => location.reload(), 1000);
+}
+
+// Guardar colores
+document.getElementById('colors-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const colors = {
+        brand_color_primary: document.getElementById('primary-input').value,
+        brand_color_secondary: document.getElementById('secondary-input').value,
+        brand_color_accent: document.getElementById('accent-input').value
+    };
+    
+    showLoading();
+    
+    try {
+        const response = await fetch(`/api/v1/businesses/${businessId}/branding`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(colors)
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            showToast('Colores guardados exitosamente', 'success');
+        } else {
+            showToast(data.detail || 'Error guardando colores', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+        console.error(error);
+    } finally {
+        hideLoading();
+    }
+});
+
+// Restaurar colores predeterminados
+function resetColors() {
+    document.getElementById('primary-input').value = '#3163B4';
+    document.getElementById('secondary-input').value = '#5B68DB';
+    document.getElementById('accent-input').value = '#38A8D3';
+    
+    document.getElementById('primary-picker').value = '#3163B4';
+    document.getElementById('secondary-picker').value = '#5B68DB';
+    document.getElementById('accent-picker').value = '#38A8D3';
+    
+    document.getElementById('primary-preview').style.backgroundColor = '#3163B4';
+    document.getElementById('secondary-preview').style.backgroundColor = '#5B68DB';
+    document.getElementById('accent-preview').style.backgroundColor = '#38A8D3';
+}
+
+// Loading overlay
+function showLoading() {
+    document.getElementById('loading-overlay').classList.add('active');
+}
+
+function hideLoading() {
+    document.getElementById('loading-overlay').classList.remove('active');
+}
+
+// Toast notifications
+function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}
