@@ -1,5 +1,6 @@
 from .auth import router as auth_router
 from .business import router as business_router
+from .business_assets import router as business_assets_router
 from .product_management import router as product_router
 from .service_management import router as service_router
 from .appointments import router as appointments_router
@@ -15,7 +16,8 @@ from .employee_slots import router as employee_slots_router
 
 __all__ = [
     "auth_router",
-    "business_router", 
+    "business_router",
+    "business_assets_router",
     "product_router",
     "service_router",
     "appointments_router",

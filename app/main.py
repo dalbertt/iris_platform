@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.endpoints import (
-    business, product_management, service_management, rag_testing, 
+    business, business_assets, product_management, service_management, rag_testing, 
     telegram_bot, telegram_webhook, orders, health, webapp, manychat, 
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
     employees, employee_services, employee_slots, metadata, webapp_chat
@@ -60,6 +60,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1", tags=["authentication"])
 app.include_router(admin.router, prefix="/api/v1", tags=["admin"])
 app.include_router(business.router, prefix="/api/v1")
+app.include_router(business_assets.router, prefix="/api/v1")  # 🎨 UI Redesign - Assets
 app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(service_management.router, prefix="/api/v1")
 app.include_router(rag_testing.router, prefix="/api/v1")

@@ -568,3 +568,37 @@
 .nav-mobile {
   animation: nav-slide-up 0.3s ease-out;
 }
+
+/* ===== BUSINESS LOGO STYLES (Fase 3: Sistema de Imágenes) ===== */
+
+.header-logo-img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.header-logo-fallback {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-xl);
+  color: white;
+  text-transform: uppercase;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 767px) {
+  .header-actions .btn span {
+    display: none; /* Ocultar texto en mobile */
+  }
+}
