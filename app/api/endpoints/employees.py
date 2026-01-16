@@ -3,10 +3,14 @@ Endpoints REST para gestión de empleados (Employee)
 CRUD completo para administración de personal del negocio
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import logging
+import os
+from pathlib import Path
+import shutil
+from datetime import datetime
 
 from ...database import get_database
 from ...models.employee import Employee, EmployeeStatus
@@ -17,6 +21,11 @@ from ...schemas.employee import (
 from ...services.rag_service import sync_employee_to_rag, remove_employee_from_rag
 
 _logger = logging.getLogger(__name__)
+
+# Configuración para upload de avatars
+UPLOAD_DIR = Path("app/static/uploads/avatars")
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
@@ -271,3 +280,91 @@ def activate_employee(
         # No fallar el request si la sincronización falla
     
     return employee
+
+
+@router.post("/{employee_id}/avatar", response_model=EmployeeResponse)
+async def upload_employee_avatar(
+    employee_id: int,
+    file: UploadFile = File(...),
+    business_id: Optional[int] = None,
+    db: Session = Depends(get_database)
+):
+    """
+    Subir avatar para un empleado.
+    
+    - **employee_id**: ID del empleado
+    - **file**: Imagen del avatar (jpg, jpeg, png, webp, máx 5MB)
+    - **business_id**: (Opcional) Validar que pertenece al negocio
+    """
+    
+    # Validar que el empleado existe
+    query = db.query(Employee).filter(Employee.id == employee_id)
+    
+    if business_id:
+        query = query.filter(Employee.business_id == business_id)
+    
+    employee = query.first()
+    
+    if not employee:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Empleado {employee_id} no encontrado"
+        )
+    
+    # Validar extensión del archivo
+    file_ext = Path(file.filename).suffix.lower()
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Formato de archivo no permitido. Use: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Crear directorio para el negocio si no existe
+    business_dir = UPLOAD_DIR / str(employee.business_id)
+    business_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Generar nombre de archivo: {employee_id}_avatar{ext}
+    filename = f"{employee_id}_avatar{file_ext}"
+    file_path = business_dir / filename
+    
+    try:
+        # Leer contenido del archivo
+        contents = await file.read()
+        
+        # Validar tamaño
+        if len(contents) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Archivo muy grande. Máximo: {MAX_FILE_SIZE / (1024 * 1024):.1f}MB"
+            )
+        
+        # Guardar archivo
+        with open(file_path, "wb") as f:
+            f.write(contents)
+        
+        # Actualizar URL del avatar en base de datos
+        # URL relativa desde static: /static/uploads/avatars/{business_id}/{filename}
+        avatar_url = f"/static/uploads/avatars/{employee.business_id}/{filename}"
+        employee.avatar_url = avatar_url
+        
+        db.commit()
+        db.refresh(employee)
+        
+        _logger.info(f"✅ Avatar subido para empleado {employee_id}: {avatar_url}")
+        
+        # Re-sincronizar empleado al RAG con nueva imagen
+        try:
+            sync_employee_to_rag(employee, db)
+        except Exception as e:
+            _logger.error(f"Error sincronizando empleado al RAG: {e}")
+        
+        return employee
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        _logger.error(f"Error al subir avatar: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error al procesar el archivo"
+        )
