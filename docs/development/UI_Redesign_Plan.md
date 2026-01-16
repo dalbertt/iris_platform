@@ -1274,21 +1274,21 @@ strong, .font-semibold {
 - [ ] Navegación mobile-first
 - [ ] Animaciones sutiles
 
-#### 4.2 Dashboard de Citas (`appointments/dashboard.html`)
-- [ ] Header con banner del negocio
-- [ ] Stats cards con nuevo diseño
-- [ ] Tabla responsive (cards en mobile)
-- [ ] Calendario mejorado visualmente
+#### 4.2 Gestión de Servicios (`services/manage.html`)
+- [ ] Modal de creación/edición mejorado
+- [ ] Lista de servicios con cards
+- [ ] Filtros y búsqueda visual
 
 #### 4.3 Dashboard de Empleados (`employees/dashboard.html`)
 - [ ] Aplicar nuevos componentes
 - [ ] Cards de empleados con fotos
 - [ ] Grid responsive
 
-#### 4.4 Gestión de Servicios (`services/manage.html`)
-- [ ] Modal de creación/edición mejorado
-- [ ] Lista de servicios con cards
-- [ ] Filtros y búsqueda visual
+#### 4.4 Dashboard de Citas (`appointments/dashboard.html`)
+- [ ] Header con banner del negocio
+- [ ] Stats cards con nuevo diseño
+- [ ] Tabla responsive (cards en mobile)
+- [ ] Calendario mejorado visualmente
 
 **Tiempo estimado**: 5-6 días  
 **Criterio de éxito**: Páginas principales modernas y responsive
