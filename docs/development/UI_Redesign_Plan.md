@@ -1265,32 +1265,45 @@ strong, .font-semibold {
 
 ---
 
-### Fase 4: Rediseño de Páginas Principales (Prioridad Media)
+### Fase 4: Rediseño de Páginas Principales (Prioridad Media) 🔄 EN PROGRESO
 **Objetivo**: Aplicar nuevo diseño a interfaces principales
 
-#### 4.1 Página de Inicio (`webapp/index.html`)
-- [ ] Rediseñar con grid de cards moderno
-- [ ] Logo del negocio prominente
-- [ ] Navegación mobile-first
-- [ ] Animaciones sutiles
+#### 4.1 Página de Inicio (`webapp/index.html`) ✅
+- [x] Rediseñar con grid de cards moderno
+- [x] Logo del negocio prominente
+- [x] Navegación mobile-first
+- [x] Animaciones sutiles
 
-#### 4.2 Gestión de Servicios (`services/manage.html`)
-- [ ] Modal de creación/edición mejorado
-- [ ] Lista de servicios con cards
-- [ ] Filtros y búsqueda visual
+#### 4.2 Gestión de Servicios (`services/manage.html`) ✅
+- [x] Modal de creación/edición mejorado
+- [x] Lista de servicios con cards
+- [x] Filtros y búsqueda visual
 
-#### 4.3 Dashboard de Empleados (`employees/dashboard.html`)
-- [ ] Aplicar nuevos componentes
-- [ ] Cards de empleados con fotos
-- [ ] Grid responsive
+#### 4.3 Dashboard de Empleados (`employees/dashboard.html`) ✅
+- [x] Aplicar nuevos componentes
+- [x] Cards de empleados con fotos
+- [x] Grid responsive
 
-#### 4.4 Dashboard de Citas (`appointments/dashboard.html`)
+#### 4.4 Formulario de Empleados (`employees/form.html`) ✅ NUEVO
+- [x] Rediseño completo con Lab406 design system
+- [x] Sistema de tabs navegables (Datos Básicos / Servicios / Horario)
+- [x] Sistema de avatar upload completo con validación
+- [x] Almacenamiento local en `static/uploads/avatars/{business_id}/`
+- [x] Preview en tiempo real de avatars
+- [x] Validación client-side (tipo, tamaño, formato)
+- [x] Estados visuales: activo/inactivo con toggle
+- [x] Form responsive y mobile-first
+- [x] Eliminación de campos innecesarios (bio, buffer_time)
+- [x] Endpoint backend: `POST /api/v1/employees/{id}/avatar`
+
+#### 4.5 Dashboard de Citas (`appointments/dashboard.html`) ⏳
 - [ ] Header con banner del negocio
 - [ ] Stats cards con nuevo diseño
 - [ ] Tabla responsive (cards en mobile)
 - [ ] Calendario mejorado visualmente
 
 **Tiempo estimado**: 5-6 días  
+**Tiempo real**: 4 días (en progreso)  
 **Criterio de éxito**: Páginas principales modernas y responsive
 
 ---
@@ -1298,19 +1311,29 @@ strong, .font-semibold {
 ### Fase 5: Páginas Secundarias (Prioridad Media-Baja)
 **Objetivo**: Completar rediseño de resto de interfaces
 
-#### 5.1 Knowledge Base
+#### 5.1 Servicios de Empleados (`employees/services.html`) ⏳
+- [ ] Rediseñar interfaz de asignación de servicios
+- [ ] Aplicar Lab406 design system
+- [ ] Mejorar UX de selección de servicios
+
+#### 5.2 Horarios de Empleados (`employees/schedule.html`) ⏳
+- [ ] Rediseñar configuración de horarios
+- [ ] Agregar buffer_time_minutes aquí (movido desde form)
+- [ ] Interfaz de horarios visual y clara
+
+#### 5.3 Knowledge Base
 - [ ] `knowledge/dashboard.html`
 - [ ] `knowledge/form.html`
 
-#### 5.2 Configuración de Negocio
+#### 5.4 Configuración de Negocio
 - [ ] `business/settings.html`
 - [ ] Tabs para organizar configuraciones
 
-#### 5.3 Authentication
+#### 5.5 Authentication
 - [ ] `auth/login.html`
 - [ ] `auth/callback.html`
 
-**Tiempo estimado**: 3-4 días  
+**Tiempo estimado**: 4-5 días  
 **Criterio de éxito**: Toda la plataforma con diseño consistente
 
 ---
@@ -1700,7 +1723,27 @@ strong, .font-semibold {
 - Completar Fase 2 y Fase 3
 - Rediseñar página principal (`index.html`)
 - Testing en dispositivos reales
+4 - 16 Enero 2026
+- ✅ **Rediseño de Formulario de Empleados Completado**
+- Template `employees/form.html` completamente rediseñado con Lab406
+- Sistema de tabs navegables implementado (Datos Básicos / Servicios / Horario)
+- Sistema completo de avatar upload:
+  - Backend: `POST /api/v1/employees/{id}/avatar`
+  - Almacenamiento local: `static/uploads/avatars/{business_id}/{employee_id}_avatar.{ext}`
+  - Validación completa: tipos (JPG, PNG, WEBP), tamaño (5MB max), dimensiones
+  - Preview en tiempo real con FileReader
+  - Botón de upload separado del formulario principal
+- Mejoras UX:
+  - Eliminados campos innecesarios: bio (interno), buffer_time (movido a schedule)
+  - Toggle visual para estado activo/inactivo
+  - Validación client-side con feedback visual
+  - Sistema de alertas Lab406
+  - Loading states claros
+- Responsive mobile-first completo
+- form.html antiguo eliminado, form_v2.html renombrado y en producción
+- Consistencia con resto de la plataforma (usa mismo patrón que dashboard_v2.html)
 
+### Versión 1.
 ### Primer Mes
 - Completar Fases 4 y 5
 - Optimizaciones de performance
@@ -1755,8 +1798,14 @@ strong, .font-semibold {
 - Componentes core definidos
 - Estrategia mobile-first establecida
 - Sistema de imágenes de negocio planificado
-
----
+En Progreso - 85% completado)
+  - ✅ webapp/index.html (13 Ene 2026)
+  - ✅ services/manage.html (13 Ene 2026)
+  - ✅ employees/dashboard.html (14 Ene 2026)
+  - ✅ employees/form.html (16 Ene 2026)
+  - ⏳ appointments/dashboard.html (Próximo)
+- ⏳ **Fase 5**: Páginas Secundarias (Pendiente)
+  - employees/services.html y employees/schedule.html son prioridad
 
 ## ✅ Aprobación
 
