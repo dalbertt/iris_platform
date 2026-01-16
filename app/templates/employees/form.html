@@ -4,56 +4,110 @@
 
 {% block head %}
 <style>
+/* ===== ESTILOS ESPECÍFICOS PARA FORMULARIO DE EMPLEADOS ===== */
+/* Usando sistema de diseño Lab406 con variables CSS */
+
 .form-container {
-    max-width: 800px;
+    max-width: 900px;
     margin: 0 auto;
-    padding: 20px;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    padding: var(--space-xl) var(--space-lg);
 }
 
-.header-section {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    padding: 30px;
-    border-radius: 12px;
-    margin-bottom: 30px;
+/* Header Section */
+.form-header {
+    margin-bottom: var(--space-2xl);
     text-align: center;
 }
 
-.header-section h1 {
-    margin: 0 0 10px 0;
-    font-size: 2em;
+.form-header h1 {
+    margin-bottom: var(--space-sm);
 }
 
-.header-section p {
-    margin: 0;
-    opacity: 0.9;
+.form-subtitle {
+    color: var(--color-gray-600);
+    font-size: var(--font-size-lg);
 }
 
+/* Navigation Tabs - Solo en modo EDIT */
+.nav-tabs {
+    display: flex;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-2xl);
+    border-bottom: 2px solid var(--color-gray-200);
+    overflow-x: auto;
+}
+
+.nav-tab {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-md) var(--space-lg);
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: var(--color-gray-600);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all var(--transition-fast);
+}
+
+.nav-tab:hover {
+    color: var(--color-primary);
+    background: var(--color-gray-50);
+}
+
+.nav-tab.active {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+}
+
+.nav-tab i {
+    width: 20px;
+    height: 20px;
+}
+
+/* Form Card */
 .form-card {
-    background: white;
-    padding: 30px;
-    border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: var(--space-2xl);
 }
 
+/* Form Sections */
 .form-section {
-    margin-bottom: 30px;
+    margin-bottom: var(--space-2xl);
+}
+
+.form-section:last-of-type {
+    margin-bottom: 0;
 }
 
 .section-title {
-    font-size: 1.2em;
-    font-weight: 600;
-    color: #333;
-    margin-bottom: 20px;
-    padding-bottom: 10px;
-    border-bottom: 2px solid #f0f0f0;
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+    margin-bottom: var(--space-lg);
+    padding-bottom: var(--space-sm);
+    border-bottom: 2px solid var(--color-gray-100);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
 }
 
+.section-title i {
+    width: 24px;
+    height: 24px;
+    color: var(--color-primary);
+}
+
+/* Form Grid */
 .form-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-lg);
 }
 
 .form-group {
@@ -65,147 +119,254 @@
     grid-column: 1 / -1;
 }
 
-.form-group label {
-    font-weight: 500;
-    margin-bottom: 8px;
-    color: #333;
-    font-size: 0.95em;
-}
-
-.form-group label .required {
-    color: #f56565;
-}
-
-.form-group input,
-.form-group select,
-.form-group textarea {
-    padding: 12px;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    font-size: 1em;
-    transition: border-color 0.2s;
-}
-
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
-    outline: none;
-    border-color: #667eea;
-    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-}
-
-.form-group textarea {
-    resize: vertical;
-    min-height: 100px;
-    font-family: inherit;
-}
-
-.form-group small {
-    margin-top: 6px;
-    color: #666;
-    font-size: 0.85em;
-}
-
-.error-message {
-    color: #f56565;
-    font-size: 0.85em;
-    margin-top: 6px;
-    display: none;
-}
-
-.form-group.error input,
-.form-group.error select,
-.form-group.error textarea {
-    border-color: #f56565;
-}
-
-.form-group.error .error-message {
-    display: block;
-}
-
-/* Avatar selector */
-.avatar-selector {
+/* Avatar Section */
+.avatar-section {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 15px;
+    gap: var(--space-md);
+    padding: var(--space-xl);
+    background: var(--color-gray-50);
+    border-radius: var(--radius-lg);
+}
+
+.avatar-preview-container {
+    position: relative;
 }
 
 .avatar-preview {
     width: 120px;
     height: 120px;
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     object-fit: cover;
-    border: 4px solid #e2e8f0;
+    border: 4px solid var(--color-white);
+    box-shadow: var(--shadow-lg);
 }
 
-.avatar-input {
+.avatar-upload-note {
+    text-align: center;
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
+    max-width: 400px;
+}
+
+.avatar-upload-note .warning {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    background: var(--color-warning-light);
+    border-radius: var(--radius-md);
+    margin-top: var(--space-sm);
+    font-size: var(--font-size-xs);
+}
+
+.avatar-upload-note .warning i {
+    width: 16px;
+    height: 16px;
+    color: var(--color-warning);
+}
+
+.avatar-upload-note .success {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    background: var(--color-success-light);
+    border-radius: var(--radius-md);
+    margin-top: var(--space-sm);
+    font-size: var(--font-size-xs);
+}
+
+.avatar-upload-note .success i {
+    width: 16px;
+    height: 16px;
+    color: var(--color-success);
+}
+
+/* File Input Styling */
+input[type="file"].form-input {
+    padding: var(--space-sm);
+    cursor: pointer;
+}
+
+input[type="file"].form-input::file-selector-button {
+    padding: var(--space-xs) var(--space-md);
+    margin-right: var(--space-sm);
+    background: var(--color-gray-100);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+input[type="file"].form-input::file-selector-button:hover {
+    background: var(--color-gray-200);
+}
+
+/* Form Inputs */
+.form-label {
+    font-weight: var(--font-weight-medium);
+    margin-bottom: var(--space-xs);
+    color: var(--color-gray-700);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.form-label .required {
+    color: var(--color-error);
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+    padding: var(--space-sm);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-base);
+    transition: all var(--transition-fast);
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
+}
+
+.form-input::placeholder {
+    color: var(--color-gray-400);
+}
+
+.form-helper {
+    margin-top: var(--space-xs);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
+}
+
+/* Validation States */
+.form-group.error .form-input,
+.form-group.error .form-select {
+    border-color: var(--color-error);
+}
+
+.form-group.error .error-message {
+    display: block;
+    margin-top: var(--space-xs);
+    font-size: var(--font-size-sm);
+    color: var(--color-error);
+}
+
+.error-message {
     display: none;
 }
 
-.avatar-btn {
-    padding: 10px 20px;
-    background: #667eea;
-    color: white;
-    border: none;
-    border-radius: 8px;
+/* Status Toggle - Solo en modo EDIT */
+.status-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    padding: var(--space-md);
+    background: var(--color-gray-50);
+    border-radius: var(--radius-md);
+}
+
+.toggle-switch {
+    position: relative;
+    width: 48px;
+    height: 24px;
+    background: var(--color-gray-400);
+    border-radius: var(--radius-full);
     cursor: pointer;
-    font-size: 0.95em;
-    transition: background 0.2s;
+    transition: background var(--transition-fast);
 }
 
-.avatar-btn:hover {
-    background: #5568d3;
+.toggle-switch.active {
+    background: var(--color-success);
 }
 
-/* Botones de acción */
+.toggle-slider {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    background: var(--color-white);
+    border-radius: var(--radius-full);
+    transition: transform var(--transition-fast);
+}
+
+.toggle-switch.active .toggle-slider {
+    transform: translateX(24px);
+}
+
+.toggle-label {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-gray-700);
+}
+
+.toggle-status {
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
+}
+
+/* Form Actions */
 .form-actions {
     display: flex;
-    gap: 15px;
+    gap: var(--space-md);
     justify-content: flex-end;
-    margin-top: 30px;
-    padding-top: 20px;
-    border-top: 2px solid #f0f0f0;
+    padding-top: var(--space-xl);
+    border-top: 2px solid var(--color-gray-100);
+    margin-top: var(--space-2xl);
 }
 
-.btn {
-    padding: 12px 24px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 1em;
-    transition: all 0.3s ease;
-    text-decoration: none;
-    display: inline-block;
+/* Alert Messages */
+.alert-container {
+    position: fixed;
+    top: var(--space-lg);
+    right: var(--space-lg);
+    z-index: var(--z-tooltip);
+    max-width: 400px;
 }
 
-.btn-primary {
-    background: #667eea;
-    color: white;
-    font-weight: 600;
+.alert {
+    padding: var(--space-md);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-sm);
+    font-weight: var(--font-weight-medium);
+    box-shadow: var(--shadow-lg);
+    animation: slideInRight var(--transition-base);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
 }
 
-.btn-primary:hover {
-    background: #5568d3;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+.alert.success {
+    background: var(--color-success);
+    color: var(--color-white);
 }
 
-.btn-primary:disabled {
-    background: #cbd5e0;
-    cursor: not-allowed;
-    transform: none;
+.alert.error {
+    background: var(--color-error);
+    color: var(--color-white);
 }
 
-.btn-secondary {
-    background: #e2e8f0;
-    color: #4a5568;
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
-.btn-secondary:hover {
-    background: #cbd5e0;
-}
-
+/* Loading Modal */
 .loading-overlay {
     display: none;
     position: fixed;
@@ -213,50 +374,70 @@
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0,0,0,0.5);
-    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: var(--z-modal);
     align-items: center;
-    z-index: 1000;
+    justify-content: center;
 }
 
-.loading-overlay.show {
+.loading-overlay.is-open {
     display: flex;
 }
 
 .loading-content {
-    background: white;
-    padding: 30px;
-    border-radius: 12px;
+    background: var(--color-white);
+    padding: var(--space-2xl);
+    border-radius: var(--radius-lg);
     text-align: center;
+    box-shadow: var(--shadow-2xl);
 }
 
-.spinner {
-    border: 3px solid #f3f3f3;
-    border-top: 3px solid #667eea;
-    border-radius: 50%;
+.loading-spinner {
     width: 50px;
     height: 50px;
-    animation: spin 1s linear infinite;
-    margin: 0 auto 20px;
+    border: 4px solid var(--color-gray-200);
+    border-top-color: var(--color-primary);
+    border-radius: var(--radius-full);
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto var(--space-md);
 }
 
 @keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    to { transform: rotate(360deg); }
 }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
+    .form-container {
+        padding: var(--space-lg) var(--space-md);
+    }
+
+    .form-card {
+        padding: var(--space-lg);
+    }
+
     .form-grid {
         grid-template-columns: 1fr;
     }
-    
+
     .form-actions {
-        flex-direction: column;
+        flex-direction: column-reverse;
     }
-    
-    .btn {
+
+    .form-actions .btn {
         width: 100%;
+    }
+
+    .nav-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .alert-container {
+        left: var(--space-md);
+        right: var(--space-md);
+        max-width: none;
     }
 }
 </style>
@@ -265,124 +446,219 @@
 {% block content %}
 <div class="form-container">
     <!-- Header -->
-    <div class="header-section">
-        <h1>{{ '✏️ Editar Empleado' if mode == 'edit' else '➕ Nuevo Empleado' }}</h1>
-        <p>{{ 'Actualiza la información del empleado' if mode == 'edit' else 'Completa los datos del nuevo miembro del equipo' }}</p>
+    <div class="form-header">
+        <h1>{{ 'Editar Empleado' if mode == 'edit' else 'Nuevo Empleado' }}</h1>
+        <p class="form-subtitle">{{ 'Actualiza la información del empleado' if mode == 'edit' else 'Completa los datos del nuevo miembro del equipo' }}</p>
     </div>
+
+    <!-- Navigation Tabs - Solo en modo EDIT -->
+    {% if mode == 'edit' %}
+    <nav class="nav-tabs">
+        <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="nav-tab active">
+            <i data-lucide="user"></i>
+            <span>Datos Básicos</span>
+        </a>
+        <a href="/webapp/employees/{{ employee.id }}/services" class="nav-tab">
+            <i data-lucide="briefcase"></i>
+            <span>Servicios</span>
+        </a>
+        <a href="/webapp/employees/{{ employee.id }}/schedule" class="nav-tab">
+            <i data-lucide="calendar"></i>
+            <span>Horario</span>
+        </a>
+    </nav>
+    {% endif %}
 
     <!-- Formulario -->
     <div class="form-card">
         <form id="employee-form">
-            <!-- Información Básica -->
+            <!-- Sección 1: Información Personal -->
             <div class="form-section">
-                <h3 class="section-title">📋 Información Básica</h3>
+                <h3 class="section-title">
+                    <i data-lucide="user"></i>
+                    Información Personal
+                </h3>
                 
                 <div class="form-grid">
+                    <!-- Avatar -->
                     <div class="form-group full-width">
-                        <label>Avatar</label>
-                        <div class="avatar-selector">
-                            <img id="avatar-preview" 
-                                 src="${getAvatarUrl(employee.avatar_url)}" 
-                                 alt="Avatar" 
-                                 class="avatar-preview">
-                            <input type="file" id="avatar-input" class="avatar-input" accept="image/*" onchange="previewAvatar(event)">
-                            <button type="button" class="avatar-btn" onclick="document.getElementById('avatar-input').click()">
-                                📷 Cambiar Foto
+                        <div class="avatar-section">
+                            <div class="avatar-preview-container">
+                                <img id="avatar-preview" 
+                                     src="{{ employee.avatar_url if employee and employee.avatar_url else '/static/img/default-avatar.png' }}" 
+                                     alt="Avatar" 
+                                     class="avatar-preview">
+                            </div>
+                            
+                            <div class="form-group" style="max-width: 400px; width: 100%;">
+                                <label class="form-label" for="avatar-file">
+                                    <i data-lucide="upload"></i>
+                                    Subir Avatar
+                                </label>
+                                <input type="file" 
+                                       id="avatar-file" 
+                                       name="avatar" 
+                                       class="form-input"
+                                       accept="image/jpeg,image/jpg,image/png,image/webp"
+                                       onchange="handleAvatarFileSelect(event)">
+                                <span class="form-helper">JPG, PNG o WEBP. Máximo 5MB</span>
+                            </div>
+                            
+                            {% if mode == 'edit' %}
+                            <button type="button" 
+                                    id="upload-avatar-btn" 
+                                    class="btn btn-secondary"
+                                    onclick="uploadAvatar()"
+                                    disabled>
+                                <i data-lucide="upload"></i>
+                                Guardar Avatar
                             </button>
-                            <input type="hidden" id="avatar-url" name="avatar_url" value="{{ employee.avatar_url if employee else '' }}">
+                            {% endif %}
+                            
+                            <div class="avatar-upload-note">
+                                <div class="success">
+                                    <i data-lucide="check-circle"></i>
+                                    <span>{{ 'Selecciona un archivo y haz clic en "Guardar Avatar"' if mode == 'edit' else 'Primero crea el empleado, luego podrás subir su avatar' }}</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     
+                    <!-- Nombre -->
                     <div class="form-group">
-                        <label for="first-name">Nombre <span class="required">*</span></label>
-                        <input type="text" id="first-name" name="first_name" required 
+                        <label class="form-label" for="first-name">
+                            Nombre <span class="required">*</span>
+                        </label>
+                        <input type="text" 
+                               id="first-name" 
+                               name="first_name" 
+                               class="form-input"
                                value="{{ employee.first_name if employee else '' }}"
-                               placeholder="Ej: María">
+                               placeholder="Ej: María"
+                               required>
                         <span class="error-message">El nombre es requerido</span>
                     </div>
                     
+                    <!-- Apellido -->
                     <div class="form-group">
-                        <label for="last-name">Apellido <span class="required">*</span></label>
-                        <input type="text" id="last-name" name="last_name" required 
+                        <label class="form-label" for="last-name">
+                            Apellido <span class="required">*</span>
+                        </label>
+                        <input type="text" 
+                               id="last-name" 
+                               name="last_name" 
+                               class="form-input"
                                value="{{ employee.last_name if employee else '' }}"
-                               placeholder="Ej: García">
+                               placeholder="Ej: García"
+                               required>
                         <span class="error-message">El apellido es requerido</span>
                     </div>
                     
+                    <!-- Email -->
                     <div class="form-group">
-                        <label for="email">Email</label>
-                        <input type="email" id="email" name="email" 
+                        <label class="form-label" for="email">Email</label>
+                        <input type="email" 
+                               id="email" 
+                               name="email" 
+                               class="form-input"
                                value="{{ employee.email if employee else '' }}"
                                placeholder="ejemplo@correo.com">
-                        <small>Opcional - Para notificaciones</small>
+                        <span class="form-helper">Opcional - Para notificaciones internas</span>
                     </div>
                     
+                    <!-- Teléfono -->
                     <div class="form-group">
-                        <label for="phone">Teléfono</label>
-                        <input type="tel" id="phone" name="phone" 
+                        <label class="form-label" for="phone">Teléfono</label>
+                        <input type="tel" 
+                               id="phone" 
+                               name="phone" 
+                               class="form-input"
                                value="{{ employee.phone if employee else '' }}"
                                placeholder="+54 9 11 1234-5678">
+                        <span class="form-helper">Opcional - Contacto directo</span>
                     </div>
-                    
+                </div>
+            </div>
+
+            <!-- Sección 2: Información Laboral -->
+            <div class="form-section">
+                <h3 class="section-title">
+                    <i data-lucide="briefcase"></i>
+                    Información Laboral
+                </h3>
+                
+                <div class="form-grid">
+                    <!-- Rol -->
                     <div class="form-group">
-                        <label for="role">Rol <span class="required">*</span></label>
-                        <select id="role" name="role" required>
+                        <label class="form-label" for="role">
+                            Rol <span class="required">*</span>
+                        </label>
+                        <select id="role" name="role" class="form-select" required>
                             <option value="">Selecciona un rol...</option>
-                            <!-- Las opciones se cargan dinámicamente desde el endpoint de metadata -->
+                            <!-- Opciones se cargan dinámicamente desde metadata API -->
                         </select>
                         <span class="error-message">Debes seleccionar un rol</span>
                     </div>
-                </div>
-            </div>
-
-            <!-- Información Profesional -->
-            <div class="form-section">
-                <h3 class="section-title">💼 Información Profesional</h3>
-                
-                <div class="form-grid">
-                    <div class="form-group full-width">
-                        <label for="specialization">Especialización</label>
-                        <input type="text" id="specialization" name="specialization" 
-                               value="{{ employee.specialization if employee else '' }}"
-                               placeholder="Ej: Corte y Color, Manicura, Masajes">
-                        <small>Área de experticia principal</small>
-                    </div>
                     
-                    <div class="form-group full-width">
-                        <label for="bio">Biografía</label>
-                        <textarea id="bio" name="bio" 
-                                  placeholder="Describe la experiencia y habilidades del empleado...">{{ employee.bio if employee else '' }}</textarea>
-                        <small>Se mostrará en el perfil público</small>
-                    </div>
-                    
+                    <!-- Especialización -->
                     <div class="form-group">
-                        <label for="buffer_time_minutes">Tiempo de Buffer (minutos)</label>
-                        <input type="number" id="buffer_time_minutes" name="buffer_time_minutes" 
-                               min="0" step="5"
-                               value="{{ employee.buffer_time_minutes if employee else 0 }}"
-                               placeholder="0">
-                        <small>Tiempo entre citas para preparación</small>
+                        <label class="form-label" for="specialization">Especialización</label>
+                        <input type="text" 
+                               id="specialization" 
+                               name="specialization" 
+                               class="form-input"
+                               value="{{ employee.specialization if employee else '' }}"
+                               placeholder="Ej: Corte y Color, Manicura">
+                        <span class="form-helper">Área de experticia principal</span>
                     </div>
+                    
+                    <!-- Estado - Solo en modo EDIT -->
+                    {% if mode == 'edit' %}
+                    <div class="form-group full-width">
+                        <label class="form-label">Estado del Empleado</label>
+                        <div class="status-toggle">
+                            <div class="toggle-switch {% if employee.is_available %}active{% endif %}" 
+                                 id="status-toggle"
+                                 onclick="toggleStatus()">
+                                <div class="toggle-slider"></div>
+                            </div>
+                            <div>
+                                <div class="toggle-label" id="status-label">
+                                    {{ 'Activo' if employee.is_available else 'Inactivo' }}
+                                </div>
+                                <div class="toggle-status">
+                                    {{ 'El empleado está disponible para asignación de servicios' if employee.is_available else 'El empleado no aparecerá en la disponibilidad' }}
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="is-available" name="is_available" value="{{ 'true' if employee.is_available else 'false' }}">
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 
-            <!-- Botones de acción -->
+            <!-- Botones de Acción -->
             <div class="form-actions">
                 <a href="/webapp/employees/dashboard/{{ business_id }}" class="btn btn-secondary">
+                    <i data-lucide="x"></i>
                     Cancelar
                 </a>
                 <button type="submit" class="btn btn-primary" id="submit-btn">
-                    {{ '💾 Guardar Cambios' if mode == 'edit' else '✅ Crear Empleado' }}
+                    <i data-lucide="save"></i>
+                    {{ 'Guardar Cambios' if mode == 'edit' else 'Crear Empleado' }}
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Loading overlay -->
-<div id="loading-overlay" class="loading-overlay">
+<!-- Alert Container -->
+<div class="alert-container" id="alert-container"></div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loading-overlay">
     <div class="loading-content">
-        <div class="spinner"></div>
+        <div class="loading-spinner"></div>
         <p>{{ 'Actualizando empleado...' if mode == 'edit' else 'Creando empleado...' }}</p>
     </div>
 </div>
@@ -390,15 +666,23 @@
 
 {% block scripts %}
 <script>
+// ===== VARIABLES GLOBALES =====
 const businessId = {{ business_id }};
 const mode = '{{ mode }}';
 const employeeId = {{ employee.id if employee else 'null' }};
-// Extraer el valor del enum correctamente (employee.role puede ser un objeto Enum)
 const currentEmployeeRole = '{{ employee.role.value if employee and employee.role else "" }}';
 
-// ============================================================================
-// CARGAR ROLES DESDE METADATA API (Single Source of Truth)
-// ============================================================================
+// ===== INICIALIZACIÓN =====
+document.addEventListener('DOMContentLoaded', function() {
+    loadEmployeeRoles();
+    
+    // Inicializar iconos Lucide
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+});
+
+// ===== CARGAR ROLES DESDE METADATA API =====
 async function loadEmployeeRoles() {
     try {
         const response = await fetch('/api/v1/metadata/employee/roles');
@@ -409,7 +693,7 @@ async function loadEmployeeRoles() {
         const roles = await response.json();
         const select = document.getElementById('role');
         
-        // Limpiar opciones existentes (excepto la primera "Selecciona un rol...")
+        // Limpiar opciones existentes (excepto la primera)
         while (select.options.length > 1) {
             select.remove(1);
         }
@@ -420,8 +704,7 @@ async function loadEmployeeRoles() {
             option.value = role.value;
             option.textContent = role.label;
             
-            // Marcar como seleccionado si es el rol actual del empleado
-            // Comparar con el valor del enum (ej: "lashist", "facialist")
+            // Marcar como seleccionado si es el rol actual
             if (currentEmployeeRole && currentEmployeeRole === role.value) {
                 option.selected = true;
             }
@@ -429,42 +712,151 @@ async function loadEmployeeRoles() {
             select.appendChild(option);
         });
         
-        console.log('✅ Roles cargados desde metadata API:', roles.length);
-        console.log('📋 Rol actual del empleado:', currentEmployeeRole || 'ninguno');
+        console.log('✅ Roles cargados:', roles.length);
     } catch (error) {
         console.error('❌ Error al cargar roles:', error);
-        alert('Error al cargar los roles disponibles. Por favor, recarga la página.');
+        showAlert('Error al cargar los roles disponibles', 'error');
     }
 }
 
-// Cargar roles al inicializar la página
-document.addEventListener('DOMContentLoaded', function() {
-    loadEmployeeRoles();
-});
+// ===== MANEJO DE ARCHIVO DE AVATAR =====
+let selectedAvatarFile = null;
 
-// Obtener URL de avatar con fallback robusto
-function getAvatarUrl(avatarUrl) {
-    // Manejar null, undefined, cadena vacía, o cadena "None"
-    if (!avatarUrl || avatarUrl === 'None' || avatarUrl === 'null' || avatarUrl.trim() === '') {
-        return '/static/img/default-avatar.png';
-    }
-    return avatarUrl;
-}
-
-// Preview de avatar
-function previewAvatar(event) {
+function handleAvatarFileSelect(event) {
     const file = event.target.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            document.getElementById('avatar-preview').src = e.target.result;
-            document.getElementById('avatar-url').value = e.target.result;
-        };
-        reader.readAsDataURL(file);
+    
+    if (!file) {
+        selectedAvatarFile = null;
+        document.getElementById('upload-avatar-btn')?.setAttribute('disabled', 'true');
+        return;
+    }
+    
+    // Validar tipo de archivo
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+        showAlert('Formato de archivo no válido. Usa JPG, PNG o WEBP', 'error');
+        event.target.value = '';
+        selectedAvatarFile = null;
+        return;
+    }
+    
+    // Validar tamaño (5MB)
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+        showAlert('Archivo muy grande. Máximo 5MB', 'error');
+        event.target.value = '';
+        selectedAvatarFile = null;
+        return;
+    }
+    
+    // Guardar archivo seleccionado
+    selectedAvatarFile = file;
+    
+    // Habilitar botón de upload en modo EDIT
+    if (mode === 'edit') {
+        document.getElementById('upload-avatar-btn')?.removeAttribute('disabled');
+    }
+    
+    // Preview local del archivo
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const preview = document.getElementById('avatar-preview');
+        preview.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+    
+    console.log('✅ Archivo seleccionado:', file.name, `(${(file.size / 1024).toFixed(2)} KB)`);
+}
+
+// ===== UPLOAD DE AVATAR (Solo modo EDIT) =====
+async function uploadAvatar() {
+    if (!selectedAvatarFile) {
+        showAlert('Selecciona una imagen primero', 'error');
+        return;
+    }
+    
+    if (mode !== 'edit') {
+        showAlert('Primero crea el empleado, luego podrás subir su avatar', 'error');
+        return;
+    }
+    
+    const uploadBtn = document.getElementById('upload-avatar-btn');
+    uploadBtn.disabled = true;
+    uploadBtn.innerHTML = '<i data-lucide="loader"></i> Subiendo...';
+    
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+    
+    try {
+        const formData = new FormData();
+        formData.append('file', selectedAvatarFile);
+        
+        const response = await fetch(`/api/v1/employees/${employeeId}/avatar`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            },
+            body: formData
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Error al subir imagen');
+        }
+        
+        const result = await response.json();
+        
+        showAlert('Avatar actualizado exitosamente', 'success');
+        
+        // Actualizar preview con la nueva URL del servidor
+        document.getElementById('avatar-preview').src = result.avatar_url + '?t=' + Date.now();
+        
+        // Resetear input y botón
+        document.getElementById('avatar-file').value = '';
+        selectedAvatarFile = null;
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i data-lucide="upload"></i> Guardar Avatar';
+        
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+        
+        console.log('✅ Avatar subido:', result.avatar_url);
+        
+    } catch (error) {
+        console.error('❌ Error al subir avatar:', error);
+        showAlert('Error: ' + error.message, 'error');
+        
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i data-lucide="upload"></i> Guardar Avatar';
+        
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
     }
 }
 
-// Validar formulario
+// ===== TOGGLE DE ESTADO (Solo en modo EDIT) =====
+function toggleStatus() {
+    const toggle = document.getElementById('status-toggle');
+    const label = document.getElementById('status-label');
+    const input = document.getElementById('is-available');
+    
+    const isActive = toggle.classList.contains('active');
+    
+    if (isActive) {
+        toggle.classList.remove('active');
+        label.textContent = 'Inactivo';
+        input.value = 'false';
+    } else {
+        toggle.classList.add('active');
+        label.textContent = 'Activo';
+        input.value = 'true';
+    }
+}
+
+// ===== VALIDACIÓN DEL FORMULARIO =====
 function validateForm() {
     let isValid = true;
     
@@ -499,28 +891,33 @@ function validateForm() {
     if (email && !isValidEmail(email)) {
         const emailGroup = document.getElementById('email').closest('.form-group');
         emailGroup.classList.add('error');
-        emailGroup.querySelector('.error-message').textContent = 'Email inválido';
-        emailGroup.querySelector('.error-message').style.display = 'block';
+        const errorMsg = emailGroup.querySelector('.error-message');
+        if (!errorMsg) {
+            const newError = document.createElement('span');
+            newError.className = 'error-message';
+            newError.textContent = 'Email inválido';
+            emailGroup.appendChild(newError);
+        }
         isValid = false;
     }
     
     return isValid;
 }
 
-// Validar email
 function isValidEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-// Enviar formulario
+// ===== ENVIAR FORMULARIO =====
 document.getElementById('employee-form').addEventListener('submit', async function(e) {
     e.preventDefault();
     
     if (!validateForm()) {
-        alert('Por favor, completa todos los campos requeridos correctamente.');
+        showAlert('Por favor, completa todos los campos requeridos correctamente', 'error');
         return;
     }
     
+    // Preparar datos
     const formData = {
         business_id: businessId,
         first_name: document.getElementById('first-name').value.trim(),
@@ -528,14 +925,16 @@ document.getElementById('employee-form').addEventListener('submit', async functi
         email: document.getElementById('email').value.trim() || null,
         phone: document.getElementById('phone').value.trim() || null,
         role: document.getElementById('role').value,
-        specialization: document.getElementById('specialization').value.trim() || null,
-        bio: document.getElementById('bio').value.trim() || null,
-        avatar_url: document.getElementById('avatar-url').value || null,
-        buffer_time_minutes: parseInt(document.getElementById('buffer_time_minutes').value) || 0
+        specialization: document.getElementById('specialization').value.trim() || null
     };
     
+    // Agregar is_available solo en modo EDIT
+    if (mode === 'edit') {
+        formData.is_available = document.getElementById('is-available').value === 'true';
+    }
+    
     // Mostrar loading
-    document.getElementById('loading-overlay').classList.add('show');
+    document.getElementById('loading-overlay').classList.add('is-open');
     document.getElementById('submit-btn').disabled = true;
     
     try {
@@ -561,21 +960,52 @@ document.getElementById('employee-form').addEventListener('submit', async functi
         
         const result = await response.json();
         
-        // Redirigir al dashboard con mensaje de éxito
-        alert(mode === 'edit' 
-            ? '✅ Empleado actualizado correctamente'
-            : '✅ Empleado creado correctamente');
+        // Mostrar éxito y redirigir
+        showAlert(
+            mode === 'edit' 
+                ? 'Empleado actualizado correctamente' 
+                : 'Empleado creado correctamente',
+            'success'
+        );
         
-        window.location.href = `/webapp/employees/dashboard/${businessId}`;
+        setTimeout(() => {
+            window.location.href = `/webapp/employees/dashboard/${businessId}`;
+        }, 1500);
         
     } catch (error) {
         console.error('Error:', error);
-        alert('❌ Error: ' + error.message);
+        showAlert('Error: ' + error.message, 'error');
         
         // Ocultar loading
-        document.getElementById('loading-overlay').classList.remove('show');
+        document.getElementById('loading-overlay').classList.remove('is-open');
         document.getElementById('submit-btn').disabled = false;
     }
 });
+
+// ===== ALERTAS =====
+function showAlert(message, type) {
+    const container = document.getElementById('alert-container');
+    const alert = document.createElement('div');
+    alert.className = `alert ${type}`;
+    
+    const icon = type === 'success' ? 'check-circle' : 'alert-circle';
+    alert.innerHTML = `
+        <i data-lucide="${icon}"></i>
+        <span>${message}</span>
+    `;
+    
+    container.appendChild(alert);
+    
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+    
+    setTimeout(() => {
+        if (alert.parentNode) {
+            alert.style.opacity = '0';
+            setTimeout(() => alert.remove(), 300);
+        }
+    }, 5000);
+}
 </script>
 {% endblock %}
