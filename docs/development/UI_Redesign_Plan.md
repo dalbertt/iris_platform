@@ -1,9 +1,9 @@
 # Plan de Rediseño de Interfaz Gráfica - Lab406 Platform
 ## Documento de Diseño y Arquitectura Visual
 
-**Versión:** 1.3  
-**Fecha:** 13 de Enero, 2026  
-**Estado:** En Progreso - Fase 3 Completada ✅
+**Versión:** 1.4  
+**Fecha:** 16 de Enero, 2026  
+**Estado:** En Progreso - Fase 4: 90% Completada ✅
 
 ---
 
@@ -1753,7 +1753,40 @@ strong, .font-semibold {
 
 ## 📝 Changelog
 
-### Versión 1.3 - 13 Enero 2026 (Noche)
+### Versión 1.4 - 16 Enero 2026
+- ✅ **Rediseño de Gestión de Servicios de Empleados Completado**
+- Template `employees/services.html` completamente rediseñado con Lab406
+- Grid responsive de dos columnas (Servicios Asignados / Servicios Disponibles)
+- Stats cards con diseño Lab406: Asignados, Disponibles, Nivel Experto
+- Service cards mejoradas:
+  - Badge de expertise con colores progresivos (Principiante → Intermedio → Avanzado → Experto)
+  - Badge de categoría de servicio
+  - Badge de prioridad (si >0)
+  - Override info visual para custom price/duration
+  - Meta información con iconos Lucide (precio, duración)
+- Modal Lab406 completo para asignar/editar servicios:
+  - Sistema modal-overlay con clase is-open (consistente con modals.css)
+  - Form grid responsive (2 cols → 1 col mobile)
+  - Campos: custom duration, custom price, expertise level, priority order
+  - Validación y feedback visual
+- Sistema de alertas Lab406 integrado (top-right, auto-dismiss 5s)
+- Loading overlay con spinner Lab406
+- Empty states con iconos Lucide y mensajes descriptivos
+- Header con banner del negocio y breadcrumb navigation
+- Avatar del empleado con diseño consistente
+- Responsive mobile-first completo:
+  - Desktop: Grid 2 columnas balanceadas
+  - Tablet: Grid 2 columnas
+  - Mobile: Stack vertical, botones full-width
+- Correcciones de integración:
+  - Campo de estado del empleado: `is_available` (no `is_active`)
+  - Precio de servicios: `.price` (no `.base_price`)
+- Iconografía Lucide completa: check-circle, plus-circle, edit, calendar, arrow-left, users, package, star, clock, tag, trash-2, save
+- services.html antiguo reemplazado, services_v2.html eliminado
+- Endpoint temporal eliminado
+- **Progreso Fase 4: 90% completado** (5/6 páginas principales rediseñadas)
+
+### Versión 1.3 - 16 Enero 2026 (Mañana)
 - ✅ **Fase 3 Completada**: Sistema de Imágenes
 - Backend completo con 7 endpoints REST (upload, delete, get, update colors)
 - Servicio de procesamiento de imágenes con Pillow (resize, thumbnails, validación)
@@ -1798,14 +1831,6 @@ strong, .font-semibold {
 - Componentes core definidos
 - Estrategia mobile-first establecida
 - Sistema de imágenes de negocio planificado
-En Progreso - 85% completado)
-  - ✅ webapp/index.html (13 Ene 2026)
-  - ✅ services/manage.html (13 Ene 2026)
-  - ✅ employees/dashboard.html (14 Ene 2026)
-  - ✅ employees/form.html (16 Ene 2026)
-  - ⏳ appointments/dashboard.html (Próximo)
-- ⏳ **Fase 5**: Páginas Secundarias (Pendiente)
-  - employees/services.html y employees/schedule.html son prioridad
 
 ## ✅ Aprobación
 
@@ -1824,8 +1849,15 @@ En Progreso - 85% completado)
 - ✅ **Fase 1**: Infraestructura Base (Completada - 12 Ene 2026 Tarde)
 - ✅ **Fase 2**: Componentes Core (Completada - 12 Ene 2026 Noche)
 - ✅ **Fase 3**: Sistema de Imágenes (Completada - 13 Ene 2026 Noche)
-- 🔄 **Fase 4**: Rediseño Páginas Principales (Próxima)
+- 🔄 **Fase 4**: Rediseño Páginas Principales (En Progreso - 90% completado)
+  - ✅ webapp/index.html (13 Ene 2026)
+  - ✅ services/manage.html (13 Ene 2026)
+  - ✅ employees/dashboard.html (14 Ene 2026)
+  - ✅ employees/form.html (16 Ene 2026)
+  - ✅ employees/services.html (16 Ene 2026)
+  - ⏳ appointments/dashboard.html (Próximo - completa Fase 4)
 - ⏳ **Fase 5**: Páginas Secundarias (Pendiente)
+  - employees/schedule.html es prioridad tras completar Fase 4
 - ⏳ **Fase 6**: Optimización (Pendiente)
 - ⏳ **Fase 7**: Personalización Avanzada (Opcional)
 
