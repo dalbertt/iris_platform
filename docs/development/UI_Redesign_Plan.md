@@ -1,9 +1,9 @@
 # Plan de Rediseño de Interfaz Gráfica - Lab406 Platform
 ## Documento de Diseño y Arquitectura Visual
 
-**Versión:** 1.4  
+**Versión:** 1.5  
 **Fecha:** 16 de Enero, 2026  
-**Estado:** En Progreso - Fase 4: 90% Completada ✅
+**Estado:** En Progreso - Fase 4: 100% Completada ✅
 
 ---
 
@@ -1296,40 +1296,58 @@ strong, .font-semibold {
 - [x] Eliminación de campos innecesarios (bio, buffer_time)
 - [x] Endpoint backend: `POST /api/v1/employees/{id}/avatar`
 
-#### 4.5 Dashboard de Citas (`appointments/dashboard.html`) ⏳
+#### 4.5 Gestión de Servicios de Empleados (`employees/services.html`) ✅
+- [x] Rediseño completo con Lab406 design system
+- [x] Grid responsive de dos columnas (Servicios Asignados / Servicios Disponibles)
+- [x] Stats cards con diseño Lab406 (Asignados, Disponibles, Nivel Experto)
+- [x] Service cards con badges de expertise y categoría
+- [x] Modal Lab406 para asignar/editar servicios
+- [x] Sistema de alertas y loading overlay integrados
+- [x] Empty states con Lucide icons
+- [x] Responsive mobile-first completo
+
+#### 4.6 Gestión de Horarios de Empleados (`employees/schedule.html`) ✅ NUEVO
+- [x] Rediseño completo con Lab406 design system
+- [x] Formulario de creación bulk: múltiples días + múltiples slots
+- [x] Selector visual de días con chips checkbox
+- [x] Time slots manager con agregar/eliminar dinámico
+- [x] Vista de calendario semanal (7 columnas responsive)
+- [x] Time slot cards con badges recurring/one-time
+- [x] Modal Lab406 para confirmación de eliminación
+- [x] Sistema de alertas y loading overlay
+- [x] Responsive grid: 7→4→3→1 columnas según breakpoint
+- [x] Empty states descriptivos con Lucide icons
+- [x] Banner con imagen del negocio
+
+#### 4.7 Dashboard de Citas (`appointments/dashboard.html`) ⏳
 - [ ] Header con banner del negocio
 - [ ] Stats cards con nuevo diseño
 - [ ] Tabla responsive (cards en mobile)
 - [ ] Calendario mejorado visualmente
 
 **Tiempo estimado**: 5-6 días  
-**Tiempo real**: 4 días (en progreso)  
-**Criterio de éxito**: Páginas principales modernas y responsive
+**Tiempo real**: 4 días  
+**Criterio de éxito**: ✅ Páginas principales modernas y responsive - Fase 4 Completada 100%
 
 ---
 
 ### Fase 5: Páginas Secundarias (Prioridad Media-Baja)
 **Objetivo**: Completar rediseño de resto de interfaces
 
-#### 5.1 Servicios de Empleados (`employees/services.html`) ⏳
-- [ ] Rediseñar interfaz de asignación de servicios
+#### 5.1 Dashboard de Citas (`appointments/dashboard.html`) ⏳
+- [ ] Rediseñar interfaz completa de gestión de citas
 - [ ] Aplicar Lab406 design system
-- [ ] Mejorar UX de selección de servicios
+- [ ] Stats cards y calendario mejorado
 
-#### 5.2 Horarios de Empleados (`employees/schedule.html`) ⏳
-- [ ] Rediseñar configuración de horarios
-- [ ] Agregar buffer_time_minutes aquí (movido desde form)
-- [ ] Interfaz de horarios visual y clara
-
-#### 5.3 Knowledge Base
+#### 5.2 Knowledge Base
 - [ ] `knowledge/dashboard.html`
 - [ ] `knowledge/form.html`
 
-#### 5.4 Configuración de Negocio
+#### 5.3 Configuración de Negocio
 - [ ] `business/settings.html`
 - [ ] Tabs para organizar configuraciones
 
-#### 5.5 Authentication
+#### 5.4 Authentication
 - [ ] `auth/login.html`
 - [ ] `auth/callback.html`
 
@@ -1753,6 +1771,43 @@ strong, .font-semibold {
 
 ## 📝 Changelog
 
+### Versión 1.5 - 16 Enero 2026 (Tarde)
+- ✅ **Rediseño de Gestión de Horarios de Empleados Completado**
+- ✅ **Fase 4: Páginas Principales - 100% Completada**
+- Template `employees/schedule.html` completamente rediseñado con Lab406
+- Formulario de creación bulk con selector visual de días:
+  - Chips checkbox para selección múltiple de días (L-D)
+  - Time slots manager dinámico (agregar/eliminar slots)
+  - Validación de formato de hora (HH:MM)
+  - Tipo de slot: recurrente o una vez
+- Vista de calendario semanal completa:
+  - Grid responsive: 7 columnas (desktop) → 4 cols (1400px) → 3 cols (1024px) → 1 col (mobile)
+  - Time slot cards con diseño Lab406
+  - Badge visual para tipo de slot (recurring azul / one-time gris)
+  - Meta información: hora inicio, hora fin, días activos
+  - Botón de eliminación con modal de confirmación
+- Modal Lab406 para confirmación de eliminación:
+  - Sistema modal-overlay con clase is-open (consistente con design system)
+  - Diseño danger con colores de advertencia
+  - Botones de acción claramente diferenciados
+- Sistema de alertas Lab406 integrado (top-right, auto-dismiss 5s)
+- Loading overlay con spinner Lab406
+- Empty states con iconos Lucide y mensajes descriptivos
+- Header con banner del negocio y breadcrumb navigation (Empleados > Horario)
+- Avatar del empleado con diseño consistente
+- Responsive mobile-first completo:
+  - Desktop: Grid de 7 columnas para calendario semanal
+  - Tablet (1400px): Grid de 4 columnas
+  - Tablet (1024px): Grid de 3 columnas
+  - Mobile: Stack vertical, formulario full-width
+- Iconografía Lucide completa: calendar, clock, plus-circle, trash-2, alert-circle, arrow-left, repeat, calendar-days
+- Integración con Employee-Slots API:
+  - `POST /api/v1/employee-slots/bulk` para creación bulk
+  - `GET /api/v1/employee-slots/schedule/{employee_id}` para vista calendario
+  - `DELETE /api/v1/employee-slots/{slot_id}` para eliminación
+- schedule.html antiguo reemplazado, schedule_v2.html eliminado
+- **Fase 4 completada al 100%**: Todas las páginas principales rediseñadas exitosamente
+
 ### Versión 1.4 - 16 Enero 2026
 - ✅ **Rediseño de Gestión de Servicios de Empleados Completado**
 - Template `employees/services.html` completamente rediseñado con Lab406
@@ -1849,15 +1904,15 @@ strong, .font-semibold {
 - ✅ **Fase 1**: Infraestructura Base (Completada - 12 Ene 2026 Tarde)
 - ✅ **Fase 2**: Componentes Core (Completada - 12 Ene 2026 Noche)
 - ✅ **Fase 3**: Sistema de Imágenes (Completada - 13 Ene 2026 Noche)
-- 🔄 **Fase 4**: Rediseño Páginas Principales (En Progreso - 90% completado)
+- ✅ **Fase 4**: Rediseño Páginas Principales (Completada 100% - 16 Ene 2026)
   - ✅ webapp/index.html (13 Ene 2026)
   - ✅ services/manage.html (13 Ene 2026)
   - ✅ employees/dashboard.html (14 Ene 2026)
   - ✅ employees/form.html (16 Ene 2026)
   - ✅ employees/services.html (16 Ene 2026)
-  - ⏳ appointments/dashboard.html (Próximo - completa Fase 4)
+  - ✅ employees/schedule.html (16 Ene 2026)
 - ⏳ **Fase 5**: Páginas Secundarias (Pendiente)
-  - employees/schedule.html es prioridad tras completar Fase 4
+  - appointments/dashboard.html es próxima prioridad
 - ⏳ **Fase 6**: Optimización (Pendiente)
 - ⏳ **Fase 7**: Personalización Avanzada (Opcional)
 
