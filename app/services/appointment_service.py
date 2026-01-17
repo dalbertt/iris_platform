@@ -421,7 +421,7 @@ class AppointmentManagementService:
     
     @staticmethod
     def update_appointment(appointment_id: int, appointment_data: AppointmentUpdate, business_id: Optional[int], db: Session) -> Optional[Appointment]:
-        """Actualizar cita existente"""
+        """Actualizar cita existente con validación completa usando get_available_slots_for_service"""
         appointment = AppointmentManagementService.get_appointment(appointment_id, business_id, db)
         if not appointment:
             return None
@@ -433,15 +433,38 @@ class AppointmentManagementService:
             
             # Solo validar disponibilidad si el horario cambia
             if new_datetime != appointment.appointment_datetime or new_duration != appointment.duration_minutes:
-                if not AppointmentManagementService._is_slot_available(
+                # 🆕 Usar get_available_slots_for_service (mismo método que create y chat)
+                # Este método ya valida EmployeeSlot, EmployeeService y disponibilidad real
+                target_date = new_datetime.date()
+                target_time = new_datetime.time()
+                
+                availability_data = AppointmentManagementService.get_available_slots_for_service(
                     business_id=appointment.business_id,
                     service_id=appointment.service_id,
-                    appointment_datetime=new_datetime,
-                    duration_minutes=new_duration,
-                    db=db,
-                    exclude_appointment_id=appointment.id
-                ):
-                    raise ValueError("El nuevo horario no está disponible")
+                    target_date=target_date,
+                    preferred_employee_id=appointment.employee_id,  # Mantener mismo empleado si es posible
+                    db=db
+                )
+                
+                # Verificar si el horario específico está disponible
+                slot_found = False
+                for employee_data in availability_data.get("employees", []):
+                    for slot in employee_data.get("available_slots", []):
+                        if slot["time"] == target_time.strftime("%H:%M") and slot["is_available"]:
+                            # Verificar que no es la misma cita (excluir self)
+                            occupied_by = slot.get("occupied_by")
+                            if not occupied_by or occupied_by.get("appointment_id") == appointment.id:
+                                slot_found = True
+                                break
+                    if slot_found:
+                        break
+                
+                if not slot_found:
+                    raise ValueError(
+                        f"El horario {target_time.strftime('%H:%M')} del {target_date.strftime('%Y-%m-%d')} "
+                        f"no está disponible para este servicio. "
+                        f"Total de slots disponibles ese día: {availability_data.get('total_available_slots', 0)}"
+                    )
         
         # Aplicar cambios
         update_data = appointment_data.dict(exclude_unset=True)
@@ -471,7 +494,15 @@ class AppointmentManagementService:
     
     @staticmethod
     def get_availability(request: AvailabilityRequest, db: Session) -> List[AvailabilityResponse]:
-        """Obtener disponibilidad de slots para un servicio"""
+        """
+        ⚠️ LEGACY - Pre-sistema de empleados
+        
+        Obtener disponibilidad de slots usando lógica antigua (BusinessSchedule/ServiceSchedule).
+        NO considera EmployeeSlot ni asignación de empleados.
+        
+        TODO: DEPRECAR - Usar get_available_slots_for_service() en su lugar
+        Este método solo se mantiene por compatibilidad con endpoint /availability
+        """
         
         # Validar servicio
         service = db.query(Service).filter(
@@ -546,12 +577,22 @@ class AppointmentManagementService:
         _logger.info(f"Actualización en lote: {updated_count} citas actualizadas a estado {new_status.value}")
         return updated_count
     
-    # Métodos privados auxiliares
+    # ============================================================================
+    # MÉTODOS LEGACY - Pre-sistema de empleados
+    # TODO: DEPRECAR Y ELIMINAR - Usar get_available_slots_for_service() en su lugar
+    # ============================================================================
     
     @staticmethod
     def _is_slot_available(business_id: int, service_id: int, appointment_datetime: datetime, 
                           duration_minutes: int, db: Session, exclude_appointment_id: Optional[int] = None) -> bool:
-        """Verificar si un slot está disponible"""
+        """
+        ⚠️ LEGACY - Pre-sistema de empleados
+        
+        Verificar si un slot está disponible usando BusinessSchedule/ServiceSchedule.
+        NO considera EmployeeSlot ni asignación de empleados.
+        
+        TODO: DEPRECAR - Usar get_available_slots_for_service() en su lugar
+        """
         
         appointment_date = appointment_datetime.date()
         appointment_time = appointment_datetime.time()
@@ -607,7 +648,14 @@ class AppointmentManagementService:
     @staticmethod
     def _get_day_availability(business_id: int, service_id: int, target_date: date, 
                              service: Service, db: Session) -> Optional[AvailabilityResponse]:
-        """Obtener disponibilidad para un día específico"""
+        """
+        ⚠️ LEGACY - Pre-sistema de empleados
+        
+        Obtener disponibilidad generando slots artificiales cada 30 minutos.
+        NO considera EmployeeSlot ni asignación de empleados.
+        
+        TODO: DEPRECAR - Usar get_available_slots_for_service() en su lugar
+        """
         
         # Mapear weekday de Python a nuestro enum
         weekday_to_enum = {
