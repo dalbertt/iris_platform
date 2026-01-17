@@ -1,173 +1,265 @@
 {% extends "base.html" %}
 
-{% block title %}{{ business_name }} - Gestión de Base de Conocimiento{% endblock %}
+{% block title %}{{ business_name }} - Base de Conocimiento{% endblock %}
 
 {% block head %}
+
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+
 <style>
-.knowledge-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 20px;
-    background: var(--tg-theme-bg-color);
+/* ===== DASHBOARD CONTAINER ===== */
+.knowledge-dashboard {
     min-height: 100vh;
+    background: var(--color-gray-50);
+    padding-bottom: var(--space-3xl);
 }
 
-.knowledge-header {
+/* ===== MAIN CONTAINER ===== */
+.dashboard-container {
+    max-width: 1400px;
+    margin: calc(var(--space-2xl) * -1) auto 0;
+    padding: 0 var(--space-lg) var(--space-3xl);
+    position: relative;
+    z-index: 2;
+}
+
+/* ===== STATS GRID ===== */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-md);
+    margin-bottom: var(--space-xl);
+}
+
+.stat-card {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    box-shadow: var(--shadow-md);
+    transition: all var(--transition-base);
+    border-left: 4px solid var(--color-primary);
+}
+
+.stat-card:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
+}
+
+.stat-card.faq {
+    border-left-color: var(--color-info);
+}
+
+.stat-card.policies {
+    border-left-color: var(--color-secondary);
+}
+
+.stat-card.services {
+    border-left-color: var(--color-success);
+}
+
+.stat-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+    color: var(--color-gray-600);
+}
+
+.stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-gray-100);
+}
+
+.stat-card.faq .stat-icon {
+    background: rgba(59, 130, 246, 0.1);
+    color: var(--color-info);
+}
+
+.stat-card.policies .stat-icon {
+    background: rgba(91, 104, 219, 0.1);
+    color: var(--color-secondary);
+}
+
+.stat-card.services .stat-icon {
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--color-success);
+}
+
+.stat-label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.stat-number {
+    font-size: var(--font-size-4xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary-dark);
+    line-height: 1;
+}
+
+/* ===== DOCUMENTS SECTION ===== */
+.documents-section {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+}
+
+.section-header {
+    padding: var(--space-lg) var(--space-xl);
+    border-bottom: 1px solid var(--color-gray-200);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 30px;
-    padding-bottom: 15px;
-    border-bottom: 2px solid var(--tg-theme-button-color);
+    gap: var(--space-md);
 }
 
-.knowledge-header h1 {
-    color: var(--tg-theme-text-color);
-    font-size: 2rem;
+.section-title {
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-normal);
     margin: 0;
-    font-weight: 600;
-}
-
-.btn-primary {
-    background: var(--tg-theme-button-color);
-    color: var(--tg-theme-button-text-color);
-    padding: 12px 24px;
-    border: none;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    text-decoration: none;
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-sm);
+    color: var(--color-primary-dark);
 }
 
-.btn-primary:hover {
-    opacity: 0.8;
-    transform: translateY(-1px);
+/* ===== FILTERS SECTION ===== */
+.filter-section {
+    padding: var(--space-lg) var(--space-xl);
+    background: var(--color-gray-50);
+    border-bottom: 1px solid var(--color-gray-200);
 }
 
-.filters-section {
-    background: rgba(0,0,0,0.02);
-    border: 1px solid rgba(0,0,0,0.1);
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 25px;
-}
-
-.filters-row {
+.filter-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 15px;
-    align-items: end;
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+
+.filter-actions {
+    display: flex;
+    gap: var(--space-sm);
 }
 
 .filter-group {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: var(--space-xs);
 }
 
 .filter-group label {
-    color: var(--tg-theme-text-color);
-    font-size: 0.9rem;
-    font-weight: 500;
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--color-gray-700);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.filter-group label i {
+    width: 16px;
+    height: 16px;
 }
 
 .filter-group input,
 .filter-group select {
-    padding: 10px 12px;
-    border: 1px solid rgba(0,0,0,0.2);
-    border-radius: 6px;
-    font-size: 0.95rem;
-    background: var(--tg-theme-bg-color);
-    color: var(--tg-theme-text-color);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-base);
+    background: var(--color-white);
+    color: var(--color-gray-900);
+    transition: all var(--transition-normal);
+}
+
+.filter-group input:focus,
+.filter-group select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(49, 99, 180, 0.1);
+}
+
+/* ===== DOCUMENTS GRID ===== */
+.documents-list {
+    padding: var(--space-xl);
 }
 
 .documents-grid {
     display: grid;
-    gap: 20px;
+    grid-template-columns: 1fr;
+    gap: var(--space-lg);
 }
 
 .document-card {
-    background: var(--tg-theme-bg-color);
-    border: 1px solid rgba(0,0,0,0.1);
-    border-radius: 12px;
-    padding: 20px;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    background: var(--color-white);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    transition: all var(--transition-normal);
+    box-shadow: var(--shadow-sm);
 }
 
 .document-card:hover {
-    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    box-shadow: var(--shadow-md);
     transform: translateY(-2px);
+    border-color: var(--color-primary);
 }
 
-.document-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    margin-bottom: 12px;
+.document-card-header {
+    margin-bottom: var(--space-md);
 }
 
 .document-title {
-    color: var(--tg-theme-text-color);
-    font-size: 1.3rem;
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-xl);
     font-weight: 600;
-    margin: 0 0 8px 0;
+    color: var(--color-primary-dark);
+    margin: 0 0 var(--space-sm) 0;
+    line-height: var(--line-height-tight);
 }
 
 .document-meta {
     display: flex;
-    gap: 10px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: var(--space-md);
+    align-items: center;
 }
 
-.badge {
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 0.8rem;
-    font-weight: 500;
+.document-meta .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: 1;
+    white-space: nowrap;
 }
 
-.badge-category {
-    background: rgba(0,123,255,0.1);
-    color: #007bff;
-}
-
-.badge-priority-1 {
-    background: rgba(220,53,69,0.1);
-    color: #dc3545;
-}
-
-.badge-priority-2 {
-    background: rgba(255,193,7,0.1);
-    color: #ffc107;
-}
-
-.badge-priority-3 {
-    background: rgba(40,167,69,0.1);
-    color: #28a745;
-}
-
-.badge-synced {
-    background: rgba(40,167,69,0.1);
-    color: #28a745;
-}
-
-.badge-not-synced {
-    background: rgba(255,193,7,0.1);
-    color: #ffc107;
+.document-meta .badge i {
+    flex-shrink: 0;
 }
 
 .document-content {
-    color: var(--tg-theme-hint-color);
-    font-size: 0.95rem;
-    line-height: 1.5;
-    margin-bottom: 12px;
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-base);
+    color: var(--color-gray-700);
+    line-height: var(--line-height-relaxed);
+    margin-bottom: var(--space-md);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -176,161 +268,630 @@
 
 .document-tags {
     display: flex;
-    gap: 6px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: var(--space-md);
 }
 
 .tag {
-    background: rgba(0,0,0,0.05);
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 0.8rem;
-    color: var(--tg-theme-hint-color);
+    background: var(--color-gray-100);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
+    font-weight: 500;
 }
 
 .document-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-top: 12px;
-    border-top: 1px solid rgba(0,0,0,0.05);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-gray-200);
+    gap: var(--space-md);
 }
 
 .document-info {
-    color: var(--tg-theme-hint-color);
-    font-size: 0.85rem;
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-500);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.document-info i {
+    width: 14px;
+    height: 14px;
 }
 
 .document-actions {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
+    flex-wrap: wrap;
 }
 
-.btn-action {
-    padding: 6px 12px;
-    border: none;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.3s ease;
+/* ===== MODAL ===== */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    z-index: var(--z-modal-backdrop);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-lg);
 }
 
-.btn-edit {
-    background: rgba(0,123,255,0.1);
-    color: #007bff;
+.modal-overlay.is-open {
+    display: flex;
 }
 
-.btn-edit:hover {
-    background: rgba(0,123,255,0.2);
-}
-
-.btn-delete {
-    background: rgba(220,53,69,0.1);
-    color: #dc3545;
-}
-
-.btn-delete:hover {
-    background: rgba(220,53,69,0.2);
-}
-
-.btn-sync {
-    background: rgba(40,167,69,0.1);
-    color: #28a745;
-}
-
-.btn-sync:hover {
-    background: rgba(40,167,69,0.2);
-}
-
+/* ===== EMPTY STATE ===== */
 .empty-state {
     text-align: center;
-    padding: 60px 20px;
-    color: var(--tg-theme-hint-color);
+    padding: var(--space-3xl) var(--space-lg);
+    background: var(--color-white);
+    border: 2px dashed var(--color-gray-300);
+    border-radius: var(--radius-lg);
 }
 
 .empty-state-icon {
-    font-size: 4rem;
-    margin-bottom: 20px;
-    opacity: 0.3;
+    width: 80px;
+    height: 80px;
+    color: var(--color-gray-400);
+    margin: 0 auto var(--space-lg);
+}
+
+.empty-state-title {
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-2xl);
+    color: var(--color-gray-700);
+    margin: 0 0 var(--space-sm) 0;
 }
 
 .empty-state-text {
-    font-size: 1.2rem;
-    margin-bottom: 10px;
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-base);
+    color: var(--color-gray-600);
+    margin: 0 0 var(--space-lg) 0;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
+/* ===== LOADING STATE ===== */
 .loading-state {
     text-align: center;
-    padding: 40px;
-    color: var(--tg-theme-hint-color);
-    font-size: 1rem;
+    padding: var(--space-3xl) var(--space-lg);
 }
 
-@media (max-width: 768px) {
-    .filters-row {
-        grid-template-columns: 1fr;
+.spinner {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto var(--space-md);
+    border: 4px solid var(--color-gray-200);
+    border-top-color: var(--color-primary);
+    border-radius: var(--radius-full);
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.loading-text {
+    color: var(--color-gray-600);
+    font-size: var(--font-size-base);
+}
+
+/* ===== ALERT SYSTEM ===== */
+.alert-container {
+    position: fixed;
+    top: var(--space-lg);
+    right: var(--space-lg);
+    z-index: var(--z-tooltip);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    max-width: 400px;
+}
+
+.alert {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xl);
+    padding: var(--space-md) var(--space-lg);
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    border-left: 4px solid var(--color-gray-400);
+    animation: slideInRight var(--transition-base);
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(400px);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.alert.success {
+    border-left-color: var(--color-success);
+}
+
+.alert.error {
+    border-left-color: var(--color-error);
+}
+
+.alert.warning {
+    border-left-color: var(--color-warning);
+}
+
+.alert.info {
+    border-left-color: var(--color-info);
+}
+
+.alert-icon {
+    flex-shrink: 0;
+}
+
+.alert.success .alert-icon {
+    color: var(--color-success);
+}
+
+.alert.error .alert-icon {
+    color: var(--color-error);
+}
+
+.alert.warning .alert-icon {
+    color: var(--color-warning);
+}
+
+.alert.info .alert-icon {
+    color: var(--color-info);
+}
+
+.alert-content {
+    flex: 1;
+}
+
+.alert-title {
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+    margin: 0 0 var(--space-xs) 0;
+    font-size: var(--font-size-sm);
+}
+
+.alert-message {
+    color: var(--color-gray-600);
+    margin: 0;
+    font-size: var(--font-size-sm);
+}
+
+.alert-close {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    color: var(--color-gray-400);
+    transition: color var(--transition-fast);
+}
+
+.alert-close:hover {
+    color: var(--color-gray-600);
+}
+
+/* ===== LOADING OVERLAY ===== */
+.loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(4px);
+    z-index: var(--z-modal);
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.loading-overlay.is-active {
+    display: flex;
+}
+
+.loading-spinner-wrapper {
+    text-align: center;
+}
+
+.loading-spinner-wrapper .spinner {
+    width: 64px;
+    height: 64px;
+    border-width: 6px;
+}
+
+/* ===== SKELETON LOADING ===== */
+.skeleton {
+    background: linear-gradient(
+        90deg,
+        var(--color-gray-200) 25%,
+        var(--color-gray-100) 50%,
+        var(--color-gray-200) 75%
+    );
+    background-size: 200% 100%;
+    animation: loading 1.5s ease-in-out infinite;
+    border-radius: var(--radius-md);
+}
+
+@keyframes loading {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.skeleton-card {
+    background: var(--color-white);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+}
+
+.skeleton-title {
+    height: 24px;
+    width: 70%;
+    margin-bottom: var(--space-md);
+}
+
+.skeleton-text {
+    height: 16px;
+    margin-bottom: var(--space-sm);
+}
+
+.skeleton-text:last-child {
+    width: 85%;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (min-width: 768px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
     }
     
-    .knowledge-header {
+    .documents-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .filter-grid {
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+    }
+}
+
+@media (min-width: 1024px) {
+    .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    
+    .documents-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 767px) {
+    .dashboard-container {
+        padding: 0 var(--space-md) var(--space-3xl);
+        margin-top: calc(var(--space-xl) * -1);
+    }
+    
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: var(--space-md);
+    }
+    
+    .section-header {
         flex-direction: column;
-        gap: 15px;
         align-items: stretch;
+        gap: var(--space-sm);
+        padding: var(--space-md);
+    }
+    
+    .filter-section {
+        padding: var(--space-md);
+    }
+    
+    .filter-grid {
+        grid-template-columns: 1fr;
+        gap: var(--space-sm);
+    }
+    
+    .documents-list {
+        padding: var(--space-md);
+    }
+    
+    .document-actions {
+        flex-direction: column;
+    }
+    
+    .document-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .alert-container {
+        left: var(--space-md);
+        right: var(--space-md);
+        max-width: none;
+    }
+    
+    #deleteModal {
+        padding: var(--space-sm);
+    }
+    
+    #deleteModal .modal {
+        max-height: 95vh;
+        max-width: 100%;
+    }
+    
+    #deleteModal .modal-body {
+        max-height: calc(95vh - 200px);
+    }
+    
+    #deleteModal .modal-footer {
+        padding: var(--space-md);
+        flex-shrink: 0;
     }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="knowledge-container">
-    <!-- Header -->
-    <div class="knowledge-header">
-        <h1>📚 Base de Conocimiento</h1>
-        <a href="/webapp/knowledge/form/{{ business_id }}" class="btn-primary">
-            ➕ Nuevo Documento
-        </a>
-    </div>
-
-    <!-- Filtros -->
-    <div class="filters-section">
-        <div class="filters-row">
-            <div class="filter-group">
-                <label>🔍 Buscar</label>
-                <input type="text" id="searchInput" placeholder="Buscar por título o contenido...">
-            </div>
-            <div class="filter-group">
-                <label>📂 Categoría</label>
-                <select id="categoryFilter">
-                    <option value="">Todas las categorías</option>
-                    <option value="FAQ">FAQ</option>
-                    <option value="POLICIES">Políticas</option>
-                    <option value="SERVICES">Servicios</option>
-                    <option value="GENERAL">General</option>
-                </select>
-            </div>
-            <div class="filter-group">
-                <button class="btn-primary" onclick="loadDocuments()">Filtrar</button>
-            </div>
+<div class="knowledge-dashboard">
+    <!-- Business Banner -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business.business_banner_url }}')"{% endif %}>
+        <div class="banner-content">
+            <nav class="breadcrumb">
+                <a href="/webapp/dashboard/{{ business_id }}">Inicio</a>
+                <span class="breadcrumb-separator">›</span>
+                <span>Base de Conocimiento</span>
+            </nav>
+            <h1 class="page-title">
+                <i data-lucide="book-open"></i>
+                Base de Conocimiento
+            </h1>
+            <p class="page-subtitle">{{ business_name }} - Gestión de Documentos</p>
         </div>
     </div>
 
-    <!-- Lista de documentos -->
-    <div id="documentsContainer" class="loading-state">
-        Cargando documentos...
+    <div class="dashboard-container">
+        <!-- Statistics Grid -->
+        <div class="stats-grid" id="stats-container">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="file-text"></i>
+                    </div>
+                    <span class="stat-label">Total Documentos</span>
+                </div>
+                <div class="stat-number" id="statTotal">-</div>
+            </div>
+            
+            <div class="stat-card faq">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="help-circle"></i>
+                    </div>
+                    <span class="stat-label">FAQs</span>
+                </div>
+                <div class="stat-number" id="statFAQ">-</div>
+            </div>
+            
+            <div class="stat-card policies">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="shield"></i>
+                    </div>
+                    <span class="stat-label">Políticas</span>
+                </div>
+                <div class="stat-number" id="statPolicies">-</div>
+            </div>
+            
+            <div class="stat-card services">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="briefcase"></i>
+                    </div>
+                    <span class="stat-label">Servicios</span>
+                </div>
+                <div class="stat-number" id="statServices">-</div>
+            </div>
+        </div>
+
+        <!-- Documents Section -->
+        <div class="documents-section">
+            <!-- Header -->
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="list"></i>
+                    Documentos
+                </h2>
+                <a href="/webapp/knowledge/form/{{ business_id }}" class="btn btn-primary">
+                    <i data-lucide="plus"></i>
+                    Nuevo Documento
+                </a>
+            </div>
+
+            <!-- Filtros -->
+            <div class="filter-section">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="search"></i>
+                            Buscar
+                        </label>
+                        <input type="text" id="searchInput" placeholder="Buscar por título o contenido..." class="form-input">
+                    </div>
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="folder"></i>
+                            Categoría
+                        </label>
+                        <select id="categoryFilter" class="form-input">
+                            <option value="">Todas las categorías</option>
+                            <option value="FAQ">FAQ</option>
+                            <option value="POLICIES">Políticas</option>
+                            <option value="SERVICES">Servicios</option>
+                            <option value="GENERAL">General</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="filter-actions">
+                    <button class="btn btn-primary btn-sm" onclick="applyFilters()">
+                        <i data-lucide="search"></i>
+                        Filtrar
+                    </button>
+                    <button class="btn btn-ghost btn-sm" onclick="clearFilters()">
+                        <i data-lucide="x-circle"></i>
+                        Limpiar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista de documentos -->
+            <div class="documents-list" id="documentsContainer">
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p class="loading-text">Cargando documentos...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alert Container -->
+<div class="alert-container" id="alert-container"></div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner-wrapper">
+        <div class="spinner"></div>
+        <p class="loading-text">Procesando...</p>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal-overlay" id="deleteModal" onclick="if(event.target === this) closeDeleteModal()">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">Confirmar Eliminación</h3>
+            <button class="modal-close" onclick="closeDeleteModal()">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <p>¿Estás seguro de que deseas eliminar el documento "<strong id="deleteDocTitle"></strong>"?</p>
+            <p style="color: var(--color-danger); margin-top: var(--space-md);">
+                <i data-lucide="alert-triangle" style="width: 16px; height: 16px;"></i>
+                Esta acción no se puede deshacer.
+            </p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeDeleteModal()">
+                Cancelar
+            </button>
+            <button class="btn btn-danger" id="confirmDeleteBtn">
+                <i data-lucide="trash-2"></i>
+                Eliminar
+            </button>
+        </div>
     </div>
 </div>
 
 <script>
-const businessId = {{ business_id }};
+// Initialize Lucide Icons
+lucide.createIcons();
 
-// Cargar documentos al iniciar
+// Global variables
+const businessId = {{ business_id }};
+let documentToDelete = null;
+
+// Initialize dashboard
 document.addEventListener('DOMContentLoaded', () => {
     loadDocuments();
+    lucide.createIcons();
 });
+
+// Alert System
+function showAlert(message, type = 'info', title = '') {
+    const container = document.getElementById('alert-container');
+    const alertId = 'alert-' + Date.now();
+    
+    const icons = {
+        success: 'check-circle',
+        error: 'alert-circle',
+        warning: 'alert-triangle',
+        info: 'info'
+    };
+    
+    const titles = {
+        success: title || 'Éxito',
+        error: title || 'Error',
+        warning: title || 'Advertencia',
+        info: title || 'Información'
+    };
+    
+    const alert = document.createElement('div');
+    alert.className = `alert ${type}`;
+    alert.id = alertId;
+    alert.innerHTML = `
+        <div class="alert-icon">
+            <i data-lucide="${icons[type]}"></i>
+        </div>
+        <div class="alert-content">
+            <p class="alert-title">${titles[type]}</p>
+            <p class="alert-message">${message}</p>
+        </div>
+        <button class="alert-close" onclick="closeAlert('${alertId}')">
+            <i data-lucide="x"></i>
+        </button>
+    `;
+    
+    container.appendChild(alert);
+    lucide.createIcons();
+    
+    setTimeout(() => closeAlert(alertId), 5000);
+}
+
+function closeAlert(alertId) {
+    const alert = document.getElementById(alertId);
+    if (alert) {
+        alert.style.animation = 'slideOutRight 0.3s ease';
+        setTimeout(() => alert.remove(), 300);
+    }
+}
+
+// Loading Overlay
+function showLoading() {
+    document.getElementById('loading-overlay').classList.add('is-active');
+}
+
+function hideLoading() {
+    document.getElementById('loading-overlay').classList.remove('is-active');
+}
 
 async function loadDocuments() {
     const container = document.getElementById('documentsContainer');
-    container.innerHTML = '<div class="loading-state">Cargando documentos...</div>';
+    
+    // Mostrar skeleton loading
+    container.innerHTML = `
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <p class="loading-text">Cargando documentos...</p>
+        </div>
+    `;
     
     try {
         const search = document.getElementById('searchInput').value;
@@ -346,6 +907,9 @@ async function loadDocuments() {
         
         const documents = await response.json();
         
+        // Actualizar stats
+        updateStats(documents);
+        
         // Filtrar por búsqueda local
         let filteredDocs = documents;
         if (search) {
@@ -359,11 +923,22 @@ async function loadDocuments() {
         if (filteredDocs.length === 0) {
             container.innerHTML = `
                 <div class="empty-state">
-                    <div class="empty-state-icon">📄</div>
-                    <div class="empty-state-text">No hay documentos de conocimiento</div>
-                    <p>Crea tu primer documento para que tu chatbot pueda responder preguntas sobre tu negocio</p>
+                    <div class="empty-state-icon">
+                        <i data-lucide="file-text"></i>
+                    </div>
+                    <h3 class="empty-state-title">No hay documentos</h3>
+                    <p class="empty-state-text">
+                        ${search || category ? 'No se encontraron documentos con los filtros seleccionados.' : 'Crea tu primer documento para que tu chatbot pueda responder preguntas sobre tu negocio.'}
+                    </p>
+                    ${!search && !category ? `
+                        <a href="/webapp/knowledge/form/${businessId}" class="btn btn-primary">
+                            <i data-lucide="plus"></i>
+                            Crear Primer Documento
+                        </a>
+                    ` : ''}
                 </div>
             `;
+            lucide.createIcons();
             return;
         }
         
@@ -374,42 +949,85 @@ async function loadDocuments() {
             grid.appendChild(createDocumentCard(doc));
         });
         
+        lucide.createIcons();
+        
     } catch (error) {
         console.error('Error:', error);
         container.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">⚠️</div>
-                <div class="empty-state-text">Error al cargar documentos</div>
-                <p>${error.message}</p>
+                <div class="empty-state-icon">
+                    <i data-lucide="alert-triangle" style="color: var(--color-danger);"></i>
+                </div>
+                <h3 class="empty-state-title">Error al cargar documentos</h3>
+                <p class="empty-state-text">${error.message}</p>
+                <button class="btn btn-primary" onclick="loadDocuments()">
+                    <i data-lucide="refresh-cw"></i>
+                    Reintentar
+                </button>
             </div>
         `;
+        lucide.createIcons();
+        showAlert('Error cargando documentos', 'error');
     }
+}
+
+function updateStats(documents) {
+    const total = documents.length;
+    const faq = documents.filter(d => d.category === 'FAQ').length;
+    const policies = documents.filter(d => d.category === 'POLICIES').length;
+    const services = documents.filter(d => d.category === 'SERVICES').length;
+    
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statFAQ').textContent = faq;
+    document.getElementById('statPolicies').textContent = policies;
+    document.getElementById('statServices').textContent = services;
 }
 
 function createDocumentCard(doc) {
     const card = document.createElement('div');
     card.className = 'document-card';
     
-    const priorityText = {1: 'Alta', 2: 'Media', 3: 'Baja'};
-    const priorityClass = `badge-priority-${doc.priority}`;
+    const priorityConfig = {
+        1: { text: 'Alta', class: 'badge-danger' },
+        2: { text: 'Media', class: 'badge-warning' },
+        3: { text: 'Baja', class: 'badge-success' }
+    };
     
-    const syncStatus = doc.last_synced_at ? 'Sincronizado' : 'Sin sincronizar';
-    const syncClass = doc.last_synced_at ? 'badge-synced' : 'badge-not-synced';
+    const priority = priorityConfig[doc.priority] || priorityConfig[3];
+    
+    const syncStatus = doc.last_synced_at 
+        ? { text: 'Sincronizado', class: 'badge-success' }
+        : { text: 'Sin sincronizar', class: 'badge-warning' };
+    
+    const categoryConfig = {
+        'FAQ': 'badge-info',
+        'POLICIES': 'badge-secondary',
+        'SERVICES': 'badge-primary',
+        'GENERAL': 'badge-default'
+    };
+    
+    const categoryClass = categoryConfig[doc.category] || 'badge-default';
     
     const tagsHtml = doc.tags && doc.tags.length > 0 
-        ? doc.tags.map(tag => `<span class="tag">#${tag}</span>`).join('')
+        ? doc.tags.map(tag => `<span class="tag">#${escapeHtml(tag)}</span>`).join('')
         : '';
     
     card.innerHTML = `
-        <div class="document-header">
+        <div class="document-card-header">
             <h3 class="document-title">${escapeHtml(doc.title)}</h3>
         </div>
         
         <div class="document-meta">
-            <span class="badge badge-category">${doc.category}</span>
-            <span class="badge ${priorityClass}">⭐ ${priorityText[doc.priority]}</span>
-            <span class="badge ${syncClass}">🔄 ${syncStatus}</span>
-            <span class="badge" style="background: rgba(0,0,0,0.05);">v${doc.version}</span>
+            <span class="badge ${categoryClass}">${doc.category}</span>
+            <span class="badge ${priority.class}">
+                <i data-lucide="star" style="width: 12px; height: 12px;"></i>
+                ${priority.text}
+            </span>
+            <span class="badge ${syncStatus.class}">
+                <i data-lucide="${doc.last_synced_at ? 'check-circle' : 'alert-circle'}" style="width: 12px; height: 12px;"></i>
+                ${syncStatus.text}
+            </span>
+            <span class="badge badge-default">v${doc.version}</span>
         </div>
         
         <div class="document-content">
@@ -420,17 +1038,19 @@ function createDocumentCard(doc) {
         
         <div class="document-footer">
             <div class="document-info">
-                Actualizado: ${formatDate(doc.updated_at)}
+                <i data-lucide="clock"></i>
+                ${formatDate(doc.updated_at)}
             </div>
             <div class="document-actions">
-                <button class="btn-action btn-edit" onclick="editDocument(${doc.id})">
-                    ✏️ Editar
+                <button class="btn btn-sm btn-secondary" onclick="editDocument(${doc.id})">
+                    <i data-lucide="edit"></i>
+                    Editar
                 </button>
-                <button class="btn-action btn-sync" onclick="syncDocument(${doc.id})">
-                    🔄 Sincronizar
+                <button class="btn btn-sm btn-ghost" onclick="syncDocument(${doc.id})" title="Sincronizar con RAG">
+                    <i data-lucide="refresh-cw"></i>
                 </button>
-                <button class="btn-action btn-delete" onclick="deleteDocument(${doc.id}, '${escapeHtml(doc.title)}')">
-                    🗑️ Eliminar
+                <button class="btn btn-sm btn-danger" onclick="openDeleteModal(${doc.id}, '${escapeHtml(doc.title)}')">
+                    <i data-lucide="trash-2"></i>
                 </button>
             </div>
         </div>
@@ -444,7 +1064,16 @@ function editDocument(documentId) {
 }
 
 async function syncDocument(documentId) {
-    if (!confirm('¿Sincronizar este documento con el sistema RAG?')) return;
+    const button = event.target.closest('button');
+    const icon = button ? button.querySelector('i') : null;
+    
+    // Añadir estado loading
+    if (button) {
+        button.disabled = true;
+        if (icon) {
+            icon.style.animation = 'spin 0.8s linear infinite';
+        }
+    }
     
     try {
         const response = await fetch(`/api/v1/knowledge/sync/${businessId}`, {
@@ -453,33 +1082,79 @@ async function syncDocument(documentId) {
         
         if (!response.ok) throw new Error('Error al sincronizar');
         
-        alert('Documento sincronizado correctamente');
+        showAlert('Documento sincronizado correctamente', 'success');
         loadDocuments();
         
     } catch (error) {
         console.error('Error:', error);
-        alert('Error al sincronizar el documento');
+        showAlert('Error al sincronizar el documento', 'error');
+    } finally {
+        if (button) {
+            button.disabled = false;
+            if (icon) {
+                icon.style.animation = '';
+            }
+        }
     }
 }
 
-async function deleteDocument(documentId, title) {
-    if (!confirm(`¿Eliminar el documento "${title}"?\n\nEsta acción no se puede deshacer.`)) return;
+function openDeleteModal(documentId, title) {
+    documentToDelete = documentId;
+    document.getElementById('deleteDocTitle').textContent = title;
+    document.getElementById('deleteModal').classList.add('is-open');
+    lucide.createIcons();
+}
+
+function closeDeleteModal() {
+    documentToDelete = null;
+    document.getElementById('deleteModal').classList.remove('is-open');
+}
+
+document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+    if (!documentToDelete) return;
+    
+    const button = document.getElementById('confirmDeleteBtn');
+    button.disabled = true;
+    showLoading();
     
     try {
-        const response = await fetch(`/api/v1/knowledge/${documentId}?business_id=${businessId}`, {
+        const response = await fetch(`/api/v1/knowledge/${documentToDelete}?business_id=${businessId}`, {
             method: 'DELETE'
         });
         
         if (!response.ok) throw new Error('Error al eliminar');
         
-        alert('Documento eliminado correctamente');
+        showAlert('Documento eliminado correctamente', 'success');
+        closeDeleteModal();
         loadDocuments();
         
     } catch (error) {
         console.error('Error:', error);
-        alert('Error al eliminar el documento');
+        showAlert('Error al eliminar el documento', 'error');
+    } finally {
+        button.disabled = false;
+        hideLoading();
     }
+});
+
+// Apply filters
+function applyFilters() {
+    loadDocuments();
 }
+
+// Clear filters
+function clearFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('categoryFilter').value = '';
+    loadDocuments();
+}
+
+// Cerrar modal con tecla Escape
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeDeleteModal();
+    }
+});
 
 function formatDate(dateString) {
     const date = new Date(dateString);
@@ -497,5 +1172,12 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
+
+// Enter en search input
+document.getElementById('searchInput').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        applyFilters();
+    }
+});
 </script>
 {% endblock %}
