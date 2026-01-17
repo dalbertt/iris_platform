@@ -3,36 +3,32 @@
 {% block title %}{{ business.name }} - Gestión de Servicios{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
 <style>
-/* ===== ESTILOS ESPECÍFICOS PARA GESTIÓN DE SERVICIOS V2 ===== */
+/* ===== ESTILOS ESPECÍFICOS PARA GESTIÓN DE SERVICIOS ===== */
 /* Usando sistema de diseño Lab406 con variables CSS */
 
+/* Layout principal con fondo gris */
+.services-dashboard {
+    min-height: 100vh;
+    background: var(--color-gray-50);
+}
+
 .services-container {
-    max-width: 1400px;
+    max-width: 1440px;
     margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
+    padding: 0 var(--space-lg) var(--space-2xl);
 }
 
-/* Header Section */
-.services-header {
-    margin-bottom: var(--space-2xl);
-    text-align: center;
-}
-
-.services-header h1 {
-    margin-bottom: var(--space-sm);
-}
-
-.services-subtitle {
-    color: var(--color-gray-600);
-}
-
-/* Stats Grid */
+/* Stats Grid con superposición */
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: var(--space-lg);
+    margin-top: calc(var(--space-2xl) * -1); /* Negative margin para superposición */
     margin-bottom: var(--space-2xl);
+    position: relative;
+    z-index: 2;
 }
 
 .stat-card-custom {
@@ -328,7 +324,7 @@
 }
 
 #service-modal-overlay .modal-body {
-    max-height: calc(85vh - 140px); /* Restar header + footer aproximado */
+    max-height: calc(85vh - 140px);
     overflow-y: auto;
 }
 
@@ -385,17 +381,22 @@
     .services-table td.hide-tablet {
         display: none;
     }
+    
+    .services-container {
+        padding: 0 var(--space-md) var(--space-xl);
+    }
 }
 
 @media (max-width: 767px) {
     /* Mobile: Mostrar cards, ocultar tabla */
     .services-container {
-        padding: var(--space-lg) var(--space-md);
+        padding: 0 var(--space-md) var(--space-xl);
     }
     
     .stats-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: var(--space-md);
+        margin-top: calc(var(--space-xl) * -1);
     }
     
     .toolbar-row {
@@ -438,122 +439,139 @@
 {% endblock %}
 
 {% block content %}
-<div class="services-container">
-    <!-- Header -->
-    <div class="services-header">
-        <h1>Gestión de Servicios</h1>
-        <p class="services-subtitle">{{ business.name }}</p>
-    </div>
-
-    <!-- Stats Cards -->
-    <div class="stats-grid" id="stats-container">
-        <div class="card stat-card-custom total">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="briefcase"></i>
-                </div>
-                <div class="stat-number" id="total-services">-</div>
-                <div class="stat-label">Total Servicios</div>
-            </div>
-        </div>
-        <div class="card stat-card-custom active">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="check-circle"></i>
-                </div>
-                <div class="stat-number" id="active-services">-</div>
-                <div class="stat-label">Servicios Activos</div>
-            </div>
-        </div>
-        <div class="card stat-card-custom featured">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="star"></i>
-                </div>
-                <div class="stat-number" id="featured-services">-</div>
-                <div class="stat-label">Destacados</div>
-            </div>
-        </div>
-        <div class="card stat-card-custom categories">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="folder"></i>
-                </div>
-                <div class="stat-number" id="total-categories">-</div>
-                <div class="stat-label">Categorías</div>
-            </div>
+<div class="services-dashboard">
+    <!-- Banner del negocio -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business.banner_url }}');"{% endif %}>
+        <div class="banner-content">
+            <!-- Breadcrumb -->
+            <nav class="breadcrumb">
+                <a href="/webapp?business_id={{ business.id }}">
+                    Inicio
+                </a>
+                <span class="breadcrumb-separator">/</span>
+                <span>
+                    Gestión de Servicios
+                </span>
+            </nav>
+            
+            <!-- Título del banner -->
+            <h1 class="page-title">Gestión de Servicios</h1>
+            <p class="page-subtitle">{{ business.name }}</p>
         </div>
     </div>
 
-    <!-- Toolbar: Búsqueda, Filtros y Botón Nuevo -->
-    <div class="services-toolbar">
-        <div class="card">
-            <div class="card-body">
-                <div class="toolbar-row">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label">Buscar Servicios</label>
-                        <input 
-                            type="text" 
-                            id="search-input" 
-                            class="form-input" 
-                            placeholder="Nombre del servicio..." 
-                            onkeyup="handleSearch()">
+    <!-- Contenido principal -->
+    <div class="services-container">
+        <!-- Stats Cards con superposición -->
+        <div class="stats-grid" id="stats-container">
+            <div class="card stat-card-custom total">
+                <div class="card-body">
+                    <div class="stat-icon">
+                        <i data-lucide="briefcase"></i>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label">Filtrar por Categoría</label>
-                        <select id="category-filter" class="form-input" onchange="handleFilter()">
-                            <option value="">Todas las categorías</option>
-                            <option value="BEAUTY">Belleza</option>
-                            <option value="HAIR">Peluquería</option>
-                            <option value="CONSULTING">Consultoría</option>
-                            <option value="THERAPY">Terapia</option>
-                            <option value="EDUCATION">Educación</option>
-                            <option value="HEALTH">Salud</option>
-                            <option value="MAINTENANCE">Mantenimiento</option>
-                            <option value="DESIGN">Diseño</option>
-                            <option value="TECHNOLOGY">Tecnología</option>
-                            <option value="OTHER">Otro</option>
-                        </select>
+                    <div class="stat-number" id="total-services">-</div>
+                    <div class="stat-label">Total Servicios</div>
+                </div>
+            </div>
+            <div class="card stat-card-custom active">
+                <div class="card-body">
+                    <div class="stat-icon">
+                        <i data-lucide="check-circle"></i>
                     </div>
-                    <div style="align-self: end;">
-                        <button class="btn btn-primary" onclick="openCreateModal()">
-                            <i data-lucide="plus"></i>
-                            Nuevo Servicio
-                        </button>
+                    <div class="stat-number" id="active-services">-</div>
+                    <div class="stat-label">Servicios Activos</div>
+                </div>
+            </div>
+            <div class="card stat-card-custom featured">
+                <div class="card-body">
+                    <div class="stat-icon">
+                        <i data-lucide="star"></i>
+                    </div>
+                    <div class="stat-number" id="featured-services">-</div>
+                    <div class="stat-label">Destacados</div>
+                </div>
+            </div>
+            <div class="card stat-card-custom categories">
+                <div class="card-body">
+                    <div class="stat-icon">
+                        <i data-lucide="folder"></i>
+                    </div>
+                    <div class="stat-number" id="total-categories">-</div>
+                    <div class="stat-label">Categorías</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toolbar: Búsqueda, Filtros y Botón Nuevo -->
+        <div class="services-toolbar">
+            <div class="card">
+                <div class="card-body">
+                    <div class="toolbar-row">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label">Buscar Servicios</label>
+                            <input 
+                                type="text" 
+                                id="search-input" 
+                                class="form-input" 
+                                placeholder="Nombre del servicio..." 
+                                onkeyup="handleSearch()">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label">Filtrar por Categoría</label>
+                            <select id="category-filter" class="form-input" onchange="handleFilter()">
+                                <option value="">Todas las categorías</option>
+                                <option value="BEAUTY">Belleza</option>
+                                <option value="HAIR">Peluquería</option>
+                                <option value="CONSULTING">Consultoría</option>
+                                <option value="THERAPY">Terapia</option>
+                                <option value="EDUCATION">Educación</option>
+                                <option value="HEALTH">Salud</option>
+                                <option value="MAINTENANCE">Mantenimiento</option>
+                                <option value="DESIGN">Diseño</option>
+                                <option value="TECHNOLOGY">Tecnología</option>
+                                <option value="OTHER">Otro</option>
+                            </select>
+                        </div>
+                        <div style="align-self: end;">
+                            <button class="btn btn-primary" onclick="openCreateModal()">
+                                <i data-lucide="plus"></i>
+                                Nuevo Servicio
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Services Table - Desktop/Tablet -->
-    <div class="services-table-wrapper" id="services-table-wrapper">
-        <table class="services-table">
-            <thead>
-                <tr>
-                    <th>Servicio</th>
-                    <th class="hide-tablet">Descripción</th>
-                    <th>Categoría</th>
-                    <th>Precio</th>
-                    <th>Duración</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody id="services-tbody">
-                <!-- Services will be loaded here -->
-            </tbody>
-        </table>
-    </div>
+        <!-- Services Table - Desktop/Tablet -->
+        <div class="services-table-wrapper" id="services-table-wrapper">
+            <table class="services-table">
+                <thead>
+                    <tr>
+                        <th>Servicio</th>
+                        <th class="hide-tablet">Descripción</th>
+                        <th>Categoría</th>
+                        <th>Precio</th>
+                        <th>Duración</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="services-tbody">
+                    <!-- Services will be loaded here -->
+                </tbody>
+            </table>
+        </div>
 
-    <!-- Service Cards - Mobile Only -->
-    <div class="services-cards-container" id="services-cards-container">
-        <!-- Cards will be loaded here -->
-    </div>
+        <!-- Service Cards - Mobile Only -->
+        <div class="services-cards-container" id="services-cards-container">
+            <!-- Cards will be loaded here -->
+        </div>
 
-    <!-- Loading State -->
-    <div class="loading-container" id="loading-container" style="display: none;">
-        <p>Cargando servicios...</p>
+        <!-- Loading State -->
+        <div class="loading-container" id="loading-container" style="display: none;">
+            <p>Cargando servicios...</p>
+        </div>
     </div>
 </div>
 
@@ -1098,8 +1116,6 @@ function showLoading(show) {
         cardsContainer.style.display = 'none';
     } else {
         loading.style.display = 'none';
-        // Responsive: tabla en desktop/tablet, cards en mobile
-        // El CSS maneja la visibilidad con media queries, solo restablecemos a los valores por defecto
         tableWrapper.style.display = '';
         cardsContainer.style.display = '';
     }
