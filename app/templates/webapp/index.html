@@ -1,46 +1,33 @@
 {% extends "base.html" %}
 
-{% block title %}Lab406 - Plataforma de Administración{% endblock %}
+{% block title %}{{ business.name }} - Dashboard{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
 <style>
-/* Estilos específicos para página de inicio - usando nuevo sistema de diseño */
-.welcome-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
+/* Layout principal con fondo gris */
+.business-dashboard {
     min-height: 100vh;
+    background: var(--color-gray-50);
 }
 
-.welcome-hero {
-    text-align: center;
-    margin-bottom: var(--space-3xl);
-    padding: var(--space-2xl) 0;
+/* Contenedor del contenido con superposición */
+.dashboard-container {
+    max-width: 1400px;
+    margin: calc(var(--space-2xl) * -1) auto 0;
+    padding: 0 var(--space-lg) var(--space-3xl);
+    position: relative;
+    z-index: 2;
 }
 
-.hero-icon {
-    width: 80px;
-    height: 80px;
-    margin: 0 auto var(--space-lg);
-    color: var(--color-primary);
-}
-
-.welcome-hero h1 {
-    margin-bottom: var(--space-md);
-}
-
-.hero-description {
-    color: var(--color-gray-600);
-    max-width: 600px;
-    margin: 0 auto var(--space-xl);
-}
-
-/* Grid de módulos usando sistema de cards */
+/* Grid de módulos flotantes */
 .modules-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--space-lg);
-    margin-bottom: var(--space-2xl);
+    margin-top: calc(var(--space-2xl) * -1); /* Negative margin para superposición */
+    position: relative;
+    z-index: 2;
 }
 
 @media (min-width: 768px) {
@@ -55,6 +42,7 @@
     }
 }
 
+/* Estilos de módulos con iconos */
 .module-icon-wrapper {
     width: 56px;
     height: 56px;
@@ -86,200 +74,251 @@
     text-align: center;
     color: var(--color-gray-600);
     font-size: var(--font-size-sm);
-    margin-bottom: var(--space-lg);
     line-height: var(--line-height-relaxed);
 }
 
-/* Business info banner usando card destacado */
-.business-banner {
-    margin-bottom: var(--space-2xl);
-}
-
-.business-banner .card-body {
-    text-align: center;
-    padding: var(--space-xl);
-}
-
-.business-name {
-    font-size: var(--font-size-2xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-gray-900);
-    margin-bottom: var(--space-sm);
-}
-
-.business-description {
-    color: var(--color-gray-600);
-}
-
-/* Footer info */
-.footer-help {
+/* Footer discreto con powered by */
+.dashboard-footer {
     text-align: center;
     margin-top: var(--space-3xl);
-    padding-top: var(--space-xl);
+    padding: var(--space-2xl) var(--space-lg);
     border-top: 1px solid var(--color-gray-200);
+    background: var(--color-white);
 }
 
-.footer-help h3 {
+.footer-content {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.footer-content h3 {
     font-size: var(--font-size-xl);
     font-weight: var(--font-weight-semibold);
     color: var(--color-gray-900);
     margin-bottom: var(--space-md);
 }
 
-.footer-help p {
+.footer-content p {
     color: var(--color-gray-600);
+    line-height: var(--line-height-relaxed);
+    margin-bottom: var(--space-lg);
+}
+
+.powered-by {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    color: var(--color-gray-500);
+    font-size: var(--font-size-sm);
+    margin-top: var(--space-md);
+}
+
+.powered-by-logo {
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-primary);
+}
+
+/* Mensaje para usuarios no autenticados */
+.auth-message {
+    background: var(--color-white);
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-lg);
+    padding: var(--space-xl);
+    text-align: center;
+    margin-top: calc(var(--space-2xl) * -1);
+    position: relative;
+    z-index: 2;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+    box-shadow: var(--shadow-lg);
+}
+
+.auth-message-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto var(--space-md);
+    color: var(--color-primary);
+}
+
+.auth-message h2 {
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-gray-900);
+    margin-bottom: var(--space-sm);
+}
+
+.auth-message p {
+    color: var(--color-gray-600);
+    margin-bottom: var(--space-lg);
     line-height: var(--line-height-relaxed);
 }
 
-/* Mobile adjustments */
+/* Responsive adjustments */
+@media (max-width: 1023px) {
+    .dashboard-container {
+        padding: 0 var(--space-md) var(--space-xl);
+    }
+}
+
 @media (max-width: 767px) {
-    .welcome-container {
-        padding: var(--space-lg) var(--space-md);
-    }
-    
-    .hero-icon {
-        width: 64px;
-        height: 64px;
-    }
-    
     .modules-grid {
         gap: var(--space-md);
+        margin-top: calc(var(--space-xl) * -1);
+    }
+    
+    .module-icon-wrapper {
+        width: 48px;
+        height: 48px;
+    }
+    
+    .module-title {
+        font-size: var(--font-size-base);
+    }
+    
+    .auth-message {
+        margin-top: calc(var(--space-xl) * -1);
     }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="welcome-container">
-    <!-- Hero Section -->
-    <div class="welcome-hero">
-        <i data-lucide="rocket" class="hero-icon"></i>
-        <h1>Bienvenido a Lab406</h1>
-        <p class="hero-description">
-            Plataforma de administración para negocios que brindan servicios. 
-            Gestiona tus servicios, citas, horarios y más desde un solo lugar.
-        </p>
-        {% if not user %}
-        <a href="/api/v1/auth/login" class="btn btn-primary btn-lg">
-            <i data-lucide="lock"></i>
-            Iniciar Sesión
-        </a>
-        {% endif %}
-    </div>
-
-    <!-- Banner de información del negocio -->
-    {% if business and business.name != "Lab406" %}
-    <div class="business-banner">
-        <div class="card card-highlighted">
-            <div class="card-body">
-                <h2 class="business-name">{{ business.name }}</h2>
-                <p class="business-description">{{ business.description or "Administrando tu negocio" }}</p>
-            </div>
+<div class="business-dashboard">
+    <!-- Banner del negocio -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business.banner_url }}');"{% endif %}>
+        <div class="banner-content">
+            <!-- Breadcrumb -->
+            <nav class="breadcrumb">
+                <span>
+                    Dashboard
+                </span>
+            </nav>
+            
+            <!-- Título del banner -->
+            <h1 class="page-title">{{ business.name }}</h1>
+            {% if business.description %}
+            <p class="page-subtitle">{{ business.description }}</p>
+            {% endif %}
         </div>
     </div>
-    {% endif %}
 
-    <!-- Grid de módulos usando componente card -->
-    <div class="modules-grid">
-        <!-- Gestión de Servicios -->
-        <a href="/webapp/services?business_id={{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="wrench" style="width: 28px; height: 28px;"></i>
+    <!-- Contenido principal -->
+    <div class="dashboard-container">
+        {% if user %}
+        <!-- Grid de módulos para usuarios autenticados -->
+        <div class="modules-grid">
+            <!-- Gestión de Servicios -->
+            <a href="/webapp/services?business_id={{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="wrench" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Gestión de Servicios</h3>
+                    <p class="module-description">
+                        Administra tu catálogo de servicios, categorías, precios y disponibilidad.
+                    </p>
                 </div>
-                <h3 class="module-title">Gestión de Servicios</h3>
-                <p class="module-description">
-                    Administra tu catálogo de servicios, categorías, precios y disponibilidad.
-                </p>
-            </div>
-        </a>
+            </a>
 
-        <!-- Gestión de Empleados -->
-        <a href="/webapp/employees/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="users" style="width: 28px; height: 28px;"></i>
+            <!-- Gestión de Empleados -->
+            <a href="/webapp/employees/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="users" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Gestión de Empleados</h3>
+                    <p class="module-description">
+                        Administra tu equipo, asigna servicios y configura horarios de disponibilidad.
+                    </p>
                 </div>
-                <h3 class="module-title">Gestión de Empleados</h3>
-                <p class="module-description">
-                    Administra tu equipo, asigna servicios y configura horarios de disponibilidad.
-                </p>
-            </div>
-        </a>
+            </a>
 
-        <!-- Sistema de Citas -->
-        <a href="/webapp/appointments/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="calendar" style="width: 28px; height: 28px;"></i>
+            <!-- Sistema de Citas -->
+            <a href="/webapp/appointments/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="calendar" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Sistema de Citas</h3>
+                    <p class="module-description">
+                        Controla las citas de tus clientes, horarios disponibles y confirmaciones.
+                    </p>
                 </div>
-                <h3 class="module-title">Sistema de Citas</h3>
-                <p class="module-description">
-                    Controla las citas de tus clientes, horarios disponibles y confirmaciones.
-                </p>
-            </div>
-        </a>
+            </a>
 
-        <!-- Configuración de Horarios -->
-        <!-- <a href="/webapp/appointments/settings/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="clock" style="width: 28px; height: 28px;"></i>
+            <!-- Configuración del Negocio -->
+            <a href="/webapp/business/settings/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="settings" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Configuración del Negocio</h3>
+                    <p class="module-description">
+                        Gestiona la información de tu negocio, configuración de Telegram, chatbot y notificaciones.
+                    </p>
                 </div>
-                <h3 class="module-title">Horarios de Atención</h3>
-                <p class="module-description">
-                    Configura los horarios de tu negocio y disponibilidad de servicios.
-                </p>
-            </div>
-        </a> -->
+            </a>
 
-        <!-- Análisis y Reportes -->
-        <!-- <a href="/api/v1/appointments/stats/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="bar-chart-2" style="width: 28px; height: 28px;"></i>
+            <!-- Base de Conocimiento -->
+            <a href="/webapp/knowledge/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="book-open" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Base de Conocimiento</h3>
+                    <p class="module-description">
+                        Gestiona la información que tu bot utilizará para responder a los clientes.
+                    </p>
                 </div>
-                <h3 class="module-title">Análisis y Reportes</h3>
-                <p class="module-description">
-                    Visualiza estadísticas de citas, servicios más solicitados y métricas de tu negocio.
-                </p>
-            </div>
-        </a> -->
+            </a>
 
-        <!-- Configuración del Negocio -->
-        <a href="/webapp/business/settings/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="settings" style="width: 28px; height: 28px;"></i>
+            <!-- Análisis y Reportes (comentado - futuro) -->
+            <!-- <a href="/api/v1/appointments/stats/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="bar-chart-2" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Análisis y Reportes</h3>
+                    <p class="module-description">
+                        Visualiza estadísticas de citas, servicios más solicitados y métricas de tu negocio.
+                    </p>
                 </div>
-                <h3 class="module-title">Configuración del Negocio</h3>
-                <p class="module-description">
-                    Gestiona la información de tu negocio, configuración de Telegram, chatbot y notificaciones.
-                </p>
-            </div>
-        </a>
+            </a> -->
+        </div>
 
-        <!-- Base de Conocimiento -->
-        <a href="/webapp/knowledge/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-            <div class="card-body">
-                <div class="module-icon-wrapper">
-                    <i data-lucide="book-open" style="width: 28px; height: 28px;"></i>
+        {% else %}
+        <!-- Mensaje para usuarios no autenticados -->
+        <div class="auth-message">
+            <i data-lucide="lock" class="auth-message-icon"></i>
+            <h2>Acceso Requerido</h2>
+            <p>
+                Inicia sesión para acceder al dashboard de {{ business.name }} y gestionar todos los aspectos de tu negocio.
+            </p>
+            <a href="/api/v1/auth/login" class="btn btn-primary btn-lg">
+                <i data-lucide="log-in"></i>
+                Iniciar Sesión
+            </a>
+        </div>
+        {% endif %}
+
+        <!-- Footer con ayuda y powered by -->
+        <div class="dashboard-footer">
+            <div class="footer-content">
+                <h3>¿Necesitas ayuda?</h3>
+                <p>
+                    Esta plataforma te permite administrar todos los aspectos de tu negocio de servicios.
+                    Gestiona tus servicios, empleados, citas y más desde un solo lugar.
+                </p>
+                <div class="powered-by">
+                    <span>Desarrollado con</span>
+                    <i data-lucide="zap" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
+                    <span>por</span>
+                    <span class="powered-by-logo">Lab406</span>
                 </div>
-                <h3 class="module-title">Base de Conocimiento</h3>
-                <p class="module-description">
-                    Gestiona la información que tu bot utilizará para responder a los clientes.
-                </p>
             </div>
-        </a>
-    </div>
-
-    <!-- Footer con ayuda -->
-    <div class="footer-help">
-        <h3>¿Necesitas ayuda?</h3>
-        <p>
-            Esta plataforma te permite administrar todos los aspectos de tu negocio de servicios.<br>
-            Comienza configurando tus servicios y horarios de atención.
-        </p>
+        </div>
     </div>
 </div>
 
