@@ -3,7 +3,7 @@
 
 **Versión:** 1.7  
 **Última actualización:** 17 Enero 2026  
-**Estado:** Fase 6 - 60% Completada (3/5 páginas) ✅
+**Estado:** Fase 6 - 80% Completada (4/5 páginas) ✅
 
 > **Sistema de Diseño**: Ver [UI_Design_System.md](./UI_Design_System.md) para componentes, colores, tipografía y estándares.
 
@@ -18,11 +18,11 @@
 | 3 | Sistema de Imágenes | ✅ | 13 Ene 2026 |
 | 4 | Páginas Principales (6 páginas) | ✅ | 16 Ene 2026 |
 | 5 | Dashboard de Citas | ✅ | 16 Ene 2026 |
-| 6 | Páginas Secundarias (5 páginas) | ⏳ | 3/5 completadas |
+| 6 | Páginas Secundarias (5 páginas) | ⏳ | 4/5 completadas |
 | 7 | Optimización | ⏳ | Pendiente |
 | 8 | Personalización Avanzada | ⏸️ | Opcional |
 
-**Progreso Global**: 5.6 de 8 fases (70%) | **Páginas**: 14 de 16 completadas
+**Progreso Global**: 5.8 de 8 fases (72.5%) | **Páginas**: 15 de 16 completadas
 
 ---
 
@@ -109,18 +109,18 @@ Componentes implementados:
 ---
 
 ### ⏳ Fase 6: Páginas Secundarias
-**En progreso**: 3 de 5 completadas (60%)
+**En progreso**: 4 de 5 completadas (80%)
 
 | Página | Estado | Características Lab406 |
 |--------|--------|------------------------|
 | ✅ `knowledge/dashboard.html` | Completado | Banner, stats grid (4 cards color-coded), toast alerts, loading overlay |
 | ✅ `knowledge/form.html` | Completado | Banner breadcrumb 3 niveles, tags input animado, char counter dinámico, priority visual grid |
 | ✅ `business/settings.html` | Completado | Banner, 4 tabs (Básico/Telegram/Chatbot/Notificaciones), toggle switches Lab406, toast system |
-| [ ] `auth/login.html` | Pendiente | Login interface |
-| [ ] `auth/callback.html` | Pendiente | OAuth callback |
+| ✅ `auth/login.html` | Completado | Standalone page, variables CSS inline, Lucide icons, error alerts, Google OAuth button |
+| [ ] `auth/callback.html` | Pendiente | OAuth callback handler |
 
 **Completadas**: 17 Enero 2026  
-**Estimado restante**: 1-2 días
+**Estimado restante**: < 1 día
 
 ---
 
@@ -153,33 +153,33 @@ Features premium
 
 ---
 
-## 📝 C7 - 17 Enero 2026
-✅ **Fase 6 Avance: 3 páginas completadas (Knowledge Base + Settings)**
+## 📝 Changelog
+
+### v1.7 - 17 Enero 2026
+✅ **Fase 6 Avance: 4 páginas completadas (Knowledge Base + Settings + Login)**
 
 **knowledge/dashboard.html**:
 - Banner + breadcrumb, stats grid (4 cards: Total/FAQ/Policies/Services)
-- Documents grid responsive (1→2→3 cols)
-- Filtros: búsqueda + categoría
-- Toast alerts + loading overlay
-- Modal delete confirmation
+- Documents grid responsive (1→2→3 cols), filtros, toast alerts
 
 **knowledge/form.html**:
-- Banner breadcrumb 3 niveles (Inicio › Base › Crear/Editar)
-- Char counter dinámico (cambia color: gris→amarillo→rojo)
-- Tags input animado con slideIn, validación duplicados
+- Banner breadcrumb 3 niveles, char counter dinámico (gris→amarillo→rojo)
+- Tags input animado con slideIn y validación duplicados
 - Priority grid visual (3 opciones color-coded)
-- Form validation client-side mejorada
 
 **business/settings.html**:
-- Banner + 4 tabs (Información Básica, Telegram, Chatbot, Notificaciones)
-- Toggle switches Lab406
-- Info cards con border-left colorido
-- Toast notifications system
-- Form submission con loading state
+- Banner + 4 tabs (Básico/Telegram/Chatbot/Notificaciones)
+- Toggle switches Lab406, toast notifications system
+
+**auth/login.html**:
+- Standalone page con variables CSS Lab406 inline
+- DM Serif Display + Montserrat (Google Fonts)
+- Background gradient Lab406 (primary colors)
+- Google OAuth button con estados hover/active
+- Error alerts con Lucide icons (alert-circle, info, shield-check)
+- Loading state animado, responsive 768px + 480px
 
 **Workflow usado**: Método 1 fase (crear _v2 → endpoint temporal → test → replace → cleanup → commit)
-
-### v1.hangelog
 
 ### v1.6 - 16 Enero 2026 (Noche)
 ✅ **Fase 5 Completada: Dashboard de Citas**
@@ -225,10 +225,10 @@ Features premium
 
 ## 🚀 Próximos Pasos
 
-### Inmediato: Comenzar Fase 6
-**Opción recomendada**: Knowledge Base (dashboard + form)
+### Inmediato: Completar Fase 6
+**Última página pendiente**: auth/callback.html (OAuth callback handler)
 
-**Workflow establecido**:
+**Workflow establecido** ✅:
 1. Analizar template actual
 2. Crear versión _v2 con Lab406
 3. Agregar endpoint temporal `/v2/`
@@ -276,6 +276,6 @@ Buscar en código: `⚠️ LEGACY`, `TODO: DEPRECAR`
 
 ---
 
-**Última revisión**: 16 Enero 2026  
+**Última revisión**: 17 Enero 2026  
 **Mantenedor**: GitHub Copilot  
 **Tipo**: Documento activo (actualización frecuente)
