@@ -272,7 +272,7 @@ async def get_services_webapp(
                 'id': business_id
             })()
         
-        return templates.TemplateResponse("services/manage.html", {
+        return templates.TemplateResponse("services/dashboard.html", {
             "request": request,
             "business": business,
             "business_id": business_id,
