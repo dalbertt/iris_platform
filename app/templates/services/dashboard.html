@@ -4,88 +4,21 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
 <style>
 /* ===== ESTILOS ESPECÍFICOS PARA GESTIÓN DE SERVICIOS ===== */
 /* Usando sistema de diseño Lab406 con variables CSS */
 
-/* Layout principal con fondo gris */
-.services-dashboard {
-    min-height: 100vh;
-    background: var(--color-gray-50);
-}
+.stat-card.total { border-left-color: var(--color-primary); }
+.stat-card.active { border-left-color: var(--color-success); }
+.stat-card.featured { border-left-color: var(--color-warning); }
+.stat-card.categories { border-left-color: var(--color-info); }
 
-.services-container {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 0 var(--space-lg) var(--space-2xl);
-}
-
-/* Stats Grid con superposición */
-.stats-grid {
+.filter-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--space-lg);
-    margin-top: calc(var(--space-2xl) * -1); /* Negative margin para superposición */
-    margin-bottom: var(--space-2xl);
-    position: relative;
-    z-index: 2;
-}
-
-.stat-card-custom {
-    border-left-width: 4px;
-}
-
-.stat-card-custom.total { border-left-color: var(--color-primary); }
-.stat-card-custom.active { border-left-color: var(--color-success); }
-.stat-card-custom.featured { border-left-color: var(--color-warning); }
-.stat-card-custom.categories { border-left-color: var(--color-info); }
-
-.stat-icon {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto var(--space-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-full);
-    background: var(--color-gray-50);
-}
-
-.stat-icon i {
-    width: 24px;
-    height: 24px;
-}
-
-.stat-number {
-    font-size: var(--font-size-3xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-gray-900);
-    text-align: center;
-    margin-bottom: var(--space-xs);
-}
-
-.stat-label {
-    color: var(--color-gray-600);
-    font-size: var(--font-size-sm);
-    text-align: center;
-}
-
-/* Toolbar Section - Búsqueda, Filtros y Botón Nuevo */
-.services-toolbar {
-    margin-bottom: var(--space-2xl);
-}
-
-.toolbar-row {
-    display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(4, 1fr);
     gap: var(--space-md);
-}
-
-@media (min-width: 768px) {
-    .toolbar-row {
-        grid-template-columns: 2fr 1fr auto;
-        align-items: end;
-    }
+    margin-bottom: var(--space-md);
 }
 
 /* Services Table - Desktop/Tablet */
@@ -318,13 +251,76 @@
 }
 
 /* Modal Overrides - Form Layout específico para servicios */
+.modal {
+    background: var(--color-white);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl);
+    width: 100%;
+    max-width: 600px;
+    max-height: 85vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-header {
+    padding: var(--space-xl);
+    border-bottom: 1px solid var(--color-gray-200);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-title {
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-normal);
+    margin: 0;
+    color: var(--color-primary-dark);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.modal-close {
+    background: none;
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--color-gray-500);
+    transition: all var(--transition-fast);
+}
+
+.modal-close:hover {
+    background: var(--color-gray-100);
+    color: var(--color-gray-900);
+}
+
+.modal-body {
+    padding: var(--space-xl);
+    overflow-y: auto;
+    flex: 1;
+}
+
+.modal-footer {
+    padding: var(--space-xl);
+    border-top: 1px solid var(--color-gray-200);
+    display: flex;
+    gap: var(--space-sm);
+    justify-content: flex-end;
+}
+
 #service-modal-overlay .modal {
-    max-width: 650px;
     max-height: 85vh;
 }
 
 #service-modal-overlay .modal-body {
-    max-height: calc(85vh - 140px);
+    max-height: calc(85vh - 250px); /* Restar header + footer (32px*2 padding cada uno + borders + contenido) */
     overflow-y: auto;
 }
 
@@ -375,34 +371,33 @@
 }
 
 /* Responsive Behavior */
+@media (min-width: 768px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .filter-grid {
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+    }
+}
+
+@media (min-width: 1024px) {
+    .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
 @media (max-width: 1023px) {
     /* Tablet: Tabla compacta - ocultar columna descripción */
     .services-table th.hide-tablet,
     .services-table td.hide-tablet {
         display: none;
     }
-    
-    .services-container {
-        padding: 0 var(--space-md) var(--space-xl);
-    }
 }
 
 @media (max-width: 767px) {
     /* Mobile: Mostrar cards, ocultar tabla */
-    .services-container {
-        padding: 0 var(--space-md) var(--space-xl);
-    }
-    
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: var(--space-md);
-        margin-top: calc(var(--space-xl) * -1);
-    }
-    
-    .toolbar-row {
-        grid-template-columns: 1fr;
-    }
-    
     .services-table-wrapper {
         display: none;
     }
@@ -417,30 +412,61 @@
         max-width: none;
     }
     
-    /* Modal responsive en mobile */
+    .form-row-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-container {
+        padding: 0 var(--space-md) var(--space-3xl);
+        margin-top: calc(var(--space-xl) * -1);
+    }
+    
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: var(--space-md);
+    }
+    
+    .section-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-sm);
+        padding: var(--space-md);
+    }
+    
+    .filter-section {
+        padding: var(--space-md);
+    }
+    
+    .filter-grid {
+        grid-template-columns: 1fr;
+        gap: var(--space-sm);
+    }
+
     #service-modal-overlay {
         padding: var(--space-sm);
     }
-    
+
     #service-modal-overlay .modal {
-        max-height: 90vh;
+        max-height: 95vh;
         max-width: 100%;
     }
     
     #service-modal-overlay .modal-body {
-        max-height: calc(90vh - 130px);
+        max-height: calc(95vh - 350px); /* Más espacio para header + footer con botones */
     }
     
-    .form-row-2 {
-        grid-template-columns: 1fr;
+    /* Asegurar que los botones del footer sean visibles en mobile */
+    #service-modal-overlay .modal-footer {
+        padding: var(--space-md);
+        flex-shrink: 0; /* Evitar que el footer se comprima */
     }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="services-dashboard">
-    <!-- Banner del negocio -->
+<div class="module-dashboard">
+    <!-- Service Banner -->
     <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business.banner_url }}');"{% endif %}>
         <div class="banner-content">
             <!-- Breadcrumb -->
@@ -456,89 +482,105 @@
             
             <!-- Título del banner -->
             <h1 class="page-title">Gestión de Servicios</h1>
-            <p class="page-subtitle">{{ business.name }}</p>
+            <p class="page-subtitle">{{ business.name }} - Gestión de servicios</p>
         </div>
     </div>
 
     <!-- Contenido principal -->
-    <div class="services-container">
+    <div class="dashboard-container">
         <!-- Stats Cards con superposición -->
         <div class="stats-grid" id="stats-container">
-            <div class="card stat-card-custom total">
-                <div class="card-body">
+            <div class="stat-card total">
+                <div class="stat-header">
                     <div class="stat-icon">
                         <i data-lucide="briefcase"></i>
                     </div>
-                    <div class="stat-number" id="total-services">-</div>
                     <div class="stat-label">Total Servicios</div>
                 </div>
+                <div class="stat-number" id="total-services">-</div>
             </div>
-            <div class="card stat-card-custom active">
-                <div class="card-body">
+            <div class="stat-card active">
+                <div class="stat-header">
                     <div class="stat-icon">
                         <i data-lucide="check-circle"></i>
                     </div>
-                    <div class="stat-number" id="active-services">-</div>
                     <div class="stat-label">Servicios Activos</div>
                 </div>
+                <div class="stat-number" id="active-services">-</div>
             </div>
-            <div class="card stat-card-custom featured">
-                <div class="card-body">
+            <div class="stat-card featured">
+                <div class="stat-header">
                     <div class="stat-icon">
                         <i data-lucide="star"></i>
                     </div>
-                    <div class="stat-number" id="featured-services">-</div>
                     <div class="stat-label">Destacados</div>
                 </div>
+                <div class="stat-number" id="featured-services">-</div>
             </div>
-            <div class="card stat-card-custom categories">
-                <div class="card-body">
+            <div class="stat-card categories">
+                <div class="stat-header">
                     <div class="stat-icon">
                         <i data-lucide="folder"></i>
                     </div>
-                    <div class="stat-number" id="total-categories">-</div>
                     <div class="stat-label">Categorías</div>
                 </div>
+                <div class="stat-number" id="total-categories">-</div>
             </div>
         </div>
 
-        <!-- Toolbar: Búsqueda, Filtros y Botón Nuevo -->
-        <div class="services-toolbar">
-            <div class="card">
-                <div class="card-body">
-                    <div class="toolbar-row">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label class="form-label">Buscar Servicios</label>
-                            <input 
-                                type="text" 
-                                id="search-input" 
-                                class="form-input" 
-                                placeholder="Nombre del servicio..." 
-                                onkeyup="handleSearch()">
-                        </div>
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label class="form-label">Filtrar por Categoría</label>
-                            <select id="category-filter" class="form-input" onchange="handleFilter()">
-                                <option value="">Todas las categorías</option>
-                                <option value="BEAUTY">Belleza</option>
-                                <option value="HAIR">Peluquería</option>
-                                <option value="CONSULTING">Consultoría</option>
-                                <option value="THERAPY">Terapia</option>
-                                <option value="EDUCATION">Educación</option>
-                                <option value="HEALTH">Salud</option>
-                                <option value="MAINTENANCE">Mantenimiento</option>
-                                <option value="DESIGN">Diseño</option>
-                                <option value="TECHNOLOGY">Tecnología</option>
-                                <option value="OTHER">Otro</option>
-                            </select>
-                        </div>
-                        <div style="align-self: end;">
-                            <button class="btn btn-primary" onclick="openCreateModal()">
-                                <i data-lucide="plus"></i>
-                                Nuevo Servicio
-                            </button>
-                        </div>
+        <div class="module-section">
+            <!-- Header -->
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="list"></i>
+                    Servicios
+                </h2>
+                <button class="btn btn-primary" onclick="openCreateModal()">
+                    <i data-lucide="plus-circle"></i>
+                    Nuevo Servicio
+                </button>
+            </div>
+
+            <!-- Filtros -->
+            <div class="filter-section">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="search"></i>
+                            Buscar
+                        </label>
+                        <input type="text" id="search-input" placeholder="Nombre del servicio..." class="form-input" onkeyup="handleSearch()">
                     </div>
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="folder"></i>
+                            Categoría
+                        </label>
+                        <select id="category-filter" class="form-input" onchange="handleSearch()">
+                            <option value="">Todas las categorías</option>
+                            <option value="BEAUTY">Belleza</option>
+                            <option value="HAIR">Peluquería</option>
+                            <option value="CONSULTING">Consultoría</option>
+                            <option value="THERAPY">Terapia</option>
+                            <option value="EDUCATION">Educación</option>
+                            <option value="HEALTH">Salud</option>
+                            <option value="MAINTENANCE">Mantenimiento</option>
+                            <option value="DESIGN">Diseño</option>
+                            <option value="TECHNOLOGY">Tecnología</option>
+                            <option value="OTHER">Otro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="filter-actions">
+                    <button class="btn btn-primary btn-sm" onclick="handleSearch()">
+                        <i data-lucide="search"></i>
+                        Filtrar
+                    </button>
+                    <button class="btn btn-ghost btn-sm" onclick="clearFilters()">
+                        <i data-lucide="x-circle"></i>
+                        Limpiar
+                    </button>
                 </div>
             </div>
         </div>
@@ -582,7 +624,10 @@
 <div class="modal-overlay" id="service-modal-overlay" onclick="if(event.target === this) closeServiceModal()">
     <div class="modal">
         <div class="modal-header">
-            <h3 class="modal-title" id="modal-title">Nuevo Servicio</h3>
+            <h3 class="modal-title" id="modal-title">
+                <i data-lucide="wrench"></i>
+                Nuevo Servicio
+            </h3>
             <button class="modal-close" onclick="closeServiceModal()" aria-label="Cerrar">
                 <i data-lucide="x"></i>
             </button>
@@ -923,8 +968,11 @@ function handleSearch() {
     renderServices();
 }
 
-function handleFilter() {
-    handleSearch();
+// Clear filters
+function clearFilters() {
+    document.getElementById('search-input').value = '';
+    document.getElementById('category-filter').value = '';
+    handleSearch(); 
 }
 
 // ===== FUNCIONES DEL MODAL =====
