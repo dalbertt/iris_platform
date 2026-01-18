@@ -531,7 +531,7 @@ input:focus + .toggle-slider {
     <div class="business-banner" {% if business.business_banner_url %}style="background-image: url('{{ business.business_banner_url }}')"{% endif %}>
         <div class="banner-content">
             <nav class="breadcrumb">
-                <a href="/webapp/dashboard/{{ business_id }}">Inicio</a>
+                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
                 <span class="breadcrumb-separator">›</span>
                 <span>Configuración</span>
             </nav>
