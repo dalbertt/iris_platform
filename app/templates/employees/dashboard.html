@@ -3,94 +3,17 @@
 {% block title %}Gestión de Empleados - {{ business_name }}{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
 <style>
 /* ===== ESTILOS ESPECÍFICOS PARA GESTIÓN DE EMPLEADOS ===== */
 /* Usando sistema de diseño Lab406 con variables CSS */
 
-.employees-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
-}
-
-/* Header Section */
-.employees-header {
-    margin-bottom: var(--space-2xl);
-    text-align: center;
-}
-
-.employees-header h1 {
-    margin-bottom: var(--space-sm);
-}
-
-.employees-subtitle {
-    color: var(--color-gray-600);
-}
-
-/* Stats Grid */
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: var(--space-lg);
-    margin-bottom: var(--space-2xl);
-}
-
-.stat-card-custom {
-    border-left-width: 4px;
-}
-
-.stat-card-custom.total { border-left-color: var(--color-primary); }
-.stat-card-custom.active { border-left-color: var(--color-success); }
-.stat-card-custom.inactive { border-left-color: var(--color-error); }
-.stat-card-custom.with-services { border-left-color: var(--color-warning); }
-
-.stat-icon {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto var(--space-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-full);
-    background: var(--color-gray-50);
-}
-
-.stat-icon i {
-    width: 24px;
-    height: 24px;
-}
-
-.stat-number {
-    font-size: var(--font-size-3xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-gray-900);
-    text-align: center;
-    margin-bottom: var(--space-xs);
-}
-
-.stat-label {
-    color: var(--color-gray-600);
-    font-size: var(--font-size-sm);
-    text-align: center;
-}
-
-/* Filters Section */
-.employees-filters {
-    margin-bottom: var(--space-2xl);
-}
-
-.filters-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-md);
-}
-
-@media (min-width: 768px) {
-    .filters-row {
-        grid-template-columns: 2fr 1fr 1fr auto;
-        align-items: end;
-    }
-}
+/* Stats Grid con superposición */
+.stat-card.total { border-left-color: var(--color-primary); }
+.stat-card.active { border-left-color: var(--color-success); }
+.stat-card.inactive { border-left-color: var(--color-error); }
+.stat-card.with-services { border-left-color: var(--color-warning); }
 
 /* Employees Table - Desktop/Tablet */
 .employees-table-wrapper {
@@ -134,16 +57,16 @@
     background: var(--color-gray-50);
 }
 
-/* Employee Info Cell */
+/* Employee Info Column */
 .employee-info {
     display: flex;
     align-items: center;
-    gap: var(--space-sm);
+    gap: var(--space-md);
 }
 
 .employee-avatar {
-    width: 40px;
-    height: 40px;
+    width: 48px;
+    height: 48px;
     border-radius: var(--radius-full);
     object-fit: cover;
 }
@@ -151,11 +74,6 @@
 .employee-details {
     display: flex;
     flex-direction: column;
-}
-
-.employee-name {
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-gray-900);
 }
 
 .employee-email {
@@ -185,25 +103,18 @@
     color: var(--color-white);
 }
 
-.badge.role-admin {
-    background: var(--color-info);
-    color: var(--color-white);
-}
-
-.badge.role-specialist {
-    background: var(--color-primary);
-    color: var(--color-white);
-}
-
-.badge.role-receptionist {
-    background: var(--color-warning);
-    color: var(--color-white);
+.services-count {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
 }
 
 /* Actions Column */
 .actions-cell {
     display: flex;
-    gap: var(--space-xs);
+    gap: var(--space-sm);
     align-items: center;
     flex-wrap: wrap;
 }
@@ -301,19 +212,16 @@
 
 .employee-card-header {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: var(--space-md);
-}
-
-.employee-card-info {
-    display: flex;
     align-items: center;
-    gap: var(--space-sm);
+    gap: var(--space-md);
     margin-bottom: var(--space-md);
 }
 
-.employee-card-title {
+.employee-card-details {
+    flex: 1;
+}
+
+.employee-card-name {
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
     color: var(--color-gray-900);
@@ -323,16 +231,17 @@
 .employee-card-email {
     font-size: var(--font-size-sm);
     color: var(--color-gray-600);
+    margin-bottom: var(--space-xs);
 }
 
-.employee-card-details {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-sm);
+.employee-card-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
     margin-bottom: var(--space-md);
 }
 
-.employee-card-detail {
+.employee-card-info-item {
     display: flex;
     align-items: center;
     gap: var(--space-xs);
@@ -340,7 +249,7 @@
     color: var(--color-gray-600);
 }
 
-.employee-card-detail i {
+.employee-card-info-item i {
     width: 16px;
     height: 16px;
     color: var(--color-gray-500);
@@ -409,6 +318,11 @@
     color: var(--color-white);
 }
 
+.alert.info {
+    background: var(--color-info);
+    color: var(--color-white);
+}
+
 @keyframes slideInRight {
     from {
         transform: translateX(100%);
@@ -420,14 +334,47 @@
     }
 }
 
-/* Modal Overrides - Confirmación de eliminación */
-#delete-modal-overlay .modal {
-    max-width: 500px;
+/* Modal Overrides */
+#employee-modal-overlay .modal {
+    max-width: 600px;
+    max-height: 85vh;
+}
+
+#employee-modal-overlay .modal-body {
+    max-height: calc(85vh - 140px);
+    overflow-y: auto;
+}
+
+.form-row-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+}
+
+@media (min-width: 768px) {
+    .form-row-2 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .filter-grid {
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+    }
+}
+
+@media (min-width: 1024px) {
+    .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
 }
 
 /* Responsive Behavior */
 @media (max-width: 1023px) {
-    /* Tablet: Tabla compacta - ocultar columnas menos importantes */
+    /* Tablet: ocultar columna de email */
     .employees-table th.hide-tablet,
     .employees-table td.hide-tablet {
         display: none;
@@ -436,17 +383,30 @@
 
 @media (max-width: 767px) {
     /* Mobile: Mostrar cards, ocultar tabla */
-    .employees-container {
-        padding: var(--space-lg) var(--space-md);
+    .dashboard-container {
+        padding: 0 var(--space-md) var(--space-3xl);
+        margin-top: calc(var(--space-xl) * -1);
     }
     
     .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: 1fr;
         gap: var(--space-md);
     }
+
+    .section-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-sm);
+        padding: var(--space-md);
+    }
     
-    .filters-row {
+    .filter-section {
+        padding: var(--space-md);
+    }
+    
+    .filter-grid {
         grid-template-columns: 1fr;
+        gap: var(--space-sm);
     }
     
     .employees-table-wrapper {
@@ -462,99 +422,151 @@
         right: var(--space-md);
         max-width: none;
     }
+    
+    /* Modal responsive en mobile */
+    #employee-modal-overlay {
+        padding: var(--space-sm);
+    }
+    
+    #employee-modal-overlay .modal {
+        max-height: 90vh;
+        max-width: 100%;
+    }
+    
+    #employee-modal-overlay .modal-body {
+        max-height: calc(90vh - 130px);
+    }
+    
+    .form-row-2 {
+        grid-template-columns: 1fr;
+    }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="employees-container">
-    <!-- Header -->
-    <div class="employees-header">
-        <h1>Gestión de Empleados</h1>
-        <p class="employees-subtitle">{{ business_name }}</p>
+<div class="module-dashboard">
+    <!-- Banner del negocio -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}');"{% endif %}>
+        <div class="banner-content">
+            <!-- Breadcrumb -->
+            <nav class="breadcrumb">
+                <a href="/webapp?business_id={{ business_id }}">
+                    Inicio
+                </a>
+                <span class="breadcrumb-separator">/</span>
+                <span>
+                    Gestión de Empleados
+                </span>
+            </nav>
+            
+            <!-- Título del banner -->
+            <h1 class="page-title">Gestión de Empleados</h1>
+            <p class="page-subtitle">{{ business_name }} - Gestión de empleados</p>
+        </div>
     </div>
 
-    <!-- Stats Cards -->
-    <div class="stats-grid" id="stats-container">
-        <div class="card stat-card-custom total">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="users"></i>
+    <!-- Contenido principal -->
+    <div class="dashboard-container">
+        <!-- Stats Cards con superposición -->
+        <div class="stats-grid" id="stats-container">
+            <div class="stat-card total">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="users"></i>
+                    </div>
+                    <span class="stat-label">Total Empleados</span>
                 </div>
                 <div class="stat-number" id="total-employees">-</div>
-                <div class="stat-label">Total Empleados</div>
             </div>
-        </div>
-        <div class="card stat-card-custom active">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="user-check"></i>
+            <div class="stat-card active">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="user-check"></i>
+                    </div>
+                    <span class="stat-label">Empleados Activos</span>
                 </div>
                 <div class="stat-number" id="active-employees">-</div>
-                <div class="stat-label">Activos</div>
             </div>
-        </div>
-        <div class="card stat-card-custom inactive">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="user-x"></i>
+            <div class="stat-card inactive">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="user-x"></i>
+                    </div>
+                    <span class="stat-label">Empleados Inactivos</span>
                 </div>
                 <div class="stat-number" id="inactive-employees">-</div>
-                <div class="stat-label">Inactivos</div>
             </div>
-        </div>
-        <div class="card stat-card-custom with-services">
-            <div class="card-body">
-                <div class="stat-icon">
-                    <i data-lucide="briefcase"></i>
+            <div class="stat-card with-services">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="briefcase"></i>
+                    </div>
+                    <span class="stat-label">Con Servicios Asignados</span>
                 </div>
                 <div class="stat-number" id="with-services-employees">-</div>
-                <div class="stat-label">Con Servicios</div>
             </div>
         </div>
-    </div>
 
-    <!-- Filters -->
-    <div class="employees-filters">
-        <div class="card">
-            <div class="card-body">
-                <div class="filters-row">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label">Buscar Empleados</label>
-                        <input 
-                            type="text" 
-                            id="search-input" 
-                            class="form-input" 
-                            placeholder="Nombre, email o teléfono..." 
-                            onkeyup="handleSearch()">
+        <div class="module-section">
+            <!-- Header -->
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="list"></i>
+                    Empleados
+                </h2>
+                <a href="/webapp/employees/form/{{business_id}}" class="btn btn-primary">
+                    <i data-lucide="user-plus"></i>
+                    Nuevo Empleado
+                </a>
+            </div>
+
+            <!-- Filtros -->
+            <div class="filter-section">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="search"></i>
+                            Buscar Empleado
+                        </label>
+                        <input type="text" id="search-input" placeholder="Nombre del servicio..." class="form-input" onkeyup="handleSearch()">
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label">Estado</label>
-                        <select id="status-filter" class="form-input" onchange="handleFilter()">
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="folder"></i>
+                            Estado
+                        </label>
+                        <select id="status-filter" class="form-input" onchange="handleSearch()">
                             <option value="">Todos</option>
-                            <option value="true">Activos</option>
-                            <option value="false">Inactivos</option>
+                            <option value="is_available">Activos</option>
+                            <option value="is_not_available">Inactivos</option>
                         </select>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label">Rol</label>
-                        <select id="role-filter" class="form-input" onchange="handleFilter()">
+                    <div class="filter-group">
+                        <label>
+                            <i data-lucide="briefcase"></i>
+                            Servicios
+                        </label>
+                        <select id="with-services" class="form-input" onchange="handleSearch()">
                             <option value="">Todos</option>
-                            <option value="ADMIN">Administrador</option>
-                            <option value="SPECIALIST">Especialista</option>
-                            <option value="RECEPTIONIST">Recepcionista</option>
+                            <option value="with-services">Con servicios</option>
+                            <option value="without-services">Sin servicios</option>
                         </select>
                     </div>
-                    <div style="align-self: end;">
-                        <button class="btn btn-primary" onclick="window.location.href='/webapp/employees/form/{{ business_id }}'">
-                            <i data-lucide="plus"></i>
-                            Nuevo Empleado
-                        </button>
-                    </div>
+                </div>
+
+                <div class="filter-actions">
+                    <button class="btn btn-primary btn-sm" onclick="handleSearch()">
+                        <i data-lucide="search"></i>
+                        Filtrar
+                    </button>
+                    <button class="btn btn-ghost btn-sm" onclick="clearFilters()">
+                        <i data-lucide="x-circle"></i>
+                        Limpiar
+                    </button>
                 </div>
             </div>
         </div>
-    </div>
 
     <!-- Employees Table - Desktop/Tablet -->
     <div class="employees-table-wrapper" id="employees-table-wrapper">
@@ -856,16 +868,31 @@ function renderCards() {
 function handleSearch() {
     const searchTerm = document.getElementById('search-input').value.toLowerCase();
     const status = document.getElementById('status-filter').value;
-    const role = document.getElementById('role-filter').value;
+    const withServices = document.getElementById('with-services').value;
     
     filteredEmployees = allEmployees.filter(employee => {
+        // Filtro de búsqueda por texto
         const matchesSearch = employee.full_name.toLowerCase().includes(searchTerm) || 
                             (employee.email && employee.email.toLowerCase().includes(searchTerm)) ||
                             (employee.phone && employee.phone.includes(searchTerm));
-        const matchesStatus = !status || employee.is_available.toString() === status;
-        const matchesRole = !role || employee.role === role;
         
-        return matchesSearch && matchesStatus && matchesRole;
+        // Filtro de estado (activo/inactivo)
+        let matchesStatus = true;
+        if (status === 'is_available') {
+            matchesStatus = employee.is_available === true;
+        } else if (status === 'is_not_available') {
+            matchesStatus = employee.is_available === false;
+        }
+        
+        // Filtro de servicios asignados
+        let matchesWithServices = true;
+        if (withServices === 'with-services') {
+            matchesWithServices = employee.total_services && employee.total_services > 0;
+        } else if (withServices === 'without-services') {
+            matchesWithServices = !employee.total_services || employee.total_services === 0;
+        }
+        
+        return matchesSearch && matchesStatus && matchesWithServices;
     });
     
     renderEmployees();
@@ -873,6 +900,17 @@ function handleSearch() {
 
 function handleFilter() {
     handleSearch();
+}
+
+function clearFilters() {
+    // Limpiar todos los inputs y selects
+    document.getElementById('search-input').value = '';
+    document.getElementById('status-filter').value = '';
+    document.getElementById('with-services').value = '';
+    
+    // Resetear a todos los empleados
+    filteredEmployees = allEmployees;
+    renderEmployees();
 }
 
 // ===== FUNCIONES DE MODAL ELIMINACIÓN =====
@@ -996,8 +1034,6 @@ function showLoading(show) {
         cardsContainer.style.display = 'none';
     } else {
         loading.style.display = 'none';
-        // Responsive: tabla en desktop/tablet, cards en mobile
-        // El CSS maneja la visibilidad con media queries
         tableWrapper.style.display = '';
         cardsContainer.style.display = '';
     }

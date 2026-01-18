@@ -3,14 +3,35 @@
 {% block title %}{{ 'Editar' if mode == 'edit' else 'Crear' }} Empleado - {{ business_name }}{% endblock %}
 
 {% block head %}
+
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+
 <style>
 /* ===== ESTILOS ESPECÍFICOS PARA FORMULARIO DE EMPLEADOS ===== */
 /* Usando sistema de diseño Lab406 con variables CSS */
 
+/* ===== FORM CONTAINER ===== */
+.form-dashboard {
+    min-height: 100vh;
+    background: var(--color-gray-50);
+    padding-bottom: var(--space-3xl);
+}
+
+/* ===== MAIN CONTAINER ===== */
 .form-container {
     max-width: 900px;
-    margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
+    margin: calc(var(--space-xl) * -1) auto 0;
+    padding: 0 var(--space-lg) var(--space-3xl);
+    position: relative;
+    z-index: 2;
+}
+
+/* ===== FORM CARD ===== */
+.form-card {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
 }
 
 /* Header Section */
@@ -21,6 +42,7 @@
 
 .form-header h1 {
     margin-bottom: var(--space-sm);
+    color: var(--color-primary-dark);
 }
 
 .form-subtitle {
@@ -69,12 +91,7 @@
 }
 
 /* Form Card */
-.form-card {
-    background: var(--color-white);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-    padding: var(--space-2xl);
-}
+
 
 /* Form Sections */
 .form-section {
@@ -88,7 +105,7 @@
 .section-title {
     font-size: var(--font-size-xl);
     font-weight: var(--font-weight-semibold);
-    color: var(--color-gray-900);
+    color: var(--color-primary-dark);
     margin-bottom: var(--space-lg);
     padding-bottom: var(--space-sm);
     border-bottom: 2px solid var(--color-gray-100);
@@ -444,211 +461,233 @@ input[type="file"].form-input::file-selector-button:hover {
 {% endblock %}
 
 {% block content %}
-<div class="form-container">
-    <!-- Header -->
-    <div class="form-header">
-        <h1>{{ 'Editar Empleado' if mode == 'edit' else 'Nuevo Empleado' }}</h1>
-        <p class="form-subtitle">{{ 'Actualiza la información del empleado' if mode == 'edit' else 'Completa los datos del nuevo miembro del equipo' }}</p>
+<div class="form-dashboard">
+    <!-- Business Banner -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}')"{% endif %}>
+        <div class="banner-content">
+            <nav class="breadcrumb">
+                <a href="/webapp/dashboard/{{ business_id }}">Inicio</a>
+                <span class="breadcrumb-separator">›</span>
+                <a href="/webapp/employees/dashboard/{{ business_id }}">Gestión de Empleados</a>
+                <span class="breadcrumb-separator">›</span>
+                <span>{% if mode == 'create' %}Nuevo Empleado{% else %}Editar{% endif %}</span>
+            </nav>
+            <h1 class="page-title">
+                <i data-lucide="{% if mode == 'create' %}file-plus{% else %}edit{% endif %}"></i>
+                {% if mode == 'create' %}Nuevo Empleado{% else %}Editar Empleado{% endif %}
+            </h1>
+            <p class="page-subtitle">{{ business_name }} - Empleado</p>
+        </div>
     </div>
 
-    <!-- Navigation Tabs - Solo en modo EDIT -->
-    {% if mode == 'edit' %}
-    <nav class="nav-tabs">
-        <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="nav-tab active">
-            <i data-lucide="user"></i>
-            <span>Datos Básicos</span>
-        </a>
-        <a href="/webapp/employees/{{ employee.id }}/services" class="nav-tab">
-            <i data-lucide="briefcase"></i>
-            <span>Servicios</span>
-        </a>
-        <a href="/webapp/employees/{{ employee.id }}/schedule" class="nav-tab">
-            <i data-lucide="calendar"></i>
-            <span>Horario</span>
-        </a>
-    </nav>
-    {% endif %}
+    <div class="form-container">
+        <div class="form-card">
+            <!-- Header -->
+            <div class="form-header">
+                <h1>{{ 'Editar Empleado' if mode == 'edit' else 'Nuevo Empleado' }}</h1>
+                <p class="form-subtitle">{{ 'Actualiza la información del empleado' if mode == 'edit' else 'Completa los datos del nuevo miembro del equipo' }}</p>
+            </div>
 
-    <!-- Formulario -->
-    <div class="form-card">
-        <form id="employee-form">
-            <!-- Sección 1: Información Personal -->
-            <div class="form-section">
-                <h3 class="section-title">
+            <!-- Navigation Tabs - Solo en modo EDIT -->
+            {% if mode == 'edit' %}
+            <nav class="nav-tabs">
+                <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="nav-tab active">
                     <i data-lucide="user"></i>
-                    Información Personal
-                </h3>
-                
-                <div class="form-grid">
-                    <!-- Avatar -->
-                    <div class="form-group full-width">
-                        <div class="avatar-section">
-                            <div class="avatar-preview-container">
-                                <img id="avatar-preview" 
-                                     src="{{ employee.avatar_url if employee and employee.avatar_url else '/static/img/default-avatar.png' }}" 
-                                     alt="Avatar" 
-                                     class="avatar-preview">
-                            </div>
-                            
-                            <div class="form-group" style="max-width: 400px; width: 100%;">
-                                <label class="form-label" for="avatar-file">
-                                    <i data-lucide="upload"></i>
-                                    Subir Avatar
-                                </label>
-                                <input type="file" 
-                                       id="avatar-file" 
-                                       name="avatar" 
-                                       class="form-input"
-                                       accept="image/jpeg,image/jpg,image/png,image/webp"
-                                       onchange="handleAvatarFileSelect(event)">
-                                <span class="form-helper">JPG, PNG o WEBP. Máximo 5MB</span>
-                            </div>
-                            
-                            {% if mode == 'edit' %}
-                            <button type="button" 
-                                    id="upload-avatar-btn" 
-                                    class="btn btn-secondary"
-                                    onclick="uploadAvatar()"
-                                    disabled>
-                                <i data-lucide="upload"></i>
-                                Guardar Avatar
-                            </button>
-                            {% endif %}
-                            
-                            <div class="avatar-upload-note">
-                                <div class="success">
-                                    <i data-lucide="check-circle"></i>
-                                    <span>{{ 'Selecciona un archivo y haz clic en "Guardar Avatar"' if mode == 'edit' else 'Primero crea el empleado, luego podrás subir su avatar' }}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Nombre -->
-                    <div class="form-group">
-                        <label class="form-label" for="first-name">
-                            Nombre <span class="required">*</span>
-                        </label>
-                        <input type="text" 
-                               id="first-name" 
-                               name="first_name" 
-                               class="form-input"
-                               value="{{ employee.first_name if employee else '' }}"
-                               placeholder="Ej: María"
-                               required>
-                        <span class="error-message">El nombre es requerido</span>
-                    </div>
-                    
-                    <!-- Apellido -->
-                    <div class="form-group">
-                        <label class="form-label" for="last-name">
-                            Apellido <span class="required">*</span>
-                        </label>
-                        <input type="text" 
-                               id="last-name" 
-                               name="last_name" 
-                               class="form-input"
-                               value="{{ employee.last_name if employee else '' }}"
-                               placeholder="Ej: García"
-                               required>
-                        <span class="error-message">El apellido es requerido</span>
-                    </div>
-                    
-                    <!-- Email -->
-                    <div class="form-group">
-                        <label class="form-label" for="email">Email</label>
-                        <input type="email" 
-                               id="email" 
-                               name="email" 
-                               class="form-input"
-                               value="{{ employee.email if employee else '' }}"
-                               placeholder="ejemplo@correo.com">
-                        <span class="form-helper">Opcional - Para notificaciones internas</span>
-                    </div>
-                    
-                    <!-- Teléfono -->
-                    <div class="form-group">
-                        <label class="form-label" for="phone">Teléfono</label>
-                        <input type="tel" 
-                               id="phone" 
-                               name="phone" 
-                               class="form-input"
-                               value="{{ employee.phone if employee else '' }}"
-                               placeholder="+54 9 11 1234-5678">
-                        <span class="form-helper">Opcional - Contacto directo</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección 2: Información Laboral -->
-            <div class="form-section">
-                <h3 class="section-title">
-                    <i data-lucide="briefcase"></i>
-                    Información Laboral
-                </h3>
-                
-                <div class="form-grid">
-                    <!-- Rol -->
-                    <div class="form-group">
-                        <label class="form-label" for="role">
-                            Rol <span class="required">*</span>
-                        </label>
-                        <select id="role" name="role" class="form-select" required>
-                            <option value="">Selecciona un rol...</option>
-                            <!-- Opciones se cargan dinámicamente desde metadata API -->
-                        </select>
-                        <span class="error-message">Debes seleccionar un rol</span>
-                    </div>
-                    
-                    <!-- Especialización -->
-                    <div class="form-group">
-                        <label class="form-label" for="specialization">Especialización</label>
-                        <input type="text" 
-                               id="specialization" 
-                               name="specialization" 
-                               class="form-input"
-                               value="{{ employee.specialization if employee else '' }}"
-                               placeholder="Ej: Corte y Color, Manicura">
-                        <span class="form-helper">Área de experticia principal</span>
-                    </div>
-                    
-                    <!-- Estado - Solo en modo EDIT -->
-                    {% if mode == 'edit' %}
-                    <div class="form-group full-width">
-                        <label class="form-label">Estado del Empleado</label>
-                        <div class="status-toggle">
-                            <div class="toggle-switch {% if employee.is_available %}active{% endif %}" 
-                                 id="status-toggle"
-                                 onclick="toggleStatus()">
-                                <div class="toggle-slider"></div>
-                            </div>
-                            <div>
-                                <div class="toggle-label" id="status-label">
-                                    {{ 'Activo' if employee.is_available else 'Inactivo' }}
-                                </div>
-                                <div class="toggle-status">
-                                    {{ 'El empleado está disponible para asignación de servicios' if employee.is_available else 'El empleado no aparecerá en la disponibilidad' }}
-                                </div>
-                            </div>
-                        </div>
-                        <input type="hidden" id="is-available" name="is_available" value="{{ 'true' if employee.is_available else 'false' }}">
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="form-actions">
-                <a href="/webapp/employees/dashboard/{{ business_id }}" class="btn btn-secondary">
-                    <i data-lucide="x"></i>
-                    Cancelar
+                    <span>Datos Básicos</span>
                 </a>
-                <button type="submit" class="btn btn-primary" id="submit-btn">
-                    <i data-lucide="save"></i>
-                    {{ 'Guardar Cambios' if mode == 'edit' else 'Crear Empleado' }}
-                </button>
+                <a href="/webapp/employees/{{ employee.id }}/services" class="nav-tab">
+                    <i data-lucide="briefcase"></i>
+                    <span>Servicios</span>
+                </a>
+                <a href="/webapp/employees/{{ employee.id }}/schedule" class="nav-tab">
+                    <i data-lucide="calendar"></i>
+                    <span>Horario</span>
+                </a>
+            </nav>
+            {% endif %}
+
+            <!-- Formulario -->
+            <div class="form-card">
+                <form id="employee-form">
+                    <!-- Sección 1: Información Personal -->
+                    <div class="form-section">
+                        <h3 class="section-title">
+                            <i data-lucide="user"></i>
+                            Información Personal
+                        </h3>
+                        
+                        <div class="form-grid">
+                            <!-- Avatar -->
+                            <div class="form-group full-width">
+                                <div class="avatar-section">
+                                    <div class="avatar-preview-container">
+                                        <img id="avatar-preview" 
+                                            src="{{ employee.avatar_url if employee and employee.avatar_url else '/static/img/default-avatar.png' }}" 
+                                            alt="Avatar" 
+                                            class="avatar-preview">
+                                    </div>
+                                    
+                                    <div class="form-group" style="max-width: 400px; width: 100%;">
+                                        <label class="form-label" for="avatar-file">
+                                            <i data-lucide="upload"></i>
+                                            Subir Avatar
+                                        </label>
+                                        <input type="file" 
+                                            id="avatar-file" 
+                                            name="avatar" 
+                                            class="form-input"
+                                            accept="image/jpeg,image/jpg,image/png,image/webp"
+                                            onchange="handleAvatarFileSelect(event)">
+                                        <span class="form-helper">JPG, PNG o WEBP. Máximo 5MB</span>
+                                    </div>
+                                    
+                                    {% if mode == 'edit' %}
+                                    <button type="button" 
+                                            id="upload-avatar-btn" 
+                                            class="btn btn-secondary"
+                                            onclick="uploadAvatar()"
+                                            disabled>
+                                        <i data-lucide="upload"></i>
+                                        Guardar Avatar
+                                    </button>
+                                    {% endif %}
+                                    
+                                    <div class="avatar-upload-note">
+                                        <div class="success">
+                                            <i data-lucide="check-circle"></i>
+                                            <span>{{ 'Selecciona un archivo y haz clic en "Guardar Avatar"' if mode == 'edit' else 'Primero crea el empleado, luego podrás subir su avatar' }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Nombre -->
+                            <div class="form-group">
+                                <label class="form-label" for="first-name">
+                                    Nombre <span class="required">*</span>
+                                </label>
+                                <input type="text" 
+                                    id="first-name" 
+                                    name="first_name" 
+                                    class="form-input"
+                                    value="{{ employee.first_name if employee else '' }}"
+                                    placeholder="Ej: María"
+                                    required>
+                                <span class="error-message">El nombre es requerido</span>
+                            </div>
+                            
+                            <!-- Apellido -->
+                            <div class="form-group">
+                                <label class="form-label" for="last-name">
+                                    Apellido <span class="required">*</span>
+                                </label>
+                                <input type="text" 
+                                    id="last-name" 
+                                    name="last_name" 
+                                    class="form-input"
+                                    value="{{ employee.last_name if employee else '' }}"
+                                    placeholder="Ej: García"
+                                    required>
+                                <span class="error-message">El apellido es requerido</span>
+                            </div>
+                            
+                            <!-- Email -->
+                            <div class="form-group">
+                                <label class="form-label" for="email">Email</label>
+                                <input type="email" 
+                                    id="email" 
+                                    name="email" 
+                                    class="form-input"
+                                    value="{{ employee.email if employee else '' }}"
+                                    placeholder="ejemplo@correo.com">
+                                <span class="form-helper">Opcional - Para notificaciones internas</span>
+                            </div>
+                            
+                            <!-- Teléfono -->
+                            <div class="form-group">
+                                <label class="form-label" for="phone">Teléfono</label>
+                                <input type="tel" 
+                                    id="phone" 
+                                    name="phone" 
+                                    class="form-input"
+                                    value="{{ employee.phone if employee else '' }}"
+                                    placeholder="+54 9 11 1234-5678">
+                                <span class="form-helper">Opcional - Contacto directo</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sección 2: Información Laboral -->
+                    <div class="form-section">
+                        <h3 class="section-title">
+                            <i data-lucide="briefcase"></i>
+                            Información Laboral
+                        </h3>
+                        
+                        <div class="form-grid">
+                            <!-- Rol -->
+                            <div class="form-group">
+                                <label class="form-label" for="role">
+                                    Rol <span class="required">*</span>
+                                </label>
+                                <select id="role" name="role" class="form-select" required>
+                                    <option value="">Selecciona un rol...</option>
+                                    <!-- Opciones se cargan dinámicamente desde metadata API -->
+                                </select>
+                                <span class="error-message">Debes seleccionar un rol</span>
+                            </div>
+                            
+                            <!-- Especialización -->
+                            <div class="form-group">
+                                <label class="form-label" for="specialization">Especialización</label>
+                                <input type="text" 
+                                    id="specialization" 
+                                    name="specialization" 
+                                    class="form-input"
+                                    value="{{ employee.specialization if employee else '' }}"
+                                    placeholder="Ej: Corte y Color, Manicura">
+                                <span class="form-helper">Área de experticia principal</span>
+                            </div>
+                            
+                            <!-- Estado - Solo en modo EDIT -->
+                            {% if mode == 'edit' %}
+                            <div class="form-group full-width">
+                                <label class="form-label">Estado del Empleado</label>
+                                <div class="status-toggle">
+                                    <div class="toggle-switch {% if employee.is_available %}active{% endif %}" 
+                                        id="status-toggle"
+                                        onclick="toggleStatus()">
+                                        <div class="toggle-slider"></div>
+                                    </div>
+                                    <div>
+                                        <div class="toggle-label" id="status-label">
+                                            {{ 'Activo' if employee.is_available else 'Inactivo' }}
+                                        </div>
+                                        <div class="toggle-status">
+                                            {{ 'El empleado está disponible para asignación de servicios' if employee.is_available else 'El empleado no aparecerá en la disponibilidad' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <input type="hidden" id="is-available" name="is_available" value="{{ 'true' if employee.is_available else 'false' }}">
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción -->
+                    <div class="form-actions">
+                        <a href="/webapp/employees/dashboard/{{ business_id }}" class="btn btn-secondary">
+                            <i data-lucide="x"></i>
+                            Cancelar
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="submit-btn">
+                            <i data-lucide="save"></i>
+                            {{ 'Guardar Cambios' if mode == 'edit' else 'Crear Empleado' }}
+                        </button>
+                    </div>
+                </form>
             </div>
-        </form>
+        </div>
     </div>
 </div>
 
