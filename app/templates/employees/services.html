@@ -3,36 +3,12 @@
 {% block title %}Servicios de {{ employee.full_name }} - {{ business_name }}{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
 <style>
 /* ============================================
    PÁGINA ESPECÍFICA: EMPLOYEE SERVICES
    ============================================ */
-
-/* Page container */
-.page-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
-    padding-bottom: calc(var(--space-3xl) + 60px);
-}
-
-/* Business banner header */
-.business-header-banner {
-    width: 100%;
-    height: 200px;
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-    border-radius: var(--radius-xl);
-    margin-bottom: calc(-80px);
-    position: relative;
-    overflow: hidden;
-    box-shadow: var(--shadow-lg);
-}
-
-.business-header-banner img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
 
 /* Employee header card */
 .employee-header-card {
@@ -40,14 +16,13 @@
     background: var(--color-white);
     border-radius: var(--radius-xl);
     padding: var(--space-2xl);
-    padding-top: 100px;
     box-shadow: var(--shadow-lg);
     margin-bottom: var(--space-2xl);
 }
 
 .employee-header-content {
     display: flex;
-    align-items: start;
+    align-items: center;
     gap: var(--space-xl);
     flex-wrap: wrap;
 }
@@ -69,30 +44,6 @@
 .employee-info-section {
     flex: 1;
     min-width: 250px;
-}
-
-.breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    margin-bottom: var(--space-sm);
-    font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
-}
-
-.breadcrumb a {
-    color: var(--color-primary);
-    text-decoration: none;
-    transition: color var(--transition-fast);
-}
-
-.breadcrumb a:hover {
-    color: var(--color-primary-dark);
-}
-
-.breadcrumb i {
-    width: 14px;
-    height: 14px;
 }
 
 .employee-name {
@@ -135,62 +86,9 @@
     flex-wrap: wrap;
 }
 
-/* Stats grid */
+/* ===== STATS GRID ===== */
 .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--space-lg);
-    margin-bottom: var(--space-2xl);
-}
-
-.stat-card {
-    background: var(--color-white);
-    padding: var(--space-xl);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    border-left: 4px solid var(--color-primary);
-    transition: all var(--transition-base);
-}
-
-.stat-card:hover {
-    box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
-}
-
-.stat-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    margin-bottom: var(--space-md);
-}
-
-.stat-card-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-md);
-    background: rgba(49, 99, 180, 0.1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-primary);
-}
-
-.stat-card-icon i {
-    width: 24px;
-    height: 24px;
-}
-
-.stat-number {
-    font-size: var(--font-size-3xl);
-    font-weight: var(--font-weight-bold);
-    color: var(--color-primary-dark);
-    line-height: 1;
-}
-
-.stat-label {
-    font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
-    margin-top: var(--space-xs);
+    grid-template-columns: repeat(3, 1fr);
 }
 
 /* Services grid */
@@ -580,16 +478,7 @@
     }
 }
 
-@media (max-width: 767px) {
-    .page-container {
-        padding: var(--space-lg) var(--space-md);
-    }
-    
-    .business-header-banner {
-        height: 120px;
-        margin-bottom: calc(-60px);
-        border-radius: var(--radius-lg);
-    }
+@media (max-width: 767px) {    
     
     .employee-header-card {
         padding: var(--space-lg);
@@ -663,131 +552,133 @@
     </div>
 </div>
 
-<div class="page-container">
-    <!-- Business Banner Header -->
-    <div class="business-header-banner">
-        {% if business_banner_url %}
-            <img src="{{ business_banner_url }}" alt="{{ business_name }}">
-        {% endif %}
+<div class="module-dashboard">
+    <!-- Banner del negocio -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}');"{% endif %}>
+        <div class="banner-content">
+            <!-- Breadcrumb -->
+            <nav class="breadcrumb">
+                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
+                <span class="breadcrumb-separator">/</span>
+                <a href="/webapp/employees/dashboard/{{ business_id }}">Gestión de Empleados</a>
+                <span class="breadcrumb-separator">/</span>
+                <span>Servicos</span>
+            </nav>
+            
+            <!-- Título del banner -->
+            <h1 class="page-title">Asignación de servicios</h1>
+            <p class="page-subtitle">{{ business_name }} -Asignación de servicios</p>
+        </div>
     </div>
 
-    <!-- Employee Header Card -->
-    <div class="employee-header-card">
-        <div class="employee-header-content">
-            <div class="employee-avatar-section">
-                <img src="{{ employee.avatar_url or '/static/images/default-avatar.png' }}" 
-                     alt="{{ employee.full_name }}" 
-                     class="employee-avatar-large">
-            </div>
-            
-            <div class="employee-info-section">
-                <div class="breadcrumb">
-                    <a href="/webapp/employees/dashboard/{{ business_id }}">
-                        <i data-lucide="users"></i>
-                        Empleados
+    <div class="dashboard-container">
+        <!-- Employee Header Card -->
+        <div class="employee-header-card">
+            <div class="employee-header-content">
+                <div class="employee-avatar-section">
+                    <img src="{{ employee.avatar_url or '/static/img/default-avatar.png' }}" 
+                        alt="{{ employee.full_name }}" 
+                        class="employee-avatar-large">
+                </div>
+                
+                <div class="employee-info-section">
+                    
+                    <h1 class="employee-name">{{ employee.full_name }}</h1>
+                    
+                    {% if employee.specialization %}
+                        <p class="employee-specialization">{{ employee.specialization }}</p>
+                    {% endif %}
+                    
+                    <span class="employee-status-badge {% if employee.is_available %}active{% else %}inactive{% endif %}">
+                        <i data-lucide="{% if employee.is_available %}check-circle{% else %}x-circle{% endif %}"></i>
+                        {% if employee.is_available %}Activo{% else %}Inactivo{% endif %}
+                    </span>
+                </div>
+                
+                <div class="employee-header-actions">
+                    <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="btn btn-secondary">
+                        <i data-lucide="edit"></i>
+                        Editar
                     </a>
-                    <i data-lucide="chevron-right"></i>
-                    <span>Servicios</span>
+                    <a href="/webapp/employees/{{ employee.id }}/schedule" class="btn btn-secondary">
+                        <i data-lucide="calendar"></i>
+                        Horario
+                    </a>
                 </div>
-                
-                <h1 class="employee-name">{{ employee.full_name }}</h1>
-                
-                {% if employee.specialization %}
-                    <p class="employee-specialization">{{ employee.specialization }}</p>
-                {% endif %}
-                
-                <span class="employee-status-badge {% if employee.is_available %}active{% else %}inactive{% endif %}">
-                    <i data-lucide="{% if employee.is_available %}check-circle{% else %}x-circle{% endif %}"></i>
-                    {% if employee.is_available %}Activo{% else %}Inactivo{% endif %}
-                </span>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="check-square"></i>
+                    </div>
+                    <div class="stat-label">Servicios Asignados</div>
+                </div>
+                <div class="stat-number" id="stat-assigned">0</div>
             </div>
             
-            <div class="employee-header-actions">
-                <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="btn btn-secondary">
-                    <i data-lucide="edit"></i>
-                    Editar
-                </a>
-                <a href="/webapp/employees/{{ employee.id }}/schedule" class="btn btn-secondary">
-                    <i data-lucide="calendar"></i>
-                    Horario
-                </a>
-                <a href="/webapp/employees/dashboard/{{ business_id }}" class="btn btn-ghost">
-                    <i data-lucide="arrow-left"></i>
-                    Volver
-                </a>
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="package"></i>
+                    </div>
+                    <div class="stat-label">Servicios Disponibles</div>
+                </div>
+                <div class="stat-number" id="stat-available">0</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="star"></i>
+                    </div>
+                    <div class="stat-label">Nivel Experto</div>
+                </div>
+                <div class="stat-number" id="stat-expert">0</div>
+            </div>
+        </div>
+
+        <!-- Services Grid -->
+        <div class="services-grid">
+            <!-- Assigned Services -->
+            <div class="services-section">
+                <div class="services-section-header">
+                    <h2 class="services-section-title">
+                        <i data-lucide="check-circle"></i>
+                        Servicios Asignados
+                    </h2>
+                    <p class="services-section-subtitle">Servicios que este empleado puede realizar</p>
+                </div>
+                <div class="services-section-content" id="assigned-services-content">
+                    <div class="loading-state">
+                        <div class="loading-spinner"></div>
+                        <p class="loading-text">Cargando servicios asignados...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Available Services -->
+            <div class="services-section">
+                <div class="services-section-header">
+                    <h2 class="services-section-title">
+                        <i data-lucide="plus-circle"></i>
+                        Servicios Disponibles
+                    </h2>
+                    <p class="services-section-subtitle">Servicios que puedes asignar a este empleado</p>
+                </div>
+                <div class="services-section-content" id="available-services-content">
+                    <div class="loading-state">
+                        <div class="loading-spinner"></div>
+                        <p class="loading-text">Cargando servicios disponibles...</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Stats Grid -->
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <div class="stat-card-icon">
-                    <i data-lucide="check-square"></i>
-                </div>
-            </div>
-            <div class="stat-number" id="stat-assigned">0</div>
-            <div class="stat-label">Servicios Asignados</div>
-        </div>
-        
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <div class="stat-card-icon">
-                    <i data-lucide="package"></i>
-                </div>
-            </div>
-            <div class="stat-number" id="stat-available">0</div>
-            <div class="stat-label">Servicios Disponibles</div>
-        </div>
-        
-        <div class="stat-card">
-            <div class="stat-card-header">
-                <div class="stat-card-icon">
-                    <i data-lucide="star"></i>
-                </div>
-            </div>
-            <div class="stat-number" id="stat-expert">0</div>
-            <div class="stat-label">Nivel Experto</div>
-        </div>
-    </div>
-
-    <!-- Services Grid -->
-    <div class="services-grid">
-        <!-- Assigned Services -->
-        <div class="services-section">
-            <div class="services-section-header">
-                <h2 class="services-section-title">
-                    <i data-lucide="check-circle"></i>
-                    Servicios Asignados
-                </h2>
-                <p class="services-section-subtitle">Servicios que este empleado puede realizar</p>
-            </div>
-            <div class="services-section-content" id="assigned-services-content">
-                <div class="loading-state">
-                    <div class="loading-spinner"></div>
-                    <p class="loading-text">Cargando servicios asignados...</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Available Services -->
-        <div class="services-section">
-            <div class="services-section-header">
-                <h2 class="services-section-title">
-                    <i data-lucide="plus-circle"></i>
-                    Servicios Disponibles
-                </h2>
-                <p class="services-section-subtitle">Servicios que puedes asignar a este empleado</p>
-            </div>
-            <div class="services-section-content" id="available-services-content">
-                <div class="loading-state">
-                    <div class="loading-spinner"></div>
-                    <p class="loading-text">Cargando servicios disponibles...</p>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- Modal for Assign/Edit Service -->

@@ -3,36 +3,12 @@
 {% block title %}Horario de {{ employee.full_name }} - {{ business_name }}{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
 <style>
 /* ============================================
    PÁGINA ESPECÍFICA: EMPLOYEE SCHEDULE
    ============================================ */
-
-/* Page container */
-.page-container {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: var(--space-xl) var(--space-lg);
-    padding-bottom: calc(var(--space-3xl) + 60px);
-}
-
-/* Business banner header */
-.business-header-banner {
-    width: 100%;
-    height: 200px;
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-    border-radius: var(--radius-xl);
-    margin-bottom: calc(-80px);
-    position: relative;
-    overflow: hidden;
-    box-shadow: var(--shadow-lg);
-}
-
-.business-header-banner img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
 
 /* Employee header card */
 .employee-header-card {
@@ -40,14 +16,13 @@
     background: var(--color-white);
     border-radius: var(--radius-xl);
     padding: var(--space-2xl);
-    padding-top: 100px;
     box-shadow: var(--shadow-lg);
     margin-bottom: var(--space-2xl);
 }
 
 .employee-header-content {
     display: flex;
-    align-items: start;
+    align-items: center;
     gap: var(--space-xl);
     flex-wrap: wrap;
 }
@@ -71,30 +46,6 @@
     min-width: 250px;
 }
 
-.breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    margin-bottom: var(--space-sm);
-    font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
-}
-
-.breadcrumb a {
-    color: var(--color-primary);
-    text-decoration: none;
-    transition: color var(--transition-fast);
-}
-
-.breadcrumb a:hover {
-    color: var(--color-primary-dark);
-}
-
-.breadcrumb i {
-    width: 14px;
-    height: 14px;
-}
-
 .employee-name {
     font-family: var(--font-family-serif);
     font-size: var(--font-size-3xl);
@@ -109,6 +60,26 @@
     margin: 0 0 var(--space-md) 0;
 }
 
+.employee-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.employee-status-badge.active {
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--color-success);
+}
+
+.employee-status-badge.inactive {
+    background: rgba(107, 114, 128, 0.1);
+    color: var(--color-gray-600);
+}
+
 .employee-header-actions {
     display: flex;
     gap: var(--space-sm);
@@ -120,7 +91,7 @@
     background: var(--color-white);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-md);
-    padding: var(--space-2xl);
+    padding: var(--space-xl);
     margin-bottom: var(--space-2xl);
 }
 
@@ -270,10 +241,8 @@
     height: 20px;
 }
 
-.add-time-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-sm);
+.save-slot-btn {
+    text-align: right;
 }
 
 /* Form row */
@@ -610,15 +579,6 @@
 }
 
 @media (max-width: 767px) {
-    .page-container {
-        padding: var(--space-lg) var(--space-md);
-    }
-    
-    .business-header-banner {
-        height: 120px;
-        margin-bottom: calc(-60px);
-        border-radius: var(--radius-lg);
-    }
     
     .employee-header-card {
         padding: var(--space-lg);
@@ -652,6 +612,10 @@
     .bulk-creation-section {
         padding: var(--space-lg);
     }
+
+    .section-header svg {
+        display: none;
+    }
     
     .days-grid {
         grid-template-columns: repeat(2, 1fr);
@@ -659,6 +623,14 @@
     
     .time-slots-container {
         grid-template-columns: 1fr;
+    }
+
+    .add-time-btn {
+        text-align: center;
+    }
+
+    .save-slot-btn {
+        text-align: center;
     }
     
     .calendar-grid {
@@ -701,156 +673,165 @@
     </div>
 </div>
 
-<div class="page-container">
-    <!-- Business Banner Header -->
-    <div class="business-header-banner">
-        {% if business_banner_url %}
-            <img src="{{ business_banner_url }}" alt="{{ business_name }}">
-        {% endif %}
+<div class="module-dashboard">
+    <!-- Banner del negocio -->
+    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}');"{% endif %}>
+        <div class="banner-content">
+            <!-- Breadcrumb -->
+            <nav class="breadcrumb">
+                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
+                <span class="breadcrumb-separator">/</span>
+                <a href="/webapp/employees/dashboard/{{ business_id }}">Gestión de Empleados</a>
+                <span class="breadcrumb-separator">/</span>
+                <span>Horarios</span>
+            </nav>
+            
+            <!-- Título del banner -->
+            <h1 class="page-title">Asignación de horarios</h1>
+            <p class="page-subtitle">{{ business_name }} -Asignación de horarios</p>
+        </div>
     </div>
 
-    <!-- Employee Header Card -->
-    <div class="employee-header-card">
-        <div class="employee-header-content">
-            <div class="employee-avatar-section">
-                <img src="{{ employee.avatar_url or '/static/images/default-avatar.png' }}" 
-                     alt="{{ employee.full_name }}" 
-                     class="employee-avatar-large">
-            </div>
-            
-            <div class="employee-info-section">
-                <div class="breadcrumb">
-                    <a href="/webapp/employees/dashboard/{{ business_id }}">
-                        <i data-lucide="users"></i>
-                        Empleados
+    <div class="dashboard-container">
+        <!-- Employee Header Card -->
+        <div class="employee-header-card">
+            <div class="employee-header-content">
+                <div class="employee-avatar-section">
+                    <img src="{{ employee.avatar_url or '/static/img/default-avatar.png' }}" 
+                        alt="{{ employee.full_name }}" 
+                        class="employee-avatar-large">
+                </div>
+                
+                <div class="employee-info-section">
+                    
+                    <h1 class="employee-name">{{ employee.full_name }}</h1>
+                    
+                    {% if employee.specialization %}
+                        <p class="employee-specialization">{{ employee.specialization }}</p>
+                    {% endif %}
+
+                    <span class="employee-status-badge {% if employee.is_available %}active{% else %}inactive{% endif %}">
+                        <i data-lucide="{% if employee.is_available %}check-circle{% else %}x-circle{% endif %}"></i>
+                        {% if employee.is_available %}Activo{% else %}Inactivo{% endif %}
+                    </span>
+                </div>
+                
+                <div class="employee-header-actions">
+                    <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="btn btn-secondary">
+                        <i data-lucide="edit"></i>
+                        Editar
                     </a>
-                    <i data-lucide="chevron-right"></i>
-                    <span>Horario</span>
+                    <a href="/webapp/employees/{{ employee.id }}/services" class="btn btn-secondary">
+                        <i data-lucide="briefcase"></i>
+                        Servicios
+                    </a>
                 </div>
-                
-                <h1 class="employee-name">{{ employee.full_name }}</h1>
-                
-                {% if employee.specialization %}
-                    <p class="employee-specialization">{{ employee.specialization }}</p>
-                {% endif %}
-            </div>
-            
-            <div class="employee-header-actions">
-                <a href="/webapp/employees/form/{{ business_id }}/{{ employee.id }}" class="btn btn-secondary">
-                    <i data-lucide="edit"></i>
-                    Editar
-                </a>
-                <a href="/webapp/employees/{{ employee.id }}/services" class="btn btn-secondary">
-                    <i data-lucide="briefcase"></i>
-                    Servicios
-                </a>
-                <a href="/webapp/employees/dashboard/{{ business_id }}" class="btn btn-ghost">
-                    <i data-lucide="arrow-left"></i>
-                    Volver
-                </a>
             </div>
         </div>
-    </div>
 
-    <!-- Bulk Creation Form -->
-    <div class="bulk-creation-section">
-        <div class="section-header">
-            <i data-lucide="plus-circle"></i>
-            <h2 class="section-title">Crear Slots de Disponibilidad</h2>
-        </div>
-        
-        <form id="bulk-creation-form">
-            <!-- Days selector -->
-            <div class="days-selector-group">
-                <label class="days-selector-label">Días de la Semana</label>
-                <div class="days-grid">
-                    <input type="checkbox" id="day-monday" value="MONDAY" class="day-checkbox-input">
-                    <label for="day-monday" class="day-checkbox-label">Lunes</label>
-                    
-                    <input type="checkbox" id="day-tuesday" value="TUESDAY" class="day-checkbox-input">
-                    <label for="day-tuesday" class="day-checkbox-label">Martes</label>
-                    
-                    <input type="checkbox" id="day-wednesday" value="WEDNESDAY" class="day-checkbox-input">
-                    <label for="day-wednesday" class="day-checkbox-label">Miércoles</label>
-                    
-                    <input type="checkbox" id="day-thursday" value="THURSDAY" class="day-checkbox-input">
-                    <label for="day-thursday" class="day-checkbox-label">Jueves</label>
-                    
-                    <input type="checkbox" id="day-friday" value="FRIDAY" class="day-checkbox-input">
-                    <label for="day-friday" class="day-checkbox-label">Viernes</label>
-                    
-                    <input type="checkbox" id="day-saturday" value="SATURDAY" class="day-checkbox-input">
-                    <label for="day-saturday" class="day-checkbox-label">Sábado</label>
-                    
-                    <input type="checkbox" id="day-sunday" value="SUNDAY" class="day-checkbox-input">
-                    <label for="day-sunday" class="day-checkbox-label">Domingo</label>
-                </div>
+        <!-- Bulk Creation Form -->
+        <div class="bulk-creation-section">
+            <div class="section-header">
+                <i data-lucide="plus-circle"></i>
+                <h2 class="section-title">Crear Horarios de Disponibilidad</h2>
             </div>
             
-            <!-- Date range -->
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="start-date" class="form-label">Fecha de Inicio</label>
-                    <input type="date" id="start-date" class="form-input" required>
-                    <small class="form-help">Desde cuándo aplicar este horario</small>
-                </div>
-                
-                <div class="form-group">
-                    <label for="end-date" class="form-label">Fecha de Fin (Opcional)</label>
-                    <input type="date" id="end-date" class="form-input">
-                    <small class="form-help">Dejar vacío para horario permanente</small>
-                </div>
-            </div>
-            
-            <!-- Time slots -->
-            <div class="time-slots-manager">
-                <label class="form-label">Horarios de Disponibilidad</label>
-                <div id="time-slots-container" class="time-slots-container">
-                    <div class="time-input-group">
-                        <div class="time-input-wrapper">
-                            <i data-lucide="clock" class="time-input-icon"></i>
-                            <input type="time" class="time-input" required>
-                        </div>
+            <form id="bulk-creation-form">
+                <!-- Days selector -->
+                <div class="days-selector-group">
+                    <label class="days-selector-label">Días de la Semana</label>
+                    <div class="days-grid">
+                        <input type="checkbox" id="day-monday" value="MONDAY" class="day-checkbox-input">
+                        <label for="day-monday" class="day-checkbox-label">Lunes</label>
+                        
+                        <input type="checkbox" id="day-tuesday" value="TUESDAY" class="day-checkbox-input">
+                        <label for="day-tuesday" class="day-checkbox-label">Martes</label>
+                        
+                        <input type="checkbox" id="day-wednesday" value="WEDNESDAY" class="day-checkbox-input">
+                        <label for="day-wednesday" class="day-checkbox-label">Miércoles</label>
+                        
+                        <input type="checkbox" id="day-thursday" value="THURSDAY" class="day-checkbox-input">
+                        <label for="day-thursday" class="day-checkbox-label">Jueves</label>
+                        
+                        <input type="checkbox" id="day-friday" value="FRIDAY" class="day-checkbox-input">
+                        <label for="day-friday" class="day-checkbox-label">Viernes</label>
+                        
+                        <input type="checkbox" id="day-saturday" value="SATURDAY" class="day-checkbox-input">
+                        <label for="day-saturday" class="day-checkbox-label">Sábado</label>
+                        
+                        <input type="checkbox" id="day-sunday" value="SUNDAY" class="day-checkbox-input">
+                        <label for="day-sunday" class="day-checkbox-label">Domingo</label>
                     </div>
                 </div>
-                <button type="button" class="btn btn-success add-time-btn" onclick="addTimeSlot()">
-                    <i data-lucide="plus"></i>
-                    Añadir Horario
+                
+                <!-- Date range -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="start-date" class="form-label">Fecha de Inicio</label>
+                        <input type="date" id="start-date" class="form-input" required>
+                        <small class="form-help">Desde cuándo aplicar este horario</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="end-date" class="form-label">Fecha de Fin (Opcional)</label>
+                        <input type="date" id="end-date" class="form-input">
+                        <small class="form-help">Dejar vacío para horario permanente</small>
+                    </div>
+                </div>
+                
+                <!-- Time slots -->
+                <div class="time-slots-manager">
+                    <label class="form-label">Horarios de Disponibilidad</label>
+                    <div id="time-slots-container" class="time-slots-container">
+                        <div class="time-input-group">
+                            <div class="time-input-wrapper">
+                                <i data-lucide="clock" class="time-input-icon"></i>
+                                <input type="time" class="time-input" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="add-time-btn">
+                        <button type="button" class="btn btn-success" onclick="addTimeSlot()">
+                            <i data-lucide="plus"></i>
+                            Añadir Horario
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Submit -->
+                <div class="save-slot-btn">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i data-lucide="check-circle"></i>
+                        Crear Horarios
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Calendar Section -->
+        <div class="calendar-section">
+            <div class="calendar-header">
+                <h2 class="calendar-header-title">
+                    <i data-lucide="calendar"></i>
+                    Vista Semanal
+                </h2>
+                <button class="btn btn-secondary" onclick="loadSchedule()">
+                    <i data-lucide="refresh-cw"></i>
+                    Recargar
                 </button>
             </div>
             
-            <!-- Submit -->
-            <div style="text-align: right;">
-                <button type="submit" class="btn btn-primary btn-lg">
-                    <i data-lucide="check-circle"></i>
-                    Crear Slots
-                </button>
+            <div id="calendar-loading" class="loading-state">
+                <div class="loading-spinner"></div>
+                <p class="loading-text">Cargando horario...</p>
             </div>
-        </form>
+            
+            <div id="calendar-grid" class="calendar-grid" style="display: none;">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </div>
     </div>
 
-    <!-- Calendar Section -->
-    <div class="calendar-section">
-        <div class="calendar-header">
-            <h2 class="calendar-header-title">
-                <i data-lucide="calendar"></i>
-                Vista Semanal
-            </h2>
-            <button class="btn btn-secondary" onclick="loadSchedule()">
-                <i data-lucide="refresh-cw"></i>
-                Recargar
-            </button>
-        </div>
-        
-        <div id="calendar-loading" class="loading-state">
-            <div class="loading-spinner"></div>
-            <p class="loading-text">Cargando horario...</p>
-        </div>
-        
-        <div id="calendar-grid" class="calendar-grid" style="display: none;">
-            <!-- Se llena dinámicamente -->
-        </div>
-    </div>
 </div>
 
 <!-- Modal de confirmación -->
@@ -864,7 +845,7 @@
         </div>
         
         <div class="modal-body">
-            <p>¿Estás seguro de que deseas eliminar este slot de disponibilidad?</p>
+            <p>¿Estás seguro de que deseas eliminar este horario de disponibilidad?</p>
             <p id="slot-info" style="font-weight: var(--font-weight-semibold); color: var(--color-gray-900);"></p>
         </div>
         
@@ -993,7 +974,7 @@ function renderCalendar() {
                     ${daySlots.length === 0 ? `
                         <div class="empty-day-state">
                             <i data-lucide="inbox" class="empty-day-icon"></i>
-                            <p class="empty-day-text">Sin slots configurados</p>
+                            <p class="empty-day-text">Sin horarios configurados</p>
                         </div>
                     ` : daySlots.map(slot => renderSlot(slot, dayLabels[index])).join('')}
                 </div>
@@ -1194,12 +1175,12 @@ async function confirmDelete() {
         if (!response.ok) throw new Error('Error al eliminar slot');
         
         closeDeleteModal();
-        showAlert('Slot eliminado exitosamente', 'success');
+        showAlert('Horario eliminado exitosamente', 'success');
         await loadSchedule();
         
     } catch (error) {
         console.error('Error:', error);
-        showAlert('Error al eliminar el slot', 'error');
+        showAlert('Error al eliminar el horario', 'error');
     } finally {
         hideLoading();
     }
