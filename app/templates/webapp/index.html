@@ -4,29 +4,13 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
 <style>
-/* Layout principal con fondo gris */
-.business-dashboard {
-    min-height: 100vh;
-    background: var(--color-gray-50);
-}
-
-/* Contenedor del contenido con superposición */
-.dashboard-container {
-    max-width: 1400px;  
-    padding: 0 var(--space-lg) var(--space-lg);
-    position: relative;
-    z-index: 2;
-}
-
 /* Grid de módulos flotantes */
 .modules-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--space-lg);
-    margin-top: calc(var(--space-2xl) * -1); /* Negative margin para superposición */
-    position: relative;
-    z-index: 2;
 }
 
 @media (min-width: 768px) {
@@ -164,7 +148,6 @@
 @media (max-width: 767px) {
     .modules-grid {
         gap: var(--space-md);
-        margin-top: calc(var(--space-xl) * -1);
     }
     
     .module-icon-wrapper {
@@ -184,7 +167,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="business-dashboard">
+<div class="module-dashboard">
     <!-- Banner del negocio -->
     <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business.banner_url }}');"{% endif %}>
         <div class="banner-content">

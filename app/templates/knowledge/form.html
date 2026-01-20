@@ -5,59 +5,9 @@
 {% block head %}
 
 <link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/form.css') }}">
 
 <style>
-/* ===== FORM CONTAINER ===== */
-.form-dashboard {
-    min-height: 100vh;
-    background: var(--color-gray-50);
-    padding-bottom: var(--space-3xl);
-}
-
-/* ===== MAIN CONTAINER ===== */
-.form-container {
-    max-width: 900px;
-    margin: calc(var(--space-2xl) * -1) auto 0;
-    padding: 0 var(--space-lg) var(--space-3xl);
-    position: relative;
-    z-index: 2;
-}
-
-/* ===== FORM CARD ===== */
-.form-card {
-    background: var(--color-white);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-    overflow: hidden;
-}
-
-.form-header {
-    padding: var(--space-xl);
-    border-bottom: 1px solid var(--color-gray-200);
-    background: var(--color-gray-50);
-}
-
-.form-title {
-    font-family: var(--font-family-serif);
-    font-size: var(--font-size-2xl);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-primary-dark);
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-}
-
-.form-title i {
-    width: 28px;
-    height: 28px;
-    color: var(--color-primary);
-}
-
-.form-body {
-    padding: var(--space-2xl);
-}
-
 /* ===== FORM GROUPS ===== */
 .form-group {
     margin-bottom: var(--space-xl);
@@ -399,24 +349,6 @@ select.form-control {
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 768px) {
-    .form-container {
-        padding: 0 var(--space-md) var(--space-3xl);
-        margin-top: calc(var(--space-xl) * -1);
-    }
-    
-    .form-body {
-        padding: var(--space-lg);
-    }
-    
-    .form-actions {
-        flex-direction: column;
-    }
-    
-    .form-actions .btn {
-        width: 100%;
-        justify-content: center;
-    }
-    
     .priority-info {
         grid-template-columns: 1fr;
     }
@@ -436,7 +368,7 @@ select.form-control {
     <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}')"{% endif %}>
         <div class="banner-content">
             <nav class="breadcrumb">
-                <a href="/webapp/dashboard/{{ business_id }}">Inicio</a>
+                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
                 <span class="breadcrumb-separator">›</span>
                 <a href="/webapp/knowledge/dashboard/{{ business_id }}">Base de Conocimiento</a>
                 <span class="breadcrumb-separator">›</span>

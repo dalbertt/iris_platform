@@ -4,6 +4,21 @@
  * Mobile-first con inputs touch-friendly
  */
 
+/* ===== FORM CONTAINER ===== */
+.form-dashboard {
+    min-height: 100vh;
+    background: var(--color-gray-50);
+    padding-bottom: var(--space-3xl);
+}
+
+.form-container {
+    max-width: 900px;
+    margin: calc(var(--space-2xl) * -1) auto 0;
+    padding: 0 var(--space-lg) var(--space-3xl);
+    position: relative;
+    z-index: 2;
+}
+
 /* ===== BASE FORM ===== */
 .form {
   display: flex;
@@ -11,8 +26,42 @@
   gap: var(--space-lg);
 }
 
-/* ===== FORM GROUPS ===== */
+/* ===== FORM CARD ===== */
+.form-card {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+}
 
+.form-header {
+    padding: var(--space-xl);
+    border-bottom: 1px solid var(--color-gray-200);
+    background: var(--color-gray-50);
+}
+
+.form-title {
+    font-family: var(--font-family-serif);
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-primary-dark);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.form-title i {
+    width: 28px;
+    height: 28px;
+    color: var(--color-primary);
+}
+
+.form-body {
+    padding: var(--space-2xl);
+}
+
+/* ===== FORM GROUPS ===== */
 .form-group {
   display: flex;
   flex-direction: column;
@@ -553,6 +602,24 @@
   .form-switch input:checked + .form-switch-slider::before {
     transform: translateX(28px);
   }
+
+  .form-container {
+        padding: 0 var(--space-md) var(--space-3xl);
+        margin-top: calc(var(--space-xl) * -1);
+    }
+    
+    .form-body {
+        padding: var(--space-lg);
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+
+    .form-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
 }
 
 /* Desktop */

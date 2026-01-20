@@ -5,50 +5,11 @@
 {% block head %}
 
 <link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/form.css') }}">
 
 <style>
 /* ===== ESTILOS ESPECÍFICOS PARA FORMULARIO DE EMPLEADOS ===== */
 /* Usando sistema de diseño Lab406 con variables CSS */
-
-/* ===== FORM CONTAINER ===== */
-.form-dashboard {
-    min-height: 100vh;
-    background: var(--color-gray-50);
-    padding-bottom: var(--space-3xl);
-}
-
-/* ===== MAIN CONTAINER ===== */
-.form-container {
-    max-width: 900px;
-    margin: calc(var(--space-xl) * -1) auto 0;
-    padding: 0 var(--space-lg) var(--space-3xl);
-    position: relative;
-    z-index: 2;
-}
-
-/* ===== FORM CARD ===== */
-.form-card {
-    background: var(--color-white);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
-    overflow: hidden;
-}
-
-/* Header Section */
-.form-header {
-    margin-bottom: var(--space-2xl);
-    text-align: center;
-}
-
-.form-header h1 {
-    margin-bottom: var(--space-sm);
-    color: var(--color-primary-dark);
-}
-
-.form-subtitle {
-    color: var(--color-gray-600);
-    font-size: var(--font-size-lg);
-}
 
 /* Navigation Tabs - Solo en modo EDIT */
 .nav-tabs {
@@ -90,9 +51,6 @@
     height: 20px;
 }
 
-/* Form Card */
-
-
 /* Form Sections */
 .form-section {
     margin-bottom: var(--space-2xl);
@@ -125,11 +83,6 @@
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: var(--space-lg);
-}
-
-.form-group {
-    display: flex;
-    flex-direction: column;
 }
 
 .form-group.full-width {
@@ -466,14 +419,14 @@ input[type="file"].form-input::file-selector-button:hover {
     <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}')"{% endif %}>
         <div class="banner-content">
             <nav class="breadcrumb">
-                <a href="/webapp/dashboard/{{ business_id }}">Inicio</a>
+                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
                 <span class="breadcrumb-separator">›</span>
                 <a href="/webapp/employees/dashboard/{{ business_id }}">Gestión de Empleados</a>
                 <span class="breadcrumb-separator">›</span>
                 <span>{% if mode == 'create' %}Nuevo Empleado{% else %}Editar{% endif %}</span>
             </nav>
             <h1 class="page-title">
-                <i data-lucide="{% if mode == 'create' %}file-plus{% else %}edit{% endif %}"></i>
+                <i data-lucide="{% if mode == 'create' %}user-plus{% else %}edit{% endif %}"></i>
                 {% if mode == 'create' %}Nuevo Empleado{% else %}Editar Empleado{% endif %}
             </h1>
             <p class="page-subtitle">{{ business_name }} - Empleado</p>
@@ -484,8 +437,7 @@ input[type="file"].form-input::file-selector-button:hover {
         <div class="form-card">
             <!-- Header -->
             <div class="form-header">
-                <h1>{{ 'Editar Empleado' if mode == 'edit' else 'Nuevo Empleado' }}</h1>
-                <p class="form-subtitle">{{ 'Actualiza la información del empleado' if mode == 'edit' else 'Completa los datos del nuevo miembro del equipo' }}</p>
+                <h2 class="form-title">{{ 'Editar Empleado' if mode == 'edit' else 'Nuevo Empleado' }}</h2>
             </div>
 
             <!-- Navigation Tabs - Solo en modo EDIT -->
@@ -507,7 +459,7 @@ input[type="file"].form-input::file-selector-button:hover {
             {% endif %}
 
             <!-- Formulario -->
-            <div class="form-card">
+            <div class="form-body">
                 <form id="employee-form">
                     <!-- Sección 1: Información Personal -->
                     <div class="form-section">
