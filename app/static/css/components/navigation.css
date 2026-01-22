@@ -316,6 +316,8 @@
   justify-content: space-between;
   padding: var(--space-lg);
   border-bottom: 1px solid var(--color-gray-200);
+  background: linear-gradient(135deg, #2E5CB8 0%, #1E3A8A 100%);
+  color: var(--color-white);
 }
 
 .nav-drawer-close {
@@ -326,7 +328,7 @@
   height: 32px;
   border: none;
   background: transparent;
-  color: var(--color-gray-600);
+  color: var(--color-white);
   cursor: pointer;
   border-radius: var(--radius-md);
   transition: all var(--transition-base);
@@ -600,5 +602,360 @@
 @media (max-width: 767px) {
   .header-actions .btn span {
     display: none; /* Ocultar texto en mobile */
+  }
+}
+
+/* ========================================
+   HEADER INTEGRADO - Mobile First
+   ======================================== */
+
+.app-header-integrated {
+  background: linear-gradient(135deg, #2E5CB8 0%, #1E3A8A 100%);
+  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* Navegación Principal (56px mobile, 64px desktop) */
+.header-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 56px;
+  padding: 0 1rem;
+}
+
+@media (min-width: 768px) {
+  .header-nav {
+    height: 64px;
+    padding: 0 2rem;
+  }
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Logo del Negocio */
+.business-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.business-logo-fallback {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.business-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: white;
+  display: none; /* Oculto en mobile */
+}
+
+@media (min-width: 768px) {
+  .business-name {
+    display: block;
+  }
+}
+
+/* Hamburger Menu (solo mobile) */
+.hamburger-btn {
+  display: flex;
+  background: none;
+  border: none;
+  color: white;
+  padding: 0.5rem;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .hamburger-btn {
+    display: none;
+  }
+}
+
+/* User Dropdown */
+.user-menu {
+  position: relative;
+}
+
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.user-menu-trigger:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.user-name-text {
+  color: white;
+  font-size: 0.875rem;
+  display: none; /* Oculto en mobile */
+}
+
+@media (min-width: 768px) {
+  .user-name-text {
+    display: block;
+  }
+}
+
+/* Dropdown Menu */
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 200px;
+  display: none;
+  z-index: 1000;
+}
+
+.user-dropdown.active {
+  display: block;
+}
+
+.user-dropdown-header {
+  padding: 1rem;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.user-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: #374151;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.user-dropdown-item:hover {
+  background: #F3F4F6;
+}
+
+.user-dropdown-item.danger {
+  color: #DC2626;
+}
+
+/* ========================================
+   BREADCRUMBS BAR INDEPENDIENTE
+   ======================================== */
+
+.breadcrumbs-container {
+  min-height: 48px;
+  padding: 0.75rem 2rem;
+  background: linear-gradient(135deg, #2E5CB8 0%, #1E3A8A 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 767px) {
+  .breadcrumbs-container {
+    padding: 0.75rem 1rem;
+  }
+}
+
+/* Breadcrumbs */
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: white;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+}
+
+.breadcrumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.breadcrumbs a {
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+  transition: color 0.2s;
+  font-weight: 500;
+}
+
+.breadcrumbs a:hover {
+  color: white;
+  text-decoration: underline;
+}
+
+.breadcrumbs span:last-child {
+  color: white;
+  font-weight: 600;
+}
+
+.breadcrumbs .separator {
+  color: rgba(255, 255, 255, 0.4);
+  user-select: none;
+}
+
+/* Mobile: Mostrar solo últimos niveles */
+@media (max-width: 767px) {
+  .breadcrumbs-item:not(:nth-last-child(-n+4)) {
+    display: none;
+  }
+  
+  /* .breadcrumbs::before {
+    content: "...";
+    color: rgba(255, 255, 255, 0.6);
+    margin-right: 0.5rem;
+  } */
+}
+
+/* ========================================
+   SIDEBAR MOBILE (para Hamburger Menu)
+   ======================================== */
+
+.mobile-sidebar {
+  position: fixed;
+  top: 0;
+  left: -280px;
+  width: 280px;
+  height: 100vh;
+  background: white;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+  transition: left 0.3s ease;
+  z-index: 200;
+  overflow-y: auto;
+}
+
+.mobile-sidebar.active {
+  left: 0;
+}
+
+.mobile-sidebar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: none;
+  z-index: 199;
+}
+
+.mobile-sidebar-overlay.active {
+  display: block;
+}
+
+.sidebar-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  color: #374151;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.sidebar-nav-item:hover {
+  background: #F3F4F6;
+}
+
+.sidebar-nav-item.active {
+  background: #EFF6FF;
+  color: #2563EB;
+  font-weight: 600;
+}
+
+/* ========================================
+   AJUSTES GLOBALES PARA EL NUEVO HEADER
+   ======================================== */
+
+/* Prevenir que el contenido se superponga con el header */
+#app {
+  padding-top: 0;
+}
+
+/* Asegurar que el body no tenga márgenes */
+body {
+  margin: 0;
+  padding: 0;
+}
+
+/* Sidebar navigation items con iconos Lucide */
+.sidebar-nav-item i[data-lucide],
+.nav-drawer-close i[data-lucide],
+.hamburger-btn i[data-lucide],
+.user-dropdown-item i[data-lucide] {
+  flex-shrink: 0;
+}
+
+/* Close button en drawer */
+.nav-drawer-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: #6B7280;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.nav-drawer-close:hover {
+  background-color: #F3F4F6;
+  color: #111827;
+}
+
+/* Module Dashboard padding para compensar header */
+.module-dashboard {
+  padding: var(--space-lg);
+}
+
+@media (min-width: 768px) {
+  .module-dashboard {
+    padding: var(--space-2xl);
+  }
+}
+
+@media (max-width: 767px) {
+  .module-dashboard {
+    padding: var(--space-md);
   }
 }

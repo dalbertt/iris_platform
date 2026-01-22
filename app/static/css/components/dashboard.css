@@ -8,10 +8,9 @@
 /* ===== MAIN CONTAINER ===== */
 .dashboard-container {
     max-width: 1400px;
-    margin: calc(var(--space-2xl) * -1) auto 0;
+    margin: 0 auto;
     padding: 0 var(--space-lg) var(--space-3xl);
     position: relative;
-    z-index: 2;
 }
 
 /* ===== STATS GRID ===== */
@@ -374,7 +373,7 @@
 
 @media (max-width: 767px) {
     .dashboard-container {
-        padding: 0 var(--space-md) var(--space-3xl);
-        margin-top: calc(var(--space-xl) * -1);
+        padding: 0 var(--space-md) var(--space-xl);
+        margin-top: calc(var(--space-lg) * -1);
     }
 }

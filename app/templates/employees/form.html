@@ -413,26 +413,16 @@ input[type="file"].form-input::file-selector-button:hover {
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<a href="/webapp/dashboar/{{ business.id }}">Empleados</a>
+<span class="separator">/</span>
+<span>{{'Editar' if mode == 'edit' else 'Nuevo'}}</span>
+{% endblock %}
+
 {% block content %}
 <div class="form-dashboard">
-    <!-- Business Banner -->
-    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}')"{% endif %}>
-        <div class="banner-content">
-            <nav class="breadcrumb">
-                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
-                <span class="breadcrumb-separator">›</span>
-                <a href="/webapp/employees/dashboard/{{ business_id }}">Gestión de Empleados</a>
-                <span class="breadcrumb-separator">›</span>
-                <span>{% if mode == 'create' %}Nuevo Empleado{% else %}Editar{% endif %}</span>
-            </nav>
-            <h1 class="page-title">
-                <i data-lucide="{% if mode == 'create' %}user-plus{% else %}edit{% endif %}"></i>
-                {% if mode == 'create' %}Nuevo Empleado{% else %}Editar Empleado{% endif %}
-            </h1>
-            <p class="page-subtitle">{{ business_name }} - Empleado</p>
-        </div>
-    </div>
-
     <div class="form-container">
         <div class="form-card">
             <!-- Header -->

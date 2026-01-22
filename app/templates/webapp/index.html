@@ -64,7 +64,7 @@
 .dashboard-footer {
     text-align: center;
     margin-top: var(--space-3xl);
-    padding: var(--space-2xl) var(--space-md);
+    padding: var(--space-md);
     border-top: 1px solid var(--color-gray-200);
     background: var(--color-white);
 }
@@ -166,26 +166,12 @@
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<span>Inicio</span>
+{% endblock %}
+
 {% block content %}
 <div class="module-dashboard">
-    <!-- Banner del negocio -->
-    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business.banner_url }}');"{% endif %}>
-        <div class="banner-content">
-            <!-- Breadcrumb -->
-            <nav class="breadcrumb">
-                <span>
-                    Inicio
-                </span>
-            </nav>
-            
-            <!-- Título del banner -->
-            <h1 class="page-title">{{ business.name }}</h1>
-            {% if business.description %}
-            <p class="page-subtitle">{{ business.description }}</p>
-            {% endif %}
-        </div>
-    </div>
-
     <!-- Contenido principal -->
     <div class="dashboard-container">
         {% if user %}
@@ -230,19 +216,6 @@
                 </div>
             </a>
 
-            <!-- Configuración del Negocio -->
-            <a href="/webapp/business/settings/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="settings" style="width: 28px; height: 28px;"></i>
-                    </div>
-                    <h3 class="module-title">Configuración del Negocio</h3>
-                    <p class="module-description">
-                        Gestiona la información de tu negocio, configuración de Telegram, chatbot y notificaciones.
-                    </p>
-                </div>
-            </a>
-
             <!-- Base de Conocimiento -->
             <a href="/webapp/knowledge/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
                 <div class="card-body">
@@ -252,6 +225,19 @@
                     <h3 class="module-title">Base de Conocimiento</h3>
                     <p class="module-description">
                         Gestiona la información que tu bot utilizará para responder a los clientes.
+                    </p>
+                </div>
+            </a>
+
+            <!-- Configuración del Negocio -->
+            <a href="/webapp/business/settings/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body">
+                    <div class="module-icon-wrapper">
+                        <i data-lucide="settings" style="width: 28px; height: 28px;"></i>
+                    </div>
+                    <h3 class="module-title">Configuración del Negocio</h3>
+                    <p class="module-description">
+                        Gestiona la información de tu negocio, configuración de Telegram, chatbot y notificaciones.
                     </p>
                 </div>
             </a>

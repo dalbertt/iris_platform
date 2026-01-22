@@ -43,6 +43,7 @@ async def knowledge_dashboard(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user
         }
     )
@@ -69,6 +70,7 @@ async def knowledge_form_create(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user,
             "document": None,  # Modo crear
             "mode": "create"

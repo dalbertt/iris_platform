@@ -385,7 +385,7 @@
     /* Mobile: Mostrar cards, ocultar tabla */
     .dashboard-container {
         padding: 0 var(--space-md) var(--space-3xl);
-        margin-top: calc(var(--space-xl) * -1);
+        margin-top: calc(var(--space-lg) * -1);
     }
     
     .stats-grid {
@@ -444,28 +444,14 @@
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<span>Empleados</span>
+{% endblock %}
+
 {% block content %}
 <div class="module-dashboard">
-    <!-- Banner del negocio -->
-    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}');"{% endif %}>
-        <div class="banner-content">
-            <!-- Breadcrumb -->
-            <nav class="breadcrumb">
-                <a href="/webapp?business_id={{ business_id }}">
-                    Inicio
-                </a>
-                <span class="breadcrumb-separator">/</span>
-                <span>
-                    Gestión de Empleados
-                </span>
-            </nav>
-            
-            <!-- Título del banner -->
-            <h1 class="page-title">Gestión de Empleados</h1>
-            <p class="page-subtitle">{{ business_name }} - Gestión de empleados</p>
-        </div>
-    </div>
-
     <!-- Contenido principal -->
     <div class="dashboard-container">
         <!-- Stats Cards con superposición -->

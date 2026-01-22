@@ -43,6 +43,7 @@ async def employees_dashboard(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user
         }
     )
@@ -69,6 +70,7 @@ async def employee_form_create(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user,
             "employee": None,  # Modo crear
             "mode": "create"
@@ -107,6 +109,7 @@ async def employee_form_edit(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user,
             "employee": employee,
             "mode": "edit"
@@ -141,6 +144,7 @@ async def employee_services_management(
             "request": request,
             "business_id": employee.business_id,
             "business_name": business.name,
+            "business": business,
             "employee": employee,
             "user": user
         }
@@ -174,6 +178,7 @@ async def employee_schedule_management(
             "request": request,
             "business_id": employee.business_id,
             "business_name": business.name,
+            "business": business,
             "employee": employee,
             "user": user
         }

@@ -349,10 +349,6 @@
 }
 
 @media (max-width: 767px) {
-    .dashboard-container {
-        padding: 0 var(--space-md);
-        margin-top: calc(var(--space-xl) * -1);
-    }
     
     .stats-grid {
         grid-template-columns: 1fr;
@@ -423,24 +419,14 @@
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<span>Citas</span>
+{% endblock %}
+
 {% block content %}
 <div class="module-dashboard">
-    <!-- Business Banner -->
-    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}');"{% endif %}>
-        <div class="banner-content">
-            <nav class="breadcrumb">
-                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
-                <span class="breadcrumb-separator">›</span>
-                <span>Citas</span>
-            </nav>
-            <h1 class="page-title">
-                <i data-lucide="calendar-check"></i>
-                Gestión de Citas
-            </h1>
-            <p class="page-subtitle">{{ business_name }} - Panel de Administración</p>
-        </div>
-    </div>
-
     <!-- Dashboard Content -->
     <div class="dashboard-container">
         <!-- Statistics Grid -->

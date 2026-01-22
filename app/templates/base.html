@@ -32,6 +32,7 @@
     
     <!-- Token Manager - Auto-refresh JWT -->
     <script src="{{ url_for('static', path='js/token-manager.js') }}"></script>
+    <script src="{{ url_for('static', path='js/header-navigation.js') }}"></script>
     
     <!-- CSS - Sistema de Diseño Lab406 (orden importante) -->
     <!-- 1. Core: Variables, Reset, Typography, Utilities -->
@@ -76,52 +77,123 @@
     {% block head %}{% endblock %}
 </head>
 <body>
-    <!-- App Header con logo del negocio -->
-    {% if business %}
-    <header class="app-header">
-        <div class="header-container">
-            <a href="/webapp?business_id={{ business.id }}" class="header-logo">
+    {% if business and user %}
+    <!-- Header Único Integrado -->
+    <header class="app-header-integrated" style="background: linear-gradient(135deg, #2E5CB8 0%, #1E3A8A 100%);">
+        <!-- Navegación Principal -->
+        <div class="header-nav">
+            <div class="header-left">
+                <!-- Hamburger Menu (solo mobile) -->
+                <button class="hamburger-btn" aria-label="Abrir menú">
+                    <i data-lucide="menu"></i>
+                </button>
+                
+                <!-- Logo del Negocio -->
                 {% if business.logo_url %}
-                    <img src="{{ business.logo_url }}" alt="{{ business.name }}" class="header-logo-img">
+                    <img src="{{ business.logo_url }}" alt="{{ business.name }}" class="business-logo">
                 {% elif business.logo_small_url %}
-                    <img src="{{ business.logo_small_url }}" alt="{{ business.name }}" class="header-logo-img">
+                    <img src="{{ business.logo_small_url }}" alt="{{ business.name }}" class="business-logo">
                 {% else %}
-                    <div class="header-logo-fallback" style="background: {{ business.brand_color_primary or 'var(--color-primary)' }}">
+                    <div class="business-logo-fallback" style="background: {{ business.brand_color_primary or 'rgba(255, 255, 255, 0.2)' }}">
                         {{ business.name[0] }}
                     </div>
                 {% endif %}
-                <span class="header-logo-text">{{ business.name }}</span>
-            </a>
-            
-            <!-- User actions -->
-            {% if user %}
-            <div class="header-actions">
-                <a href="/webapp/business/{{ business.id }}/branding" class="btn btn-ghost btn-sm">
-                    <i data-lucide="palette" style="width: 16px; height: 16px;"></i>
-                    Branding
-                </a>
-                <a href="/api/v1/auth/logout" class="btn btn-ghost btn-sm">
-                    <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
-                    Salir
-                </a>
+                
+                <!-- Nombre del Negocio (oculto en mobile) -->
+                <span class="business-name">{{ business.name }}</span>
             </div>
-            {% endif %}
+            
+            <div class="header-right">
+                <!-- User Menu Dropdown -->
+                <div class="user-menu">
+                    <button class="user-menu-trigger" aria-label="Menú de usuario">
+                        <img src="{{ user.avatar_url or url_for('static', path='img/default-avatar.png') }}" 
+                             alt="{{ user.name }}" 
+                             class="user-avatar"
+                             onerror="this.src='{{ url_for('static', path='img/default-avatar.png') }}'">
+                        <span class="user-name-text">{{ user.name }}</span>
+                        <i data-lucide="chevron-down" style="width: 16px; height: 16px; color: #fff;"></i>
+                    </button>
+                    
+                    <!-- Dropdown Menu -->
+                    <div class="user-dropdown">
+                        <div class="user-dropdown-header">
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                <img src="{{ user.avatar_url or url_for('static', path='img/default-avatar.png') }}" 
+                                     alt="{{ user.name }}" 
+                                     class="user-avatar"
+                                     onerror="this.src='{{ url_for('static', path='img/default-avatar.png') }}'">
+                                <div>
+                                    <div style="font-weight: 600; color: #111827;">{{ user.name }}</div>
+                                    <div style="font-size: 0.875rem; color: #6B7280;">{{ user.email }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <a href="/webapp/business/{{ business.id }}/settings" class="user-dropdown-item">
+                            <i data-lucide="settings" style="width: 16px; height: 16px;"></i>
+                            <span>Configuración</span>
+                        </a>
+                        <a href="/webapp/business/{{ business.id }}/branding" class="user-dropdown-item">
+                            <i data-lucide="palette" style="width: 16px; height: 16px;"></i>
+                            <span>Branding</span>
+                        </a>
+                        <a href="/api/v1/auth/logout" class="user-dropdown-item danger">
+                            <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
+                            <span>Cerrar Sesión</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
         </div>
     </header>
+    
+    <!-- Breadcrumbs Bar Independiente -->
+    {% if business and user %}
+    <div class="breadcrumbs-container">
+        <nav class="breadcrumbs">
+            {% block page_breadcrumbs %}{% endblock %}
+        </nav>
+    </div>
     {% endif %}
     
-    <!-- User Header (solo si hay usuario autenticado y NO hay business) -->
-    {% if user and not business %}
-    <header class="user-header">
-        <div class="user-info">
-            <img src="{{ user.avatar_url or '/static/images/default-avatar.png' }}" 
-                 alt="Avatar" class="user-avatar">
-            <span class="user-name">{{ user.name }}</span>
-            <div class="user-actions">
-                <a href="/api/v1/auth/logout" class="logout-btn">Cerrar Sesión</a>
+    <!-- Mobile Sidebar -->
+    <div class="mobile-sidebar-overlay"></div>
+    <aside class="mobile-sidebar">
+        <div class="nav-drawer-header">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                {% if business.logo_small_url %}
+                    <img src="{{ business.logo_small_url }}" alt="{{ business.name }}" style="width: 32px; height: 32px; border-radius: 8px;">
+                {% else %}
+                    <div class="business-logo-fallback" style="width: 32px; height: 32px; font-size: 1rem;">
+                        {{ business.name[0] }}
+                    </div>
+                {% endif %}
+                <span style="font-weight: 600; color: #fff;">{{ business.name }}</span>
             </div>
+            <button class="nav-drawer-close" aria-label="Cerrar menú">
+                <i data-lucide="x"></i>
+            </button>
         </div>
-    </header>
+        
+        <nav class="nav-drawer-menu">
+            <a href="/webapp?business_id={{ business.id }}" class="sidebar-nav-item">
+                <i data-lucide="home"></i>
+                <span>Inicio</span>
+            </a>
+            <a href="/webapp/employees/dashboard/{{ business.id }}" class="sidebar-nav-item">
+                <i data-lucide="users"></i>
+                <span>Empleados</span>
+            </a>
+            <a href="/webapp/services?business_id={{ business.id }}" class="sidebar-nav-item">
+                <i data-lucide="briefcase"></i>
+                <span>Servicios</span>
+            </a>
+            <a href="/webapp/appointments/dashboard/{{ business.id }}" class="sidebar-nav-item">
+                <i data-lucide="calendar"></i>
+                <span>Citas</span>
+            </a>
+        </nav>
+    </aside>
     {% endif %}
     
     <div id="app">
