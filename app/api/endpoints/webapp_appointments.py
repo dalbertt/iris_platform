@@ -41,6 +41,7 @@ async def appointments_dashboard(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user
         }
     )
