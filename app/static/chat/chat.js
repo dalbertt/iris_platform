@@ -281,7 +281,6 @@
 
         // Estado de carga
         state.isLoading = true;
-        elements.messageInput.disabled = true;
         updateSendButton();
 
         // Agregar mensaje del usuario a la UI
@@ -330,7 +329,6 @@
         } finally {
             // Restaurar estado
             state.isLoading = false;
-            elements.messageInput.disabled = false;
             // elements.messageInput.focus();
             updateSendButton();
             hideTypingIndicator();
