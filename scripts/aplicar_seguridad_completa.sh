@@ -210,7 +210,7 @@ server {
     add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
     
     # Content Security Policy - Controla qué recursos pueden cargarse
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://telegram.org https://accounts.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://api.telegram.org https://accounts.google.com; frame-src https://accounts.google.com;" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://telegram.org https://accounts.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://accounts.google.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; connect-src 'self' https://api.telegram.org https://accounts.google.com; frame-src https://accounts.google.com;" always;
     
     # Ocultar versión de Nginx (dificulta fingerprinting)
     server_tokens off;
