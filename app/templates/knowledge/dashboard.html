@@ -271,11 +271,6 @@
 }
 
 @media (max-width: 767px) {
-    .dashboard-container {
-        padding: 0 var(--space-md) var(--space-3xl);
-        margin-top: calc(var(--space-xl) * -1);
-    }
-    
     .stats-grid {
         grid-template-columns: 1fr;
         gap: var(--space-md);
@@ -340,7 +335,7 @@
 {% block page_breadcrumbs %}
 <a href="/webapp?business_id={{ business.id }}">Inicio</a>
 <span class="separator">/</span>
-<span>Citas</span>
+<span>Documentos</span>
 {% endblock %}
 
 {% block content %}

@@ -540,6 +540,14 @@
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<a href="/webapp/employees/dashboard/{{ business.id }}">Empleados</a>
+<span class="separator">/</span>
+<span>Servicios</span>
+{% endblock %}
+
 {% block content %}
 <!-- Alert Container -->
 <div id="alert-container"></div>
@@ -553,24 +561,6 @@
 </div>
 
 <div class="module-dashboard">
-    <!-- Banner del negocio -->
-    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}');"{% endif %}>
-        <div class="banner-content">
-            <!-- Breadcrumb -->
-            <nav class="breadcrumb">
-                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
-                <span class="breadcrumb-separator">/</span>
-                <a href="/webapp/employees/dashboard/{{ business_id }}">Gestión de Empleados</a>
-                <span class="breadcrumb-separator">/</span>
-                <span>Servicos</span>
-            </nav>
-            
-            <!-- Título del banner -->
-            <h1 class="page-title">Asignación de servicios</h1>
-            <p class="page-subtitle">{{ business_name }} -Asignación de servicios</p>
-        </div>
-    </div>
-
     <div class="dashboard-container">
         <!-- Employee Header Card -->
         <div class="employee-header-card">

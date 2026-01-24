@@ -331,7 +331,7 @@
             // Restaurar estado
             state.isLoading = false;
             elements.messageInput.disabled = false;
-            elements.messageInput.focus();
+            // elements.messageInput.focus();
             updateSendButton();
             hideTypingIndicator();
         }

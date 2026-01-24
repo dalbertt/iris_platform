@@ -101,7 +101,14 @@ body {
     min-width: 0;
 }
 
-.business-avatar {
+.business-logo-chat {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.business-logo-fallback-chat {
     width: 42px;
     height: 42px;
     border-radius: 50%;
@@ -120,7 +127,7 @@ body {
     min-width: 0;
 }
 
-.business-name {
+.business-name-chat {
     font-size: 16px;
     font-weight: 500;
     color: var(--text-light);
@@ -130,7 +137,7 @@ body {
     text-overflow: ellipsis;
 }
 
-.business-status {
+.business-status-chat {
     font-size: 13px;
     color: rgba(255, 255, 255, 0.7);
     margin: 0;
