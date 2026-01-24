@@ -10,7 +10,8 @@
     <title>Chat - {{ business_name }}</title>
     
     <!-- Estilos del chat -->
-    <link rel="stylesheet" href="{{ url_for('static', path='chat/styles.css') }}">
+    <link rel="stylesheet" href="/static/chat/styles.css">
+    <link rel="stylesheet" href="/static/css/components/navigation.css">
     
     <!-- Preconnect para optimización -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,12 +25,18 @@
     <header class="chat-header">
         <div class="header-content">
             <div class="business-info">
-                <div class="business-avatar">
+                {% if business.logo_url %}
+                    <img src="{{ business.logo_url }}" alt="{{ business.name }}" class="business-logo-chat">
+                {% elif business.logo_small_url %}
+                    <img src="{{ business.logo_small_url }}" alt="{{ business.name }}" class="business-logo-chat">
+                {% else %}
+                <div class="business-logo-fallback-chat">
                     <i class="fas fa-store"></i>
                 </div>
+                {% endif %}
                 <div class="business-details">
-                    <h1 class="business-name">{{ business_name }}</h1>
-                    <p class="business-status">En línea</p>
+                    <h1 class="business-name-chat">{{ business_name }}</h1>
+                    <p class="business-status-chat">En línea</p>
                 </div>
             </div>
             <div class="header-actions">
@@ -54,6 +61,15 @@
                     </div>
                 </div>
             </div>
+        </div>
+        <!-- Indicador de escritura (oculto por defecto) -->
+        <div class="typing-indicator" id="typingIndicator" style="display: none;">
+            <div class="typing-dots">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+            <span class="typing-text">Escribiendo...</span>
         </div>
     </main>
 
@@ -80,15 +96,7 @@
             </button>
         </form>
         
-        <!-- Indicador de escritura (oculto por defecto) -->
-        <div class="typing-indicator" id="typingIndicator" style="display: none;">
-            <div class="typing-dots">
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-            <span class="typing-text">Escribiendo...</span>
-        </div>
+        
     </footer>
 
     <!-- Modal de información (oculto por defecto) -->
@@ -119,7 +127,7 @@
                     <i class="fas fa-robot"></i>
                     <div>
                         <strong>Asistente Virtual</strong>
-                        <p>Powered by IA conversacional</p>
+                        <p>Impulsado por Lab406</p>
                     </div>
                 </div>
             </div>
@@ -143,6 +151,6 @@
     </script>
 
     <!-- Script principal del chat -->
-    <script src="{{ url_for('static', path='chat/chat.js') }}"></script>
+    <script src="/static/chat/chat.js"></script>
 </body>
 </html>

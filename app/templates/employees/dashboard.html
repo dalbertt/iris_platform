@@ -383,10 +383,6 @@
 
 @media (max-width: 767px) {
     /* Mobile: Mostrar cards, ocultar tabla */
-    .dashboard-container {
-        padding: 0 var(--space-md) var(--space-3xl);
-        margin-top: calc(var(--space-lg) * -1);
-    }
     
     .stats-grid {
         grid-template-columns: 1fr;
@@ -786,7 +782,6 @@ function renderCards() {
                              class="employee-avatar">
                         <div>
                             <div class="employee-card-title">${employee.full_name}</div>
-                            <div class="employee-card-email">${employee.email || 'Sin email'}</div>
                         </div>
                     </div>
                     <span class="badge ${employee.is_available ? 'active' : 'inactive'}">
@@ -798,10 +793,6 @@ function renderCards() {
                     <div class="employee-card-detail">
                         <i data-lucide="shield"></i>
                         <span>${getRoleLabel(employee.role)}</span>
-                    </div>
-                    <div class="employee-card-detail">
-                        <i data-lucide="phone"></i>
-                        <span>${employee.phone || 'Sin teléfono'}</span>
                     </div>
                     <div class="employee-card-detail">
                         <i data-lucide="award"></i>

@@ -37,13 +37,24 @@ app = FastAPI(
 # No se agregan middlewares de seguridad aquí para evitar duplicación
 
 # Configurar CORS para permitir cookies en desarrollo y producción
+# En desarrollo (sin webhooks), permitir todos los orígenes para facilitar pruebas con ngrok
+allowed_origins = [
+    "http://localhost:8000",
+    "http://localhost:3000",
+    "https://iris.lab406.com"
+]
+
+# Si hay WEBHOOK_BASE_URL configurado, agregarlo a los orígenes permitidos (para ngrok u otros túneles)
+if settings.WEBHOOK_BASE_URL:
+    allowed_origins.append(settings.WEBHOOK_BASE_URL)
+
+# En desarrollo sin webhooks, permitir todos los orígenes
+if not settings.USE_WEBHOOKS:
+    allowed_origins = ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8000",
-        "http://localhost:3000",
-        "https://iris.lab406.com"
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

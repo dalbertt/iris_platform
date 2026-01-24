@@ -109,6 +109,7 @@ async def knowledge_form_edit(
             "request": request,
             "business_id": business_id,
             "business_name": business.name,
+            "business": business,
             "user": user,
             "document": document,
             "mode": "edit"

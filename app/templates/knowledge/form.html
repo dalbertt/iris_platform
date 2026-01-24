@@ -362,26 +362,16 @@ select.form-control {
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<a href="/webapp/knowledge/dashboard/{{ business.id }}">Base de Conocimiento</a>
+<span class="separator">/</span>
+<span>{{'Nuevo' if mode == 'create' else 'Editar'}}</span>
+{% endblock %}
+
 {% block content %}
 <div class="form-dashboard">
-    <!-- Business Banner -->
-    <div class="business-banner" {% if business_banner_url %}style="background-image: url('{{ business_banner_url }}')"{% endif %}>
-        <div class="banner-content">
-            <nav class="breadcrumb">
-                <a href="/webapp?business_id={{ business_id }}">Inicio</a>
-                <span class="breadcrumb-separator">›</span>
-                <a href="/webapp/knowledge/dashboard/{{ business_id }}">Base de Conocimiento</a>
-                <span class="breadcrumb-separator">›</span>
-                <span>{% if mode == 'create' %}Nuevo Documento{% else %}Editar{% endif %}</span>
-            </nav>
-            <h1 class="page-title">
-                <i data-lucide="{% if mode == 'create' %}file-plus{% else %}edit{% endif %}"></i>
-                {% if mode == 'create' %}Nuevo Documento{% else %}Editar Documento{% endif %}
-            </h1>
-            <p class="page-subtitle">{{ business_name }} - Base de Conocimiento</p>
-        </div>
-    </div>
-
     <div class="form-container">
         <!-- Form Card -->
         <div class="form-card">

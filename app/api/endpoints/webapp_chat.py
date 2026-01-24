@@ -134,6 +134,7 @@ async def render_chat_interface(
         # Preparar datos para el template
         context = {
             "request": request,
+            "business": business,
             "business_id": business.id,
             "business_name": business.name,
             "business_description": business.description or "",
