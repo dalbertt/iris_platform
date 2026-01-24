@@ -293,6 +293,7 @@ body {
     display: flex;
     align-items: center;
     padding: var(--spacing-sm) var(--spacing-md);
+    position: relative;
 }
 
 .message-input {
