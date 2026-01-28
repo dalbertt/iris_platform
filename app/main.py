@@ -87,8 +87,11 @@ app.include_router(metadata.router, prefix="/api/v1", tags=["metadata"])
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(CURRENT_DIR, "static")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
+UPLOADS_DIR = "/app/uploads"  # 🆕 Volumen Docker persistente
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+# 🆕 Servir archivos de uploads (avatares, assets) desde volumen Docker
+app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 

@@ -100,7 +100,9 @@
                 {% endif %}
                 
                 <!-- Nombre del Negocio (oculto en mobile) -->
-                <span class="business-name">{{ business.name }}</span>
+                <a href="/webapp?business_id={{ business.id }}">
+                    <span class="business-name">{{ business.name }}</span>
+                </a>
             </div>
             
             <div class="header-right">
@@ -168,7 +170,9 @@
                         {{ business.name[0] }}
                     </div>
                 {% endif %}
-                <span style="font-weight: 600; color: #fff;">{{ business.name }}</span>
+                <a href="/webapp?business_id={{ business.id }}">
+                    <span style="font-weight: 600; color: #fff;">{{ business.name }}</span>
+                </a>
             </div>
             <button class="nav-drawer-close" aria-label="Cerrar menú">
                 <i data-lucide="x"></i>
@@ -191,6 +195,14 @@
             <a href="/webapp/appointments/dashboard/{{ business.id }}" class="sidebar-nav-item">
                 <i data-lucide="calendar"></i>
                 <span>Citas</span>
+            </a>
+            <a href="/webapp/knowledge/dashboard/{{ business_id }}" class="sidebar-nav-item">
+                <i data-lucide="book-open"></i>
+                <span>Documentos</span>
+            </a>
+            <a href="/webapp/business/settings/{{ business_id }}" class="sidebar-nav-item">
+                <i data-lucide="settings"></i>
+                <span>Configuración</span>
             </a>
         </nav>
     </aside>

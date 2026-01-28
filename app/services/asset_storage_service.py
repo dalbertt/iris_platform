@@ -19,7 +19,8 @@ from fastapi import UploadFile, HTTPException
 _logger = logging.getLogger(__name__)
 
 # Configuración de assets
-UPLOAD_DIR = Path("app/static/uploads")
+# 🆕 Usar volumen persistente montado en /app/uploads
+UPLOAD_DIR = Path("/app/uploads")
 MAX_FILE_SIZE_MB = 5  # 5MB máximo
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -229,10 +230,12 @@ class AssetStorageService:
                 thumbnail_filename = f"{asset_type}_thumb_{uuid.uuid4().hex[:8]}.jpg"
                 thumbnail_path = business_dir / thumbnail_filename
                 thumbnail.save(thumbnail_path, optimize=True, quality=85)
-                thumbnail_url = f"/static/uploads/business_{business_id}/{thumbnail_filename}"
+                # 🆕 URL para servir desde /uploads (volumen Docker)
+                thumbnail_url = f"/uploads/business_{business_id}/{thumbnail_filename}"
             
             # URL relativa para servir vía FastAPI
-            url = f"/static/uploads/business_{business_id}/{filename}"
+            # 🆕 URL para servir desde /uploads (volumen Docker)
+            url = f"/uploads/business_{business_id}/{filename}"
             
             _logger.info(f"Asset guardado: {url} ({width}x{height}px)")
             
@@ -264,7 +267,8 @@ class AssetStorageService:
         try:
             # Extraer filename de la URL
             path_parts = Path(url).parts
-            if len(path_parts) < 4 or path_parts[1] != "static" or path_parts[2] != "uploads":
+            # 🆕 Validar nueva estructura de URL: /uploads/business_{id}/{filename}
+            if len(path_parts) < 3 or path_parts[1] != "uploads":
                 raise HTTPException(status_code=400, detail="URL de asset inválida")
             
             filename = path_parts[-1]
