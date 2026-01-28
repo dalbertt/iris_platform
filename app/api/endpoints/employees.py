@@ -23,7 +23,8 @@ from ...services.rag_service import sync_employee_to_rag, remove_employee_from_r
 _logger = logging.getLogger(__name__)
 
 # Configuración para upload de avatars
-UPLOAD_DIR = Path("app/static/uploads/avatars")
+# 🆕 Usar volumen persistente montado en /app/uploads
+UPLOAD_DIR = Path("/app/uploads/avatars")
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
@@ -343,8 +344,8 @@ async def upload_employee_avatar(
             f.write(contents)
         
         # Actualizar URL del avatar en base de datos
-        # URL relativa desde static: /static/uploads/avatars/{business_id}/{filename}
-        avatar_url = f"/static/uploads/avatars/{employee.business_id}/{filename}"
+        # 🆕 URL para servir desde /uploads (volumen Docker)
+        avatar_url = f"/uploads/avatars/{employee.business_id}/{filename}"
         employee.avatar_url = avatar_url
         
         db.commit()

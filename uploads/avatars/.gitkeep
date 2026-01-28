@@ -1,0 +1,6 @@
+# Directorio para avatars de empleados
+# Estructura: {business_id}/{employee_id}_avatar.{ext}
+# Ejemplo: 1/42_avatar.jpg
+#
+# Nota: Los avatars NO se suben a Git (ver .gitignore)
+# Las fotos del negocio en uploads/business_X/ SÍ se suben a Git

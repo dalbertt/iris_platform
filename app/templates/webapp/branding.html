@@ -234,6 +234,12 @@
 </style>
 {% endblock %}
 
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<span>Branding</span>
+{% endblock %}
+
 {% block content %}
 <div class="branding-container">
     <!-- Header -->
@@ -361,14 +367,14 @@
     </section>
 
     <!-- Sección de Colores -->
-    <section class="card branding-section">
+    <!-- <section class="card branding-section">
         <div class="card-header">
             <h2 class="h3">Colores de Marca</h2>
         </div>
         <div class="card-body">
             <form id="colors-form">
                 <div class="color-picker-grid">
-                    <!-- Color Primario -->
+                    
                     <div class="color-picker-item">
                         <label class="form-label">Color Primario</label>
                         <div class="color-preview-wrapper">
@@ -395,7 +401,7 @@
                         </div>
                     </div>
 
-                    <!-- Color Secundario -->
+                    
                     <div class="color-picker-item">
                         <label class="form-label">Color Secundario</label>
                         <div class="color-preview-wrapper">
@@ -422,7 +428,7 @@
                         </div>
                     </div>
 
-                    <!-- Color de Acento -->
+                    
                     <div class="color-picker-item">
                         <label class="form-label">Color de Acento</label>
                         <div class="color-preview-wrapper">
@@ -461,7 +467,7 @@
                 </div>
             </form>
         </div>
-    </section>
+    </section> -->
 </div>
 
 <!-- Loading Overlay -->
@@ -483,6 +489,11 @@ const businessId = {{ business.id }};
     }
 });
 
+// ════════════════════════════════════════════════════════════════
+// 🔇 COMENTADO: Color pickers (no integrado con CSS variables)
+// Descomentar cuando se implemente integración real en Fase 3
+// ════════════════════════════════════════════════════════════════
+/*
 // Sincronizar color pickers con inputs de texto
 ['primary', 'secondary', 'accent'].forEach(color => {
     const picker = document.getElementById(`${color}-picker`);
@@ -504,6 +515,7 @@ const businessId = {{ business.id }};
     
     input.addEventListener('click', () => picker.click());
 });
+*/
 
 // Upload de assets
 async function uploadAsset(type, file) {
@@ -608,6 +620,11 @@ function updateAssetPreview(type, url) {
     setTimeout(() => location.reload(), 1000);
 }
 
+// ════════════════════════════════════════════════════════════════
+// 🔇 COMENTADO: Guardar colores y reset (no integrado con CSS)
+// Descomentar cuando se implemente integración real en Fase 3
+// ════════════════════════════════════════════════════════════════
+/*
 // Guardar colores
 document.getElementById('colors-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -658,6 +675,7 @@ function resetColors() {
     document.getElementById('secondary-preview').style.backgroundColor = '#5B68DB';
     document.getElementById('accent-preview').style.backgroundColor = '#38A8D3';
 }
+*/
 
 // Loading overlay
 function showLoading() {

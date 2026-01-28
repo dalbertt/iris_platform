@@ -1,0 +1,8 @@
+# Ignorar todas las imágenes de avatars (contenido generado por usuarios)
+*.jpg
+*.jpeg
+*.png
+*.webp
+
+# Excepto el archivo .gitkeep para mantener la estructura
+!.gitkeep

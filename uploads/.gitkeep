@@ -1,0 +1,3 @@
+# Este directorio contiene los assets subidos por los negocios
+# Estructura: business_{id}/logo*.*, banner*.*, favicon*.*
+# NO incluir archivos reales en git (solo .gitkeep)
