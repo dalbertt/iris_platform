@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_database
 from app.models import Business, Product
 from app.models.business_user import BusinessUser, BusinessRole
+from app.models.employee import Employee
 from app.api.dependencies.auth import get_current_user_webapp, BusinessAccessDep
 import os
 import logging
@@ -83,6 +84,7 @@ async def get_dashboard(
             for business in all_businesses:
                 # Obtener estadísticas adicionales
                 product_count = db.query(Product).filter(Product.business_id == business.id).count()
+                employee_count = db.query(Employee).filter(Employee.business_id == business.id).count()
                 service_count = db.query(Service).filter(Service.business_id == business.id).count()
                 appointment_count = db.query(Appointment).filter(Appointment.business_id == business.id).count()
                 
@@ -91,7 +93,8 @@ async def get_dashboard(
                     'role': 'PLATFORM_ADMIN',  # Rol especial para platform admins
                     'product_count': product_count,
                     'service_count': service_count,
-                    'appointment_count': appointment_count
+                    'appointment_count': appointment_count,
+                    'employee_count': employee_count
                 })
         else:
             # Usuario regular: solo su negocio asignado
@@ -101,6 +104,7 @@ async def get_dashboard(
             if business:
                 # Obtener estadísticas adicionales
                 product_count = db.query(Product).filter(Product.business_id == business.id).count()
+                employee_count = db.query(Employee).filter(Employee.business_id == business.id).count()
                 service_count = db.query(Service).filter(Service.business_id == business.id).count()
                 appointment_count = db.query(Appointment).filter(Appointment.business_id == business.id).count()
                 
@@ -108,6 +112,7 @@ async def get_dashboard(
                     'business': business,
                     'role': current_user.role.value,  # Su rol específico en el negocio
                     'product_count': product_count,
+                    'employee_count': employee_count,
                     'service_count': service_count,
                     'appointment_count': appointment_count
                 })

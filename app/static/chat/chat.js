@@ -73,6 +73,7 @@
     
     /**
      * Formatea timestamp a hora local
+     * El backend ya envía timestamps en zona horaria de Cuba
      */
     function formatTime(date = new Date()) {
         const hours = date.getHours().toString().padStart(2, '0');

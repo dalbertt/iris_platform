@@ -58,13 +58,14 @@ class ConversationContextService:
     
     # ==================== GESTIÓN DE CONTEXTO CONVERSACIONAL ====================
     
-    def get_context(self, chat_id: int) -> List[Dict]:
+    def get_context(self, chat_id: int, messages_count: int = MAX_CONTEXT_MESSAGES) -> List[Dict]:
         """
         Obtiene el contexto conversacional de un chat
         Args:
             chat_id: ID del chat de Telegram
+            messages_count: Número máximo de mensajes a recuperar. si es negativo, recupera todos.
         Returns:
-            Lista de mensajes (dict con 'role' y 'content'), limitada a MAX_CONTEXT_MESSAGES
+            Lista de mensajes (dict con 'role' y 'content'), limitada a messages_count
         """
         if not self.redis_client:
             _logger.warning("Redis no disponible, retornando contexto vacío")
@@ -76,8 +77,12 @@ class ConversationContextService:
             
             if context_json:
                 context = json.loads(context_json)
+                if messages_count < 0:
+                    _logger.debug(f"Contexto recuperado para {chat_id}: {len(context)} mensajes (sin límite)")
+                    return context
+                
                 # Limitar a últimos N mensajes
-                limited_context = context[-self.MAX_CONTEXT_MESSAGES:] if len(context) > self.MAX_CONTEXT_MESSAGES else context
+                limited_context = context[-messages_count:] if len(context) > messages_count else context
                 _logger.debug(f"Contexto recuperado para {chat_id}: {len(limited_context)} mensajes")
                 return limited_context
             
@@ -91,12 +96,14 @@ class ConversationContextService:
             _logger.error(f"Error obteniendo contexto para {chat_id}: {e}")
             return []
     
-    def save_context(self, chat_id: int, context: List[Dict]) -> bool:
+    def save_context(self, chat_id: int, context: List[Dict], max_messages: int = None) -> bool:
         """
         Guarda el contexto conversacional con TTL
         Args:
             chat_id: ID del chat de Telegram
             context: Lista de mensajes a guardar
+            max_messages: Límite máximo de mensajes. Si es None, usa MAX_CONTEXT_MESSAGES.
+                         Si es negativo, no aplica límite (guarda todos).
         Returns:
             True si se guardó exitosamente, False en caso contrario
         """
@@ -105,8 +112,16 @@ class ConversationContextService:
             return False
         
         try:
-            # Limitar tamaño antes de guardar
-            limited_context = context[-self.MAX_CONTEXT_MESSAGES:] if len(context) > self.MAX_CONTEXT_MESSAGES else context
+            # Determinar límite a aplicar
+            if max_messages is None:
+                max_messages = self.MAX_CONTEXT_MESSAGES
+            
+            # Limitar tamaño antes de guardar (si max_messages >= 0)
+            if max_messages < 0:
+                # Sin límite - guardar todos los mensajes
+                limited_context = context
+            else:
+                limited_context = context[-max_messages:] if len(context) > max_messages else context
             
             key = f"conversation_context:{chat_id}"
             self.redis_client.set(
@@ -115,7 +130,8 @@ class ConversationContextService:
                 ex=timedelta(hours=self.CONTEXT_TTL_HOURS)
             )
             
-            _logger.debug(f"Contexto guardado para {chat_id}: {len(limited_context)} mensajes")
+            limit_info = "sin límite" if max_messages < 0 else f"límite: {max_messages}"
+            _logger.debug(f"Contexto guardado para {chat_id}: {len(limited_context)} mensajes ({limit_info})")
             return True
             
         except Exception as e:
