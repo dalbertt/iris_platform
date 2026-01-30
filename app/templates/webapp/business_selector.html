@@ -269,14 +269,14 @@
             </div>
             
             <h3 class="business-name">{{ business_data.business.name }}</h3>
-            <p class="business-description">
+            <!-- <p class="business-description">
                 {{ business_data.business.description or "Sin descripción" }}
-            </p>
+            </p> -->
             
             <div class="business-stats">
                 <div class="stat">
-                    <span class="stat-number">{{ business_data.product_count or 0 }}</span>
-                    <span class="stat-label">Productos</span>
+                    <span class="stat-number">{{ business_data.employee_count or 0 }}</span>
+                    <span class="stat-label">Empleados</span>
                 </div>
                 <div class="stat">
                     <span class="stat-number">{{ business_data.service_count or 0 }}</span>

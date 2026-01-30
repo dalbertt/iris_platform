@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from datetime import datetime
+from zoneinfo import ZoneInfo
 import logging
 import json
 import time
@@ -34,6 +35,9 @@ from app.services.rag_service import rag_service
 from app.services.unified_conversation_with_tools import unified_conversation_with_tools
 
 _logger = logging.getLogger(__name__)
+
+# Zona horaria de La Habana, Cuba (UTC-5/UTC-4 con horario de verano)
+HAVANA_TZ = ZoneInfo("America/Havana")
 
 router = APIRouter()
 
@@ -213,26 +217,32 @@ async def send_chat_message(
         # Usar prefijo "webapp_" para diferenciar de sesiones de Telegram
         chat_id = f"webapp_{message_data.session_id}_{message_data.business_id}"
         
-        context = conversation_context_service.get_context(chat_id)
+        # Recuperar TODO el historial de Redis (sin límite)
+        full_context = conversation_context_service.get_context(chat_id, -1)
         
         _logger.info(
             f"[WebChat] Mensaje recibido de sesión {message_data.session_id[:10]}... "
-            f"para negocio '{business.name}' (contexto: {len(context)} mensajes)"
+            f"para negocio '{business.name}' (historial completo: {len(full_context)} mensajes)"
         )
         
-        # Agregar mensaje del usuario al contexto
-        context.append({
+        # Agregar mensaje del usuario al historial completo
+        current_timestamp = time.time()
+        full_context.append({
             "role": "user",
             "content": message_data.message,
-            "timestamp": time.time()
+            "timestamp": current_timestamp
         })
         
-        # Formatear contexto para el modelo
+        # Para el LLM: usar solo últimos 15 mensajes (balance entre contexto y eficiencia)
+        MAX_MESSAGES_FOR_LLM = 15
+        llm_context = full_context[-MAX_MESSAGES_FOR_LLM:] if len(full_context) > MAX_MESSAGES_FOR_LLM else full_context
+        
+        # Formatear contexto limitado para el modelo
         user_message = message_data.message
         
-        if len(context) > 1:
-            conversation_context = f"Conversación continua del chat web.\n\nHistorial reciente:\n"
-            for msg in context[:-1]:
+        if len(llm_context) > 1:
+            conversation_context = f"Conversación continua del chat web.\n\nHistorial reciente (últimos {len(llm_context)-1} mensajes):\n"
+            for msg in llm_context[:-1]:
                 role = "Cliente" if msg["role"] == "user" else "Asistente"
                 conversation_context += f"{role}: {msg['content']}\n"
             conversation_context += f"\nNueva consulta del cliente: {user_message}"
@@ -245,7 +255,7 @@ async def send_chat_message(
         
         intent_analysis = await intent_analyzer.analyze_light(
             user_message=user_message,
-            conversation_context=context[-3:] if len(context) > 1 else []
+            conversation_context=llm_context[-3:] if len(llm_context) > 1 else []
         )
         
         _logger.info(f"[WebChat] Intención detectada: {intent_analysis.intention}")
@@ -312,13 +322,21 @@ async def send_chat_message(
         # PASO 7: GUARDAR RESPUESTA EN CONTEXTO
         # ═══════════════════════════════════════════════════════════════
         
-        context.append({
+        # Guardar respuesta del asistente en el historial completo
+        assistant_timestamp = time.time()
+        full_context.append({
             "role": "assistant",
             "content": plain_response,
-            "timestamp": time.time()
+            "timestamp": assistant_timestamp
         })
         
-        conversation_context_service.save_context(chat_id, context)
+        # Guardar TODO el historial sin límite (para UI completa)
+        conversation_context_service.save_context(chat_id, full_context, max_messages=-1)
+        
+        _logger.debug(
+            f"[WebChat] Historial guardado: {len(full_context)} mensajes totales "
+            f"(LLM procesó últimos {len(llm_context)} mensajes)"
+        )
         
         _logger.info(
             f"[WebChat] Respuesta enviada a sesión {message_data.session_id[:10]}... "
@@ -332,9 +350,12 @@ async def send_chat_message(
         # Generar message_id único
         message_id = f"msg_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
         
+        # Retornar timestamp en zona horaria de Cuba
+        havana_time = datetime.fromtimestamp(assistant_timestamp, tz=HAVANA_TZ)
+        
         return ChatMessageResponse(
             response=plain_response,
-            timestamp=datetime.now(),
+            timestamp=havana_time,
             message_id=message_id,
             conversation_ended=False
         )
@@ -371,16 +392,20 @@ async def get_chat_history(
         
         # Obtener contexto de Redis
         chat_id = f"webapp_{session_id}_{business_id}"
-        context = conversation_context_service.get_context(chat_id)
+        context = conversation_context_service.get_context(chat_id, -1)  # Recuperar todos los mensajes
         
-        # Convertir a formato ChatMessage
+        # Convertir a formato ChatMessage con zona horaria de Cuba
         messages = []
         for msg in context:
             role = MessageRole.USER if msg["role"] == "user" else MessageRole.ASSISTANT
+            # Convertir timestamp Unix a datetime con zona horaria de Cuba
+            msg_timestamp = msg.get("timestamp", time.time())
+            havana_time = datetime.fromtimestamp(msg_timestamp, tz=HAVANA_TZ)
+            
             messages.append(ChatMessage(
                 role=role,
                 content=msg["content"],
-                timestamp=datetime.fromtimestamp(msg.get("timestamp", time.time())),
+                timestamp=havana_time,
                 message_id=None
             ))
         
