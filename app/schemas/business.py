@@ -6,6 +6,7 @@ from ..models.business import BusinessStatus, BusinessType
 
 class BusinessBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
+    slug: Optional[str] = Field(None, min_length=3, max_length=100, pattern=r'^[a-z0-9]+$')
     description: Optional[str] = None
     business_type: BusinessType
     email: EmailStr
@@ -28,6 +29,7 @@ class BusinessCreate(BusinessBase):
 
 class BusinessUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
+    slug: Optional[str] = Field(None, min_length=3, max_length=100, pattern=r'^[a-z0-9]+$')
     description: Optional[str] = None
     business_type: Optional[BusinessType] = None
     email: Optional[EmailStr] = None
@@ -60,6 +62,7 @@ class BusinessUpdate(BaseModel):
 class BusinessInDB(BaseModel):
     id: int
     name: str
+    slug: str
     description: Optional[str] = None
     business_type: BusinessType
     status: BusinessStatus

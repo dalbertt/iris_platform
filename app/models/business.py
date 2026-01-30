@@ -21,6 +21,7 @@ class Business(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False, index=True)
+    slug = Column(String(100), unique=True, nullable=False, index=True)  # URL-friendly identifier
     description = Column(Text)
     business_type = Column(Enum(BusinessType), nullable=False)
     status = Column(Enum(BusinessStatus), default=BusinessStatus.ACTIVE)

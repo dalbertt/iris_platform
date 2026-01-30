@@ -93,32 +93,32 @@ def markdown_to_plain_text(text: str) -> str:
 
 # ==================== ENDPOINTS ====================
 
-@router.get("/chat/{business_id}", response_class=HTMLResponse)
+@router.get("/chat/{business_slug}", response_class=HTMLResponse)
 async def render_chat_interface(
-    business_id: int,
+    business_slug: str,
     request: Request,
     db: Session = Depends(get_database)
 ):
     """
     Renderiza la interfaz de chat para un negocio específico.
-    URL: /chat/{business_id}
+    URL: /chat/{business_slug} (ej: /chat/salonodalis)
     
     Esta es la página principal que los usuarios abren desde Instagram/Facebook.
     """
     try:
-        # Verificar que el negocio existe
+        # Verificar que el negocio existe por slug
         business = db.query(Business).filter(
-            Business.id == business_id
+            Business.slug == business_slug
         ).first()
         
         if not business:
-            _logger.warning(f"[WebChat] Intento de acceso a negocio inexistente: {business_id}")
+            _logger.warning(f"[WebChat] Intento de acceso a negocio inexistente: {business_slug}")
             return templates.TemplateResponse(
                 "error.html",
                 {
                     "request": request,
                     "error_title": "Negocio no encontrado",
-                    "error_message": f"El negocio con ID {business_id} no existe o no está disponible."
+                    "error_message": f"El negocio '{business_slug}' no existe o no está disponible."
                 },
                 status_code=404
             )
@@ -140,13 +140,14 @@ async def render_chat_interface(
             "request": request,
             "business": business,
             "business_id": business.id,
+            "business_slug": business.slug,
             "business_name": business.name,
             "business_description": business.description or "",
             "welcome_message": business.welcome_message or "¡Hola! ¿En qué puedo ayudarte?",
             "business_type": business.business_type.value if business.business_type else "service",
         }
         
-        _logger.info(f"[WebChat] Renderizando interfaz para negocio '{business.name}' (ID: {business_id})")
+        _logger.info(f"[WebChat] Renderizando interfaz para negocio '{business.name}' (slug: {business.slug}, ID: {business.id})")
         
         return templates.TemplateResponse(
             "chat/chat_wrapper.html",
@@ -154,7 +155,7 @@ async def render_chat_interface(
         )
         
     except Exception as e:
-        _logger.error(f"[WebChat] Error renderizando chat para business {business_id}: {e}", exc_info=True)
+        _logger.error(f"[WebChat] Error renderizando chat para business {business_slug}: {e}", exc_info=True)
         return templates.TemplateResponse(
             "error.html",
             {
