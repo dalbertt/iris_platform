@@ -2,6 +2,7 @@ import asyncio
 from app.services.rag_service import remove_business_from_rag, sync_business_to_rag
 from app.services.telegram_bot_manager import TelegramBotManager, active_polling_tasks, active_bots
 from app.services.telegram_service import start_single_bot
+from app.api.utils.slug_utils import generate_slug, ensure_unique_slug
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
@@ -18,7 +19,13 @@ class BusinessService:
     async def create_business(db: Session, business_data: BusinessCreate) -> Business:
         """Crear un nuevo negocio"""
         try:
-            db_business = Business(**business_data.dict())
+            # Generar slug automáticamente si no se proporciona
+            business_dict = business_data.dict()
+            if 'slug' not in business_dict or not business_dict.get('slug'):
+                base_slug = generate_slug(business_dict['name'])
+                business_dict['slug'] = ensure_unique_slug(base_slug, None, db)
+            
+            db_business = Business(**business_dict)
             db.add(db_business)
             db.commit()
             db.refresh(db_business)
@@ -51,6 +58,11 @@ class BusinessService:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Ya existe un negocio con este token de bot"
                 )
+            elif "slug" in str(e.orig):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Ya existe un negocio con esta URL"
+                )
             else:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -61,6 +73,11 @@ class BusinessService:
     def get_business_by_id(db: Session, business_id: int) -> Optional[Business]:
         """Obtener negocio por ID"""
         return db.query(Business).filter(Business.id == business_id).first()
+    
+    @staticmethod
+    def get_business_by_slug(db: Session, slug: str) -> Optional[Business]:
+        """Obtener negocio por slug"""
+        return db.query(Business).filter(Business.slug == slug).first()
     
     @staticmethod
     def get_business_by_email(db: Session, email: str) -> Optional[Business]:
@@ -80,6 +97,11 @@ class BusinessService:
             return None
         
         update_data = business_data.dict(exclude_unset=True)
+        
+        # Si se actualiza el nombre y no el slug, regenerar slug
+        if 'name' in update_data and 'slug' not in update_data:
+            base_slug = generate_slug(update_data['name'])
+            update_data['slug'] = ensure_unique_slug(base_slug, business_id, db)
         
         # Guardar valores anteriores para comparación
         old_token = db_business.telegram_bot_token

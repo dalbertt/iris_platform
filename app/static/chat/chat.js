@@ -10,6 +10,7 @@
     // ==================== CONFIGURACIÓN ====================
     const config = {
         businessId: window.CHAT_CONFIG?.businessId || 1,
+        businessSlug: window.CHAT_CONFIG?.businessSlug || '',
         businessName: window.CHAT_CONFIG?.businessName || 'Negocio',
         apiBaseUrl: window.CHAT_CONFIG?.apiBaseUrl || '/api/v1/chat',
         maxRetries: 3,
@@ -496,6 +497,7 @@
         console.log('[Chat] Aplicación inicializada correctamente');
         console.log('[Chat] Session ID:', state.sessionId);
         console.log('[Chat] Business ID:', config.businessId);
+        console.log('[Chat] Business Slug:', config.businessSlug);
     }
 
     // ==================== INICIO ====================
