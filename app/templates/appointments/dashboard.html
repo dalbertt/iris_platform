@@ -44,6 +44,11 @@
     align-items: start;
 }
 
+.list-view-actions {
+    display: flex;
+    gap: var(--space-sm);
+}
+
 /* ===== FILTER SECTION ===== */
 .filter-grid {
     display: grid;
@@ -346,6 +351,15 @@
     .sidebar {
         position: static;
     }
+
+    .list-view-actions {
+        flex-direction: row;
+        gap: var(--space-sm);
+    }
+    
+    .list-view-actions .btn {
+        flex: 1;
+    }
 }
 
 @media (max-width: 767px) {
@@ -359,6 +373,16 @@
         flex-direction: column;
         align-items: stretch;
         gap: var(--space-sm);
+    }
+
+    .list-view-actions {
+        flex-direction: column;
+        gap: var(--space-sm);
+    }
+    
+    .list-view-actions .btn {
+        width: 100%;
+        justify-content: center;
     }
     
     .filter-section {
@@ -481,10 +505,16 @@
                         <i data-lucide="list"></i>
                         Lista de Citas
                     </h2>
-                    <button class="btn btn-primary" onclick="openNewAppointmentModal()">
-                        <i data-lucide="plus-circle"></i>
-                        Nueva Cita
-                    </button>
+                    <div class="list-view-actions">
+                        <button class="btn btn-secondary" onclick="window.location.href='/webapp/appointments/calendar/{{ business_id }}'">
+                            <i data-lucide="calendar"></i>
+                            Calendario
+                        </button>
+                        <button class="btn btn-primary" onclick="openNewAppointmentModal()">
+                            <i data-lucide="plus-circle"></i>
+                            Nueva Cita
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Filter Section -->
