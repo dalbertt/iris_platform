@@ -139,6 +139,18 @@
                             <i data-lucide="palette" style="width: 16px; height: 16px;"></i>
                             <span>Branding</span>
                         </a>
+                        {% if user.is_platform_admin() %}
+                        <button onclick="openInviteUserModal()" class="user-dropdown-item" type="button" style="width: 100%; text-align: left; background: none; border: none; cursor: pointer; font-family: inherit; font-size: inherit;">
+                            <i data-lucide="user-plus" style="width: 16px; height: 16px;"></i>
+                            <span>Invitar Usuario</span>
+                        </button>
+                        {% endif %}
+                        {% if user.is_platform_admin() %}
+                        <a href="/webapp/dashboard" class="user-dropdown-item">
+                            <i data-lucide="shuffle" style="width: 16px; height: 16px;"></i>
+                            <span>Selector</span>
+                        </a>
+                        {% endif %}
                         <a href="/api/v1/auth/logout" class="user-dropdown-item danger">
                             <i data-lucide="log-out" style="width: 16px; height: 16px;"></i>
                             <span>Cerrar Sesión</span>
@@ -212,12 +224,294 @@
         {% block content %}{% endblock %}
     </div>
     
+    <!-- Modal de Invitación de Usuario (solo para Platform Admins) -->
+    {% if user and user.is_platform_admin() %}
+    <div id="inviteUserModal" class="modal-overlay">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <i data-lucide="user-plus"></i>
+                    Invitar Usuario{% if business and business.id %} a {{ business.name }}{% endif %}
+                </h2>
+                <button class="modal-close" onclick="closeInviteUserModal()" type="button">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            
+            <form id="inviteUserForm" onsubmit="handleCreateInvitation(event)">
+                <div class="modal-body">
+                    {% if business and business.id %}
+                    <p style="color: var(--color-gray-600); margin-bottom: var(--space-lg);">
+                        Crea un enlace de invitación único para agregar usuarios a este negocio.
+                    </p>
+                    {% else %}
+                    <p style="color: var(--color-gray-600); margin-bottom: var(--space-lg);">
+                        Selecciona un negocio primero para crear invitaciones.
+                    </p>
+                    <div style="padding: var(--space-lg); background: #fef3c7; border: 1px solid #fbbf24; border-radius: var(--radius-md); color: #92400e;">
+                        <strong>⚠️ Acción requerida:</strong> Selecciona un negocio desde el dashboard para poder crear invitaciones.
+                    </div>
+                    {% endif %}
+
+                    {% if business and business.id %}
+                    <div class="form-group">
+                        <label for="invite_role" class="form-label required">Rol del Usuario</label>
+                        <select id="invite_role" name="role" class="form-input" required>
+                            <option value="">Selecciona un rol</option>
+                            <option value="OWNER">Owner - Acceso total al negocio</option>
+                            <option value="ADMIN">Admin - Gestión completa del negocio</option>
+                            <option value="EMPLOYEE">Employee - Acceso limitado</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="invite_email" class="form-label">Email Específico (opcional)</label>
+                        <input 
+                            type="email" 
+                            id="invite_email" 
+                            name="email" 
+                            class="form-input"
+                            placeholder="usuario@gmail.com">
+                        <small class="form-hint">Deja vacío para que cualquier usuario con el enlace pueda unirse</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="invite_expires" class="form-label">Días hasta expiración</label>
+                        <input 
+                            type="number" 
+                            id="invite_expires" 
+                            name="expires_in_days" 
+                            class="form-input"
+                            value="7"
+                            min="1"
+                            max="365"
+                            required>
+                        <small class="form-hint">El enlace expirará después de este número de días</small>
+                    </div>
+                    {% endif %}
+
+                    <!-- Resultado de la invitación -->
+                    <div id="invitationResult" style="display: none; margin-top: var(--space-lg);">
+                        <div style="padding: var(--space-lg); border-radius: var(--radius-md); background: #f0fdf4; border: 1px solid #86efac;">
+                            <h4 style="color: #166534; font-weight: 600; margin-bottom: var(--space-sm); display: flex; align-items: center; gap: var(--space-xs);">
+                                <i data-lucide="check-circle" style="width: 20px; height: 20px;"></i>
+                                Invitación Creada Exitosamente
+                            </h4>
+                            <p style="color: #15803d; font-size: var(--font-size-sm); margin-bottom: var(--space-md);">
+                                Copia este enlace y compártelo con el usuario:
+                            </p>
+                            <div style="position: relative;">
+                                <input 
+                                    type="text" 
+                                    id="invitationLink" 
+                                    class="form-input" 
+                                    readonly 
+                                    style="padding-right: 100px; font-family: monospace; font-size: var(--font-size-sm);">
+                                <button 
+                                    type="button" 
+                                    onclick="copyInvitationLink()" 
+                                    class="btn btn-primary" 
+                                    style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 0.5rem 1rem; font-size: var(--font-size-sm);">
+                                    <i data-lucide="copy" style="width: 14px; height: 14px;"></i>
+                                    Copiar
+                                </button>
+                            </div>
+                            <div id="invitationDetails" style="margin-top: var(--space-md); padding: var(--space-md); background: white; border-radius: var(--radius-sm); font-size: var(--font-size-sm);">
+                                <!-- Detalles se llenarán con JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="inviteFormError" style="display: none; margin-top: var(--space-md); padding: var(--space-md); background: #fee; border: 1px solid #fcc; border-radius: var(--radius-md); color: #c33;"></div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ghost" onclick="closeInviteUserModal()">
+                        {% if business and business.id %}Cancelar{% else %}Cerrar{% endif %}
+                    </button>
+                    {% if business and business.id %}
+                    <button type="submit" class="btn btn-primary" id="inviteSubmitBtn">
+                        <i data-lucide="send"></i>
+                        Crear Invitación
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    
     <!-- Inicializar Lucide Icons -->
     <script>
         // Inicializar todos los iconos de Lucide
         if (typeof lucide !== 'undefined') {
             lucide.createIcons();
         }
+        
+        // ===== FUNCIONES PARA MODAL DE INVITACIÓN =====
+        {% if user and user.is_platform_admin() %}
+        function openInviteUserModal() {
+            const modal = document.getElementById('inviteUserModal');
+            modal.classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+            // Reinicializar iconos
+            setTimeout(() => {
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+            }, 100);
+        }
+
+        function closeInviteUserModal() {
+            const modal = document.getElementById('inviteUserModal');
+            modal.classList.remove('is-open');
+            document.body.style.overflow = '';
+            // Limpiar formulario
+            document.getElementById('inviteUserForm').reset();
+            document.getElementById('inviteFormError').style.display = 'none';
+            document.getElementById('invitationResult').style.display = 'none';
+            // Mostrar campos del formulario nuevamente
+            document.querySelectorAll('#inviteUserForm .form-group').forEach(group => {
+                group.style.display = '';
+            });
+            document.getElementById('inviteSubmitBtn').style.display = '';
+        }
+
+        async function handleCreateInvitation(event) {
+            event.preventDefault();
+            
+            const submitBtn = document.getElementById('inviteSubmitBtn');
+            const formError = document.getElementById('inviteFormError');
+            const resultDiv = document.getElementById('invitationResult');
+            
+            // Limpiar mensajes previos
+            formError.style.display = 'none';
+            resultDiv.style.display = 'none';
+            
+            // Validar que hay business_id
+            {% if business and business.id %}
+            const businessId = {{ business.id }};
+            {% else %}
+            formError.textContent = 'Debes seleccionar un negocio primero para crear invitaciones.';
+            formError.style.display = 'block';
+            return;
+            {% endif %}
+            
+            // Deshabilitar botón
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i data-lucide="loader"></i> Creando...';
+            
+            try {
+                const formData = new FormData(event.target);
+                const data = {
+                    business_id: businessId,
+                    role: formData.get('role'),
+                    email: formData.get('email') || null,
+                    expires_in_days: parseInt(formData.get('expires_in_days'))
+                };
+                
+                const response = await fetch('/api/v1/admin/create-invite', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    // Mostrar resultado
+                    document.getElementById('invitationLink').value = result.invitation_link;
+                    
+                    // Llenar detalles
+                    const detailsHTML = `
+                        <div style="display: grid; gap: 0.5rem;">
+                            <div><strong>Rol:</strong> ${result.role}</div>
+                            <div><strong>Expira:</strong> ${new Date(result.expires_at).toLocaleDateString('es-MX', { 
+                                year: 'numeric', 
+                                month: 'long', 
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            })}</div>
+                            ${result.email ? `<div><strong>Email específico:</strong> ${result.email}</div>` : '<div><strong>Acceso:</strong> Cualquier usuario con el enlace</div>'}
+                        </div>
+                    `;
+                    document.getElementById('invitationDetails').innerHTML = detailsHTML;
+                    
+                    resultDiv.style.display = 'block';
+                    
+                    // Ocultar formulario
+                    event.target.querySelectorAll('.form-group').forEach(group => {
+                        group.style.display = 'none';
+                    });
+                    submitBtn.style.display = 'none';
+                    
+                    // Reinicializar iconos
+                    if (typeof lucide !== 'undefined') {
+                        lucide.createIcons();
+                    }
+                } else {
+                    formError.textContent = result.detail || 'Error al crear la invitación';
+                    formError.style.display = 'block';
+                    
+                    // Rehabilitar botón
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i data-lucide="send"></i> Crear Invitación';
+                    lucide.createIcons();
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                formError.textContent = 'Error de conexión. Por favor intenta de nuevo.';
+                formError.style.display = 'block';
+                
+                // Rehabilitar botón
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i data-lucide="send"></i> Crear Invitación';
+                lucide.createIcons();
+            }
+        }
+
+        function copyInvitationLink() {
+            const linkInput = document.getElementById('invitationLink');
+            linkInput.select();
+            linkInput.setSelectionRange(0, 99999); // Para móviles
+            
+            navigator.clipboard.writeText(linkInput.value).then(() => {
+                // Cambiar temporalmente el texto del botón
+                const copyBtn = event.target.closest('button');
+                const originalHTML = copyBtn.innerHTML;
+                copyBtn.innerHTML = '<i data-lucide="check"></i> Copiado!';
+                lucide.createIcons();
+                
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalHTML;
+                    lucide.createIcons();
+                }, 2000);
+            }).catch(err => {
+                console.error('Error al copiar:', err);
+                alert('No se pudo copiar automáticamente. Por favor copia el enlace manualmente.');
+            });
+        }
+
+        // Cerrar modal con ESC
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('inviteUserModal');
+                if (modal && modal.classList.contains('is-open')) {
+                    closeInviteUserModal();
+                }
+            }
+        });
+
+        // Cerrar modal al hacer clic fuera
+        document.getElementById('inviteUserModal')?.addEventListener('click', function(event) {
+            if (event.target === this) {
+                closeInviteUserModal();
+            }
+        });
+        {% endif %}
     </script>
     
     {% block scripts %}{% endblock %}
