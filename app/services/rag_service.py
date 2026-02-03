@@ -233,11 +233,14 @@ class RAGService:
     
     def _create_service_document(self, service) -> str:
         """Convierte un servicio de SQL a texto para embeddings optimizado para RAG"""
+        # Usar category_name (catálogo centralizado) en lugar de enum deprecado
+        category_display = service.category_name or "Servicios Generales"
+        
         doc_sections = [
             f"🔧 SERVICIO: {service.name}",
             f"💰 Precio: ${service.price}",
             f"⏱️ Duración: {service.duration_formatted}",
-            f"📂 Categoría: {service.category.value.title()}",
+            f"📂 Categoría: {category_display}",
             f"👥 Tipo: {service.service_type.value.title()}",
             f"📊 Estado: {service.status.value.title()}"
         ]
