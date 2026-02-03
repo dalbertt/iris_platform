@@ -32,7 +32,7 @@ class ServiceBase(BaseModel):
     description: Optional[str] = None
     duration_minutes: int = Field(..., gt=0, description="Duración del servicio en minutos")
     price: Decimal = Field(..., ge=0, description="Precio del servicio")
-    category: ServiceCategory
+    category: Optional[ServiceCategory] = None  # 🆕 Opcional - se infiere automáticamente desde category_name
     service_type: ServiceType = ServiceType.INDIVIDUAL
     status: ServiceStatus = ServiceStatus.ACTIVE
     

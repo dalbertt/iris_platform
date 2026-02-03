@@ -15,6 +15,7 @@ from app.api.utils.service_validators import (
     validate_service_name_uniqueness,
     validate_bulk_operation_limits,
     normalize_category_name,
+    infer_category_name_from_service_name,
     ServiceValidationError
 )
 import logging
@@ -48,8 +49,11 @@ def create_service(
         # Validar unicidad del nombre
         validate_service_name_uniqueness(service_in.name, service_in.business_id, db)
         
-        # 🆕 Normalizar categoría si está presente
+        # 🆕 Normalizar categoría si está presente, sino inferir desde nombre
         normalized_category_name = normalize_category_name(service_in.category_name)
+        if not normalized_category_name:
+            normalized_category_name = infer_category_name_from_service_name(service_in.name)
+            _logger.info(f"Categoría inferida desde nombre: '{normalized_category_name}'")
         
         # Crear el servicio
         service = Service(
@@ -57,7 +61,7 @@ def create_service(
             description=service_in.description,
             duration_minutes=service_in.duration_minutes,
             price=service_in.price,
-            category=service_in.category,
+            # category (enum) está DEPRECADO - solo se usa category_name
             service_type=service_in.service_type,
             status=service_in.status,
             is_available_online=service_in.is_available_online,
@@ -116,7 +120,7 @@ def list_services(
     page: int = Query(1, ge=1, description="Número de página"),
     per_page: int = Query(10, ge=1, le=100, description="Servicios por página"),
     status: Optional[ServiceStatus] = Query(None, description="Filtrar por estado"),
-    category: Optional[ServiceCategory] = Query(None, description="Filtrar por categoría"),
+    category_name: Optional[str] = Query(None, description="Filtrar por nombre de categoría"),
     service_type: Optional[ServiceType] = Query(None, description="Filtrar por tipo"),
     search: Optional[str] = Query(None, description="Búsqueda en nombre y descripción"),
     featured_only: bool = Query(False, description="Solo servicios destacados"),
@@ -147,8 +151,8 @@ def list_services(
         if status:
             query = query.filter(Service.status == status)
         
-        if category:
-            query = query.filter(Service.category == category)
+        if category_name:
+            query = query.filter(Service.category_name.ilike(f"%{category_name}%"))
             
         if service_type:
             query = query.filter(Service.service_type == service_type)
@@ -260,7 +264,15 @@ def update_service(
         
         # 🆕 Normalizar category_name si se está actualizando
         if "category_name" in update_data:
-            update_data["category_name"] = normalize_category_name(update_data["category_name"])
+            normalized = normalize_category_name(update_data["category_name"])
+            if not normalized and "name" in update_data:
+                # Si se borró category_name, inferir desde el nuevo nombre
+                normalized = infer_category_name_from_service_name(update_data["name"])
+            elif not normalized:
+                # Si se borró category_name, inferir desde el nombre actual
+                normalized = infer_category_name_from_service_name(service.name)
+            update_data["category_name"] = normalized
+            # category (enum) está DEPRECADO - no se actualiza automáticamente
         
         # Validar constraints de negocio para los nuevos datos
         if update_data:
@@ -369,50 +381,6 @@ def delete_service(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error interno del servidor al eliminar el servicio"
-        )
-
-@router.get("/categories/{business_id}", response_model=List[str])
-def get_service_categories(
-    business_id: int,
-    db: Session = Depends(get_database)
-):
-    """
-    🆕 Obtener lista de categorías únicas de servicios de un negocio.
-    
-    Útil para:
-    - Autocompletado en formularios de creación/edición
-    - Filtros de categorías en listados
-    - Mantener consistencia en nombres de categorías
-    
-    Returns:
-        List[str]: Lista de categorías únicas ordenadas alfabéticamente
-    """
-    try:
-        _logger.info(f"Obteniendo categorías de servicios para business {business_id}")
-        
-        # Validar business existe y está activo
-        business = validate_business_exists_and_active(business_id, db)
-        
-        # Consultar categorías únicas (solo de servicios activos)
-        categories = db.query(Service.category_name).filter(
-            Service.business_id == business_id,
-            Service.status == ServiceStatus.ACTIVE,
-            Service.category_name.isnot(None)
-        ).distinct().order_by(Service.category_name).all()
-        
-        # Extraer valores de tuplas
-        category_list = [cat[0] for cat in categories]
-        
-        _logger.info(f"Encontradas {len(category_list)} categorías para business {business_id}")
-        return category_list
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        _logger.error(f"Error obteniendo categorías para business {business_id}: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error interno del servidor al obtener categorías"
         )
 
 # ===============================
@@ -587,12 +555,19 @@ def get_service_stats(
         inactive_services = base_query.filter(Service.status == ServiceStatus.INACTIVE).count()
         suspended_services = base_query.filter(Service.status == ServiceStatus.SUSPENDED).count()
         
-        # Conteos por categoría
+        # Conteos por categoría (usando category_name)
         category_counts = {}
-        for category in ServiceCategory:
-            count = base_query.filter(Service.category == category).count()
+        # Agrupar por category_name directamente desde la base de datos
+        category_stats = (
+            db.query(Service.category_name, func.count(Service.id))
+            .filter(Service.business_id == business_id)
+            .filter(Service.category_name.isnot(None))
+            .group_by(Service.category_name)
+            .all()
+        )
+        for category_name, count in category_stats:
             if count > 0:
-                category_counts[category.value] = count
+                category_counts[category_name] = count
         
         # Conteos por tipo
         type_counts = {}

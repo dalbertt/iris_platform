@@ -12,6 +12,55 @@ import logging
 
 _logger = logging.getLogger(__name__)
 
+__all__ = [
+    "validate_business_exists_and_active",
+    "validate_service_ownership",
+    "validate_service_business_constraints",
+    "validate_service_name_uniqueness",
+    "validate_bulk_operation_limits",
+    "normalize_category_name",
+    "infer_category_name_from_service_name",
+    "ServiceValidationError"
+]
+
+
+def infer_category_name_from_service_name(service_name: str) -> str:
+    """
+    Infiere category_name desde el nombre del servicio.
+    Usado como fallback cuando usuario no especifica categoría.
+    
+    Basado en el script de migración add_category_names_to_services.py
+    
+    Args:
+        service_name: Nombre del servicio
+        
+    Returns:
+        str: Categoría inferida
+    """
+    if not service_name:
+        return "Servicios Generales"
+    
+    service_name_lower = service_name.lower()
+    
+    # Mapeo de palabras clave a categorías personalizadas
+    if any(x in service_name_lower for x in ["extensiones", "pestañas", "lashes", "lifting"]):
+        return "Extensiones De Pestañas"
+    elif any(x in service_name_lower for x in ["depilación", "depilacion", "láser", "laser", "cera"]):
+        return "Depilaciones"
+    elif any(x in service_name_lower for x in ["facial", "limpieza", "peeling", "hidratación"]):
+        return "Tratamientos Faciales"
+    elif any(x in service_name_lower for x in ["piercing", "perforación"]):
+        return "Piercings"
+    elif any(x in service_name_lower for x in ["micropigmentación", "micropigmentacion", "cejas", "labios"] and "tatua" in service_name_lower or "pigment" in service_name_lower):
+        return "Micropigmentación"
+    elif any(x in service_name_lower for x in ["manicura", "pedicura", "uñas", "nail"]):
+        return "Manicura Y Pedicura"
+    elif any(x in service_name_lower for x in ["masaje", "relajación", "terapia"] and not "micro" in service_name_lower):
+        return "Masajes"
+    elif any(x in service_name_lower for x in ["corte", "peinado", "cabello", "pelo", "hair"]):
+        return "Peluquería"
+    else:
+        return "Servicios Generales"
 
 def normalize_category_name(category_name: Optional[str]) -> Optional[str]:
     """

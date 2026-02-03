@@ -38,7 +38,8 @@ class Service(Base):
     # Información del servicio
     duration_minutes = Column(Integer, nullable=False)  # Duración en minutos
     price = Column(Numeric(10, 2), nullable=False)
-    category = Column(Enum(ServiceCategory), nullable=False)
+    # ⚠️ DEPRECADO: Usar category_name en su lugar
+    category = Column(Enum(ServiceCategory), nullable=True, default=None)
     service_type = Column(Enum(ServiceType), default=ServiceType.INDIVIDUAL)
     status = Column(Enum(ServiceStatus), default=ServiceStatus.ACTIVE)
     
