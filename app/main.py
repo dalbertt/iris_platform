@@ -13,7 +13,7 @@ from app.api.endpoints import (
     business, business_assets, product_management, service_management, rag_testing, 
     telegram_bot, telegram_webhook, orders, health, webapp, manychat, 
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
-    employees, employee_services, employee_slots, metadata, webapp_chat
+    employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
@@ -83,6 +83,9 @@ app.include_router(webapp_knowledge.router, tags=["webapp_knowledge"])  # Sin pr
 
 # 🆕 Router de metadatos (ENUMs centralizados)
 app.include_router(metadata.router, prefix="/api/v1", tags=["metadata"])
+
+# 🆕 Router de categorías de servicios (catálogo plataforma)
+app.include_router(platform_service_categories.router, prefix="/api/v1")
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(CURRENT_DIR, "static")

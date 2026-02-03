@@ -543,16 +543,7 @@
                         </label>
                         <select id="category-filter" class="form-input" onchange="handleSearch()">
                             <option value="">Todas las categorías</option>
-                            <option value="BEAUTY">Belleza</option>
-                            <option value="HAIR">Peluquería</option>
-                            <option value="CONSULTING">Consultoría</option>
-                            <option value="THERAPY">Terapia</option>
-                            <option value="EDUCATION">Educación</option>
-                            <option value="HEALTH">Salud</option>
-                            <option value="MAINTENANCE">Mantenimiento</option>
-                            <option value="DESIGN">Diseño</option>
-                            <option value="TECHNOLOGY">Tecnología</option>
-                            <option value="OTHER">Otro</option>
+                            <!-- Se llena dinámicamente con categorías existentes -->
                         </select>
                     </div>
                 </div>
@@ -649,20 +640,15 @@
                     
                     <div class="form-row-2">
                         <div class="form-group">
-                            <label class="form-label required">Categoría</label>
-                            <select id="service-category" name="category" class="form-input" required>
-                                <option value="">Seleccionar categoría...</option>
-                                <option value="BEAUTY">Belleza</option>
-                                <option value="HAIR">Peluquería</option>
-                                <option value="CONSULTING">Consultoría</option>
-                                <option value="THERAPY">Terapia</option>
-                                <option value="EDUCATION">Educación</option>
-                                <option value="HEALTH">Salud</option>
-                                <option value="MAINTENANCE">Mantenimiento</option>
-                                <option value="DESIGN">Diseño</option>
-                                <option value="TECHNOLOGY">Tecnología</option>
-                                <option value="OTHER">Otro</option>
+                            <label class="form-label">Categoría</label>
+                            <select 
+                                id="service-category-name" 
+                                name="category_name" 
+                                class="form-input">
+                                <option value="">Generar automáticamente...</option>
+                                <!-- Se llena dinámicamente con categorías del catálogo -->
                             </select>
+                            <p class="form-help">Selecciona una categoría o deja en automático</p>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Tipo de Servicio</label>
@@ -761,12 +747,42 @@ let filteredServices = [];
 // ===== INICIALIZACIÓN =====
 document.addEventListener('DOMContentLoaded', function() {
     loadServices();
+    loadExistingCategories();
     
     // Inicializar iconos Lucide
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
     }
 });
+
+// ===== CARGAR CATEGORÍAS EXISTENTES =====
+async function loadExistingCategories() {
+    try {
+        // 🆕 Cargar desde catálogo centralizado de la plataforma
+        const response = await fetch(`/api/v1/platform/service-categories/`);
+        if (response.ok) {
+            const categories = await response.json();
+            
+            // Llenar select del formulario (ahora es select, no datalist)
+            const formSelect = document.getElementById('service-category-name');
+            const currentFormValue = formSelect.value;
+            formSelect.innerHTML = '<option value="">Generar automáticamente...</option>' +
+                categories.map(cat => `<option value="${cat.name}">${cat.name}</option>`).join('');
+            if (currentFormValue) {
+                formSelect.value = currentFormValue;
+            }
+            
+            // Llenar select de filtros
+            const filterSelect = document.getElementById('category-filter');
+            const currentFilterValue = filterSelect.value;
+            filterSelect.innerHTML = '<option value="">Todas las categorías</option>' +
+                categories.map(cat => `<option value="${cat.name}">${cat.name}</option>`).join('');
+            filterSelect.value = currentFilterValue;
+        }
+    } catch (error) {
+        console.warn('No se pudieron cargar categorías:', error);
+    }
+}
 
 // ===== CARGAR SERVICIOS =====
 async function loadServices() {
@@ -795,7 +811,7 @@ function updateStats() {
     const total = allServices.length;
     const active = allServices.filter(s => s.status === 'ACTIVE').length;
     const featured = allServices.filter(s => s.is_featured).length;
-    const categories = new Set(allServices.map(s => s.category)).size;
+    const categories = new Set(allServices.map(s => s.category_name).filter(c => c)).size;  // 🆕 Usar category_name
     
     document.getElementById('total-services').textContent = total;
     document.getElementById('active-services').textContent = active;
@@ -845,7 +861,7 @@ function renderTable() {
                 <div class="service-description-cell">${service.description || 'Sin descripción'}</div>
             </td>
             <td>
-                <span class="category-badge">${getCategoryName(service.category)}</span>
+                <span class="category-badge">${service.category_name || getCategoryName(service.category)}</span>
             </td>
             <td>
                 <span class="price-cell">$${service.price}</span>
@@ -906,7 +922,7 @@ function renderCards() {
                 <div class="service-card-details">
                     <div class="service-card-detail">
                         <i data-lucide="tag"></i>
-                        <span>${getCategoryName(service.category)}</span>
+                        <span>${service.category_name || getCategoryName(service.category)}</span>
                     </div>
                     <div class="service-card-detail">
                         <i data-lucide="dollar-sign"></i>
@@ -945,7 +961,7 @@ function handleSearch() {
     filteredServices = allServices.filter(service => {
         const matchesSearch = service.name.toLowerCase().includes(searchTerm) || 
                             (service.description && service.description.toLowerCase().includes(searchTerm));
-        const matchesCategory = !category || service.category === category;
+        const matchesCategory = !category || service.category_name === category;  // 🆕 Filtrar por category_name
         
         return matchesSearch && matchesCategory;
     });
@@ -987,7 +1003,7 @@ function editService(serviceId) {
     document.getElementById('service-description').value = service.description || '';
     document.getElementById('service-price').value = service.price;
     document.getElementById('service-duration').value = service.duration_minutes;
-    document.getElementById('service-category').value = service.category;
+    document.getElementById('service-category-name').value = service.category_name || '';  // 🆕 Usar category_name
     document.getElementById('service-type').value = service.service_type;
     document.getElementById('service-keywords').value = service.keywords ? service.keywords.join(', ') : '';
     document.getElementById('requires-appointment').checked = service.requires_appointment;
@@ -1018,7 +1034,7 @@ document.getElementById('service-form').addEventListener('submit', async functio
         description: formData.get('description') || '',
         price: parseFloat(formData.get('price')),
         duration_minutes: parseInt(formData.get('duration_minutes')),
-        category: formData.get('category'),
+        category_name: formData.get('category_name') || null,  // 🆕 Enviar category_name personalizado
         service_type: formData.get('service_type'),
         requires_appointment: formData.has('requires_appointment'),
         is_featured: formData.has('is_featured'),
