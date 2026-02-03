@@ -93,6 +93,10 @@ INITIAL_CATEGORIES = [
         "name": "Maquillaje",
         "description": "Maquillaje social, novias, caracterización"
     },
+    {
+        "name": "Servicios Generales",
+        "description": "Otros servicios no categorizados"
+    },
 ]
 
 
