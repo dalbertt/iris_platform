@@ -42,23 +42,37 @@ def infer_category_name_from_service_name(service_name: str) -> str:
     
     service_name_lower = service_name.lower()
     
-    # Mapeo de palabras clave a categorías personalizadas
-    if any(x in service_name_lower for x in ["extensiones", "pestañas", "lashes", "lifting"]):
+    # Mapeo de palabras clave a categorías personalizadas (coincide con seed_service_categories.py)
+    if any(x in service_name_lower for x in ["extensiones", "pestañas", "lashes", "lifting pestañ"]):
         return "Extensiones De Pestañas"
-    elif any(x in service_name_lower for x in ["depilación", "depilacion", "láser", "laser", "cera"]):
-        return "Depilaciones"
-    elif any(x in service_name_lower for x in ["facial", "limpieza", "peeling", "hidratación"]):
+    elif any(x in service_name_lower for x in ["cejas", "diseño cejas", "laminado cejas"]):
+        return "Tratamientos De Cejas"
+    elif any(x in service_name_lower for x in ["facial", "limpieza", "peeling", "hidratación", "antiedad"]):
         return "Tratamientos Faciales"
+    elif any(x in service_name_lower for x in ["depilación", "depilacion", "láser", "laser", "cera", "ipl"]):
+        return "Depilaciones"
+    elif any(x in service_name_lower for x in ["micropigmentación", "micropigmentacion", "pigment"]) and ("cejas" in service_name_lower or "labios" in service_name_lower or "delineado" in service_name_lower):
+        return "Micropigmentación"
+    elif any(x in service_name_lower for x in ["manicura", "uñas", "nail", "acrílica"]) and "pedicura" not in service_name_lower:
+        return "Manicura"
+    elif any(x in service_name_lower for x in ["pedicura", "pies"]):
+        return "Pedicura"
+    elif any(x in service_name_lower for x in ["masaje", "descontracturante", "relajante"]) and "drena" not in service_name_lower:
+        return "Masajes"
+    elif any(x in service_name_lower for x in ["drenaje", "envoltura", "exfoliación", "corporal"]):
+        return "Tratamientos Corporales"
+    elif any(x in service_name_lower for x in ["spa", "circuito", "hidromasaje", "sauna"]):
+        return "Spa"
+    elif any(x in service_name_lower for x in ["corte", "peinado", "cabello", "pelo", "hair", "tinte", "mechas"]):
+        return "Peluquería"
+    elif any(x in service_name_lower for x in ["keratina", "botox capilar", "hidratación capilar", "tratamiento capilar"]):
+        return "Tratamientos Capilares"
     elif any(x in service_name_lower for x in ["piercing", "perforación"]):
         return "Piercings"
-    elif any(x in service_name_lower for x in ["micropigmentación", "micropigmentacion", "cejas", "labios"] and "tatua" in service_name_lower or "pigment" in service_name_lower):
-        return "Micropigmentación"
-    elif any(x in service_name_lower for x in ["manicura", "pedicura", "uñas", "nail"]):
-        return "Manicura Y Pedicura"
-    elif any(x in service_name_lower for x in ["masaje", "relajación", "terapia"] and not "micro" in service_name_lower):
-        return "Masajes"
-    elif any(x in service_name_lower for x in ["corte", "peinado", "cabello", "pelo", "hair"]):
-        return "Peluquería"
+    elif any(x in service_name_lower for x in ["tatuaje", "tattoo", "cover-up", "eliminación tatuaje"]):
+        return "Tatuajes"
+    elif any(x in service_name_lower for x in ["maquillaje", "makeup", "maquilladora", "novia"]):
+        return "Maquillaje"
     else:
         return "Servicios Generales"
 
