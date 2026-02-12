@@ -12,7 +12,7 @@ class BusinessBase(BaseModel):
     email: EmailStr
     phone: Optional[str] = Field(None, max_length=20)
     address: Optional[str] = None
-    telegram_bot_token: str = Field(..., min_length=1)
+    telegram_bot_token: Optional[str] = Field(None, min_length=1)
     telegram_bot_username: Optional[str] = None
     telegram_webhook_url: Optional[str] = None
     welcome_message: Optional[str] = "¡Bienvenido! ¿En qué puedo ayudarte?"

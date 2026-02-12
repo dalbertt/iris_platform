@@ -19,10 +19,13 @@ async def create_business(
     - **name**: Nombre del negocio (requerido)
     - **business_type**: Tipo de negocio (restaurant, retail, service, ecommerce, other)
     - **email**: Email único del negocio (requerido)
-    - **telegram_bot_token**: Token del bot de Telegram (requerido)
+    - **telegram_bot_token**: Token del bot de Telegram (OPCIONAL - solo si usarás Telegram)
     - **phone**: Teléfono de contacto (opcional)
     - **address**: Dirección del negocio (opcional)
     - **description**: Descripción del negocio (opcional)
+    
+    **Nota**: El token de Telegram solo es necesario si planeas usar el canal de Telegram.
+    El negocio funcionará completamente sin él usando Chat Web o la plataforma administrativa.
     """
     return await BusinessService.create_business(db=db, business_data=business)
 

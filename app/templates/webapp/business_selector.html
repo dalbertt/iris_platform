@@ -390,15 +390,21 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="telegram_bot_token" class="form-label required">Token del Bot de Telegram</label>
+                    <label for="telegram_bot_token" class="form-label">
+                        Token del Bot de Telegram
+                        <span class="text-muted">(Opcional - solo si usarás Telegram)</span>
+                    </label>
                     <input 
                         type="text" 
                         id="telegram_bot_token" 
                         name="telegram_bot_token" 
-                        class="form-input" 
-                        required
+                        class="form-input"
                         placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11">
-                    <small class="form-hint">Obtén el token desde @BotFather en Telegram</small>
+                    <small class="form-hint">
+                        Si no tienes un bot de Telegram, puedes dejarlo vacío. 
+                        El negocio funcionará con Chat Web y la plataforma administrativa.
+                        <a href="https://t.me/botfather" target="_blank" rel="noopener">¿Cómo crear un bot?</a>
+                    </small>
                 </div>
 
                 <div class="form-group">
@@ -489,11 +495,15 @@ async function handleCreateBusiness(event) {
     try {
         // Obtener datos del formulario
         const formData = new FormData(event.target);
+        
+        // Validar que si se proporciona token, no esté vacío
+        const tokenValue = formData.get('telegram_bot_token');
+        
         const data = {
             name: formData.get('name'),
             business_type: formData.get('business_type'),
             email: formData.get('email'),
-            telegram_bot_token: formData.get('telegram_bot_token'),
+            telegram_bot_token: tokenValue && tokenValue.trim() !== '' ? tokenValue.trim() : null,
             phone: formData.get('phone') || null,
             description: formData.get('description') || null
         };

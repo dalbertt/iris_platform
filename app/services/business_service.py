@@ -34,7 +34,9 @@ class BusinessService:
             try:
                 if db_business.telegram_bot_token and db_business.chatbot_enabled:
                     await start_single_bot(db_business.id)
-
+                    _logger.info(f"Bot de Telegram configurado para negocio {db_business.id} - Canales: Chat Web + Telegram")
+                else:
+                    _logger.info(f"Negocio {db_business.id} creado sin bot de Telegram - Canales: Chat Web + Admin")
             except Exception as e:
                 _logger.error(f"Error al configurar bot para negocio {db_business.id}: {e}")
 
