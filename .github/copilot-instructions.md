@@ -1,7 +1,7 @@
 # Telegram SaaS Platform - AI Coding Agent Instructions
 
 ## Project Overview
-Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product/service queries, **complete appointment booking system**, automatic order detection, catalog management, schedule handling, and multi-channel support (Telegram + Instagram via Manychat).
+Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (Retrieval-Augmented Generation). Each business gets its own bot with conversational AI for product/service queries, **complete appointment booking system**, automatic order detection, catalog management, schedule handling, and multi-channel support (Telegram + Chat Web).
 
 ## Architecture
 
@@ -11,7 +11,7 @@ Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (R
 - **Cache/Sessions**: Redis 7 (conversation context, user sessions)
 - **Vector DB**: ChromaDB 0.5.23 (per-business product + service + knowledge embeddings)
 - **AI**: LangChain 0.3.26 + OpenAI (GPT-4o-mini for chat, Whisper for audio, text-embedding-3-small)
-- **Multi-channel**: python-telegram-bot 21.9 + Manychat (Instagram integration)
+- **Multi-channel**: python-telegram-bot 21.9 + Chat Web App (HTML/JS served by FastAPI)
 - **Deploy**: Docker Compose with health checks
 
 ### Key Architecture Decisions
@@ -19,7 +19,7 @@ Multi-tenant SaaS platform for creating AI-powered Telegram chatbots with RAG (R
 2. **Dual Bot Modes**: Webhooks (production) or long polling (dev) - controlled by `USE_WEBHOOKS` env var
 3. **Hybrid RAG Pipeline**: Products + services + knowledge documents + **appointment availability** → Redis context retrieval → ChromaDB semantic search → Customer analysis → OpenAI response generation → Redis context update
 4. **Auto-sync Pattern**: Product/Service/Knowledge CRUD operations automatically sync to ChromaDB via service layer methods
-5. **Multi-channel Support**: Shared RAG pipeline between Telegram and Instagram (via Manychat webhooks)
+5. **Multi-channel Support**: Shared RAG pipeline between Telegram and Chat Web App for consistent responses across channels
 6. **Audio Processing**: Whisper integration for voice message transcription with file size/duration limits
 7. **Service-Oriented Architecture**: Dedicated services for business logic with validation utilities (`app/api/utils/`)
 8. **🆕 Appointment System**: Complete conversational booking flow with intent detection, availability validation, and empathetic customer analysis integration
@@ -135,7 +135,6 @@ vector_store = Chroma(
   - `telegram_bot_token` (unique)
   - `sales_notification_chat_id` for order alerts
   - `chatbot_enabled`, `auto_order_detection` feature flags
-  - `manychat_enabled` for Instagram integration
 - **Product**: JSONB columns for flexibility:
   - `attributes`: {"color": "red", "size": "M"}
   - `variants`: [{"price": 29.99, "stock_quantity": 10}]
@@ -206,11 +205,6 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_datab
 - One dynamic endpoint per business: `/telegram/webhook/{business_id}`
 - Looks up bot config from `active_bots` cache
 - Always returns 200 (Telegram requirement)
-
-### Manychat Integration (`manychat.py`)
-- Instagram webhook endpoint: `/manychat/webhook/{business_id}`
-- Shares RAG pipeline with Telegram for consistent responses
-- Requires `manychat_enabled=True` on Business model
 
 ## Configuration & Environment
 
@@ -307,7 +301,7 @@ Use `/api/v1/products/` POST to create test products, then chat with bot. Check 
 3. **Product CRUD ↔ ChromaDB**: Auto-sync via `_sync_product_to_vector_db()`
 4. **Redis ↔ Conversation**: Context stored/retrieved with 24h TTL
 5. **LangChain ↔ OpenAI**: Configured in `RAGService.__init__()` with retry logic
-6. **Manychat ↔ Instagram**: Shared RAG pipeline via `/manychat/webhook/{business_id}`
+6. **Chat Web App ↔ FastAPI**: Shared RAG pipeline via `/chat/webhook/{business_id}`
 7. **Whisper ↔ Audio**: Voice transcription via `AudioService.transcribe_audio()`
 8. **🆕 Appointment Intent ↔ RAG**: Appointment detection runs BEFORE RAG, bypasses normal flow when booking detected
 9. **🆕 Telegram Callbacks ↔ Appointment Flow**: Inline keyboard callbacks route through `AppointmentInteractionHandler.handle_callback_query()`

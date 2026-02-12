@@ -24,7 +24,6 @@ Documentación completa de todos los endpoints REST de la plataforma.
 - [Documentos de Conocimiento](#documentos-de-conocimiento-knowledge-documents)
 - [Telegram Bot Management](#telegram-bot-management)
 - [Telegram Webhooks](#telegram-webhooks)
-- [Manychat (Instagram)](#manychat-instagram)
 - [RAG Testing](#rag-testing)
 - [WebApp (Interfaz Web)](#webapp-interfaz-web)
 - [Admin (Plataforma)](#admin-plataforma)
@@ -309,7 +308,6 @@ POST /api/v1/businesses/
   "telegram_bot_token": "7891234567:AAH***************",
   "chatbot_enabled": true,
   "auto_order_detection": true,
-  "manychat_enabled": false,
   "is_active": true,
   "created_at": "2025-12-03T15:00:00"
 }
@@ -375,7 +373,6 @@ GET /api/v1/businesses/{business_id}
   "telegram_bot_token": "7891234567:AAH***************",
   "chatbot_enabled": true,
   "auto_order_detection": true,
-  "manychat_enabled": false,
   "is_active": true,
   "created_at": "2025-12-03T15:00:00"
 }
@@ -397,7 +394,6 @@ PUT /api/v1/businesses/{business_id}
   "name": "Café Cubano Premium",
   "description": "Café tradicional cubano con repostería artesanal y especialidades premium",
   "chatbot_enabled": true,
-  "manychat_enabled": true
 }
 ```
 
@@ -1790,72 +1786,6 @@ GET /api/v1/telegram/webhook-status
     }
   ]
 }
-```
-
----
-
-## Manychat (Instagram)
-
-### Webhook para Instagram (vía Manychat)
-
-```http
-POST /api/v1/manychat/webhook/{business_id}
-```
-
-**Descripción:** Procesa mensajes de Instagram a través de Manychat.
-
-**Path Parameters:**
-- `business_id`: ID del negocio
-
-**Headers:**
-- `X-Manychat-Signature`: Firma de Manychat (opcional para validación)
-
-**Body:**
-```json
-{
-  "subscriber": {
-    "id": "instagram_user_123",
-    "first_name": "Ana",
-    "last_name": "Rodríguez"
-  },
-  "message": {
-    "text": "Hola, quiero información sobre extensiones de pestañas"
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "response": "¡Hola Ana! Ofrecemos extensiones de pestañas clásicas y volumen...",
-  "success": true
-}
-```
-
----
-
-### Test Endpoint Manychat
-
-```http
-GET /api/v1/manychat/test/{business_id}
-```
-
-**Descripción:** Endpoint de prueba para verificar integración.
-
----
-
-### Eliminar Contexto Manychat
-
-```http
-DELETE /api/v1/manychat/context/{business_id}/{user_id}
-```
-
----
-
-### Obtener Contexto Manychat
-
-```http
-GET /api/v1/manychat/context/{business_id}/{user_id}
 ```
 
 ---

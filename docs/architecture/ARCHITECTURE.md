@@ -29,7 +29,7 @@ Telegram SaaS Platform es una plataforma que permite a múltiples negocios crear
 2. **Búsqueda semántica** de productos, servicios y documentación
 3. **Agendamiento de citas** con validación automática de disponibilidad
 4. **Detección automática de pedidos** con confirmación conversacional
-5. **Multi-canal**: Telegram nativo + Instagram (vía Manychat)
+5. **Multi-canal**: Telegram nativo + Chat Web
 
 ### Arquitectura de Alto Nivel
 
@@ -42,7 +42,7 @@ Telegram SaaS Platform es una plataforma que permite a múltiples negocios crear
              ▼                                    ▼
     ┌─────────────────┐                 ┌─────────────────┐
     │  Telegram Bot   │                 │   Instagram     │
-    │   (Webhooks)    │                 │  (Manychat)     │
+    │   (Webhooks)    │                 │  
     └────────┬────────┘                 └────────┬────────┘
              │                                    │
              └────────────────┬───────────────────┘
@@ -304,7 +304,6 @@ class Business(Base):
     # Configuración del chatbot
     chatbot_enabled: bool = True
     auto_order_detection: bool = True
-    manychat_enabled: bool = False
     
     # Relaciones (1:N)
     products: List[Product]

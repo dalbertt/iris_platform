@@ -784,34 +784,6 @@ input:focus + .toggle-slider {
                         </div>
                     </div>
 
-                    <!-- <div class="form-section">
-                        <h3 class="section-title">
-                            <i data-lucide="share-2"></i>
-                            Integraciones Multi-canal
-                        </h3>
-                        
-                        <div class="toggle-group">
-                            <label class="toggle-switch">
-                                <input 
-                                    type="checkbox" 
-                                    id="manychat_enabled" 
-                                    name="manychat_enabled"
-                                    {% if business.manychat_enabled %}checked{% endif %}
-                                >
-                                <span class="toggle-slider"></span>
-                            </label>
-                            <label for="manychat_enabled" class="toggle-label">
-                                Integración con Instagram (Manychat)
-                            </label>
-                        </div>
-
-                        <div class="info-card">
-                            <p>
-                                <strong>Sobre Manychat:</strong> Habilita esta opción si deseas que tu chatbot también responda mensajes de Instagram a través de Manychat.
-                            </p>
-                        </div>
-                    </div> -->
-
                     <div class="actions-container">
                         <button type="submit" class="btn btn-primary">
                             <i data-lucide="save"></i>
@@ -1111,7 +1083,6 @@ document.getElementById('formChatbot').addEventListener('submit', async (e) => {
     const data = {
         chatbot_enabled: document.getElementById('chatbot_enabled').checked,
         welcome_message: welcomeMsg && welcomeMsg.trim() !== '' ? welcomeMsg : '¡Bienvenido! ¿En qué puedo ayudarte?',
-        manychat_enabled: document.getElementById('manychat_enabled').checked
     };
     
     await submitForm('formChatbot', '/api/v1/businesses/{{ business_id }}', data);

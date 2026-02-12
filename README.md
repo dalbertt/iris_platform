@@ -4,7 +4,7 @@ Plataforma SaaS avanzada para crear chatbots inteligentes multi-canal con IA que
 
 ## 🚀 ¿Qué hace?
 
-- **Chatbots inteligentes multi-canal**: Telegram e Instagram (vía Manychat) con IA conversacional
+- **Chatbots inteligentes multi-canal**: Telegram y chat web con IA conversacional
 - **Sistema completo de citas y reservas** 📅: Agendamiento automático vía Telegram con análisis empático de clientes
 - **WebApp administrativa para citas**: Dashboard con calendario interactivo, estadísticas en tiempo real y gestión de horarios
 - **Sistema RAG híbrido**: Respuestas basadas en productos + servicios + documentos de conocimiento + **disponibilidad de citas**
@@ -17,7 +17,7 @@ Plataforma SaaS avanzada para crear chatbots inteligentes multi-canal con IA que
 
 - **Backend**: FastAPI 0.115.0 + Python 3.11 + PostgreSQL 15 + Redis 7
 - **IA**: OpenAI (GPT-4o-mini, Whisper) + LangChain 0.3.26 + ChromaDB 0.5.23
-- **Multi-canal**: python-telegram-bot 21.9 + Manychat (Instagram)
+- **Multi-canal**: python-telegram-bot 21.9 + Chat web
 - **Vector DB**: ChromaDB con embeddings per-business (text-embedding-3-small)
 - **Deploy**: Docker Compose con health checks
 - **ORM**: SQLAlchemy 2.0.36 + Alembic 1.14.0 para migraciones
@@ -109,12 +109,6 @@ Descripción: Camiseta de algodón 100% orgánico con diseño exclusivo
 Tags: ropa,premium,algodón
 ```
 
-### Integración con Instagram (Manychat)
-Los negocios pueden habilitar respuestas automáticas en Instagram conectando Manychat:
-- Webhook endpoint: `/api/v1/manychat/webhook/{business_id}`
-- Sistema RAG compartido entre Telegram e Instagram
-- Respuestas coherentes cross-platform
-
 ## 📁 Estructura del Proyecto
 
 ```
@@ -142,7 +136,6 @@ app/
 │   └── user_service.py                  # Gestión de usuarios y permisos
 ├── api/endpoints/       # Endpoints REST
 │   ├── telegram_webhook.py              # Webhooks de Telegram
-│   ├── manychat.py                      # Webhooks de Manychat/Instagram
 │   ├── product_management.py            # CRUD de productos
 │   ├── service_management.py            # CRUD de servicios
 │   ├── appointments.py                  # ✨ API completa de citas (CRUD, disponibilidad, estadísticas)
@@ -174,8 +167,7 @@ docs/                   # Documentación técnica
 1. **Configurar variables de entorno** (ver sección de variables requeridas)
 2. **Crear bot en @BotFather** de Telegram y obtener token
 3. **Configurar webhook** (recomendado): `USE_WEBHOOKS=true`
-4. **Configurar Manychat** (opcional) para integración con Instagram
-5. **Ejecutar**: `docker-compose up -d --build`
+4. **Ejecutar**: `docker-compose up -d --build`
 6. **Configurar webhooks** vía API: `POST /api/v1/telegram/setup-webhooks`
 
 ### Endpoints de gestión:
@@ -187,7 +179,6 @@ docs/                   # Documentación técnica
 - **Disponibilidad**: `POST /api/v1/appointments/availability` (verificar slots disponibles)
 - **Conocimiento**: `POST /api/v1/knowledge/` (agregar documentos FAQ/políticas)
 - **Telegram webhook**: `POST /telegram/webhook/{business_id}`
-- **Manychat webhook**: `POST /manychat/webhook/{business_id}`
 - **Web Apps**: `GET /webapp/services` (interfaz de gestión de servicios)
 - **Dashboard de citas** 📊: `GET /webapp/appointments/dashboard/{business_id}` (panel administrativo)
 - **Calendario de citas** 🗓️: `GET /webapp/appointments/calendar/{business_id}` (vista de calendario)
@@ -213,7 +204,7 @@ docs/                   # Documentación técnica
 
 ### 📱 Multi-canal
 - ✅ **Telegram**: Bot nativo con webhooks o polling
-- ✅ **Instagram**: Integración vía Manychat para respuestas automáticas
+- ✅ **Chat Web**: Integración del Chat Web propio
 - ✅ **API REST**: Gestión programática completa
 
 ### 🛒 Gestión de Negocios

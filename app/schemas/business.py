@@ -17,9 +17,6 @@ class BusinessBase(BaseModel):
     telegram_webhook_url: Optional[str] = None
     welcome_message: Optional[str] = "¡Bienvenido! ¿En qué puedo ayudarte?"
     chatbot_enabled: bool = True
-    manychat_enabled: bool = True
-    manychat_api_token: Optional[str] = None
-    manychat_webhook_secret: Optional[str] = None
     sales_notification_chat_id: Optional[str] = None
 
 
@@ -41,9 +38,6 @@ class BusinessUpdate(BaseModel):
     welcome_message: Optional[str] = None
     chatbot_enabled: Optional[bool] = None
     status: Optional[BusinessStatus] = None
-    manychat_enabled: Optional[bool] = None
-    manychat_api_token: Optional[str] = None
-    manychat_webhook_secret: Optional[str] = None
     sales_notification_enabled: Optional[bool] = None
     sales_notification_chat_id: Optional[str] = None
     sales_notification_channel: Optional[str] = None
@@ -74,9 +68,6 @@ class BusinessInDB(BaseModel):
     telegram_webhook_url: Optional[str] = None
     welcome_message: Optional[str] = None
     chatbot_enabled: bool = True
-    manychat_enabled: bool = True
-    manychat_api_token: Optional[str] = None
-    manychat_webhook_secret: Optional[str] = None
     sales_notification_enabled: Optional[bool] = None
     sales_notification_chat_id: Optional[str] = None
     sales_notification_channel: Optional[str] = None

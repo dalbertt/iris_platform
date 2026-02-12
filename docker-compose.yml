@@ -12,7 +12,7 @@ services:
       - ./chroma_db:/app/chroma_db
       - ./uploads:/app/uploads  # 🆕 Volumen persistente para avatares y assets
     restart: unless-stopped
-    # Configurar DNS para resolver dominios externos (api.manychat.com)
+    # Configurar DNS para resolver dominios externos
     dns:
       - 8.8.8.8
       - 8.8.4.4

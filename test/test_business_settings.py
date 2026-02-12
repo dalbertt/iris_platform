@@ -59,7 +59,6 @@ def test_update_chatbot_config():
     data = {
         "chatbot_enabled": True,
         "welcome_message": "¡Hola! Bienvenido a nuestro servicio. ¿Cómo puedo ayudarte?",
-        "manychat_enabled": True
     }
     
     response = requests.put(url, json=data)
@@ -68,7 +67,6 @@ def test_update_chatbot_config():
     if response.status_code == 200:
         result = response.json()
         print(f"✅ Chatbot habilitado: {result.get('chatbot_enabled', False)}")
-        print(f"✅ Manychat habilitado: {result.get('manychat_enabled', False)}")
         return True
     else:
         print(f"❌ Error: {response.text}")
