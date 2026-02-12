@@ -2,7 +2,7 @@
 Conversation Context Service - Gestión de contexto conversacional en Redis
 Responsabilidades:
 - Almacenamiento y recuperación de historial de mensajes
-- Gestión de TTL (24 horas)
+- Gestión de TTL (30 días)
 - Limitación de tamaño de contexto (últimos 10 mensajes)
 - Gestión de modos especiales (pedido manual, órdenes pendientes)
 """
@@ -23,7 +23,7 @@ class ConversationContextService:
     
     # Constantes de configuración
     MAX_CONTEXT_MESSAGES = 10
-    CONTEXT_TTL_HOURS = 24
+    CONTEXT_TTL_HOURS = 24 * 30  # 30 días
     
     def __init__(self):
         """Inicializa la conexión con Redis"""
