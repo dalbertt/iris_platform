@@ -51,7 +51,7 @@ Adicional:
 ### Flujo de Usuario
 
 ```
-Instagram/Facebook (Manychat)
+Instagram/Facebook
          ↓
 "Hola! Chatea aquí:"
          ↓
