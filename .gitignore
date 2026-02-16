@@ -144,7 +144,18 @@ chroma_db/
 vector_store/
 embeddings_cache/
 
-# Uploaded assets (logos, banners, etc.)
+# Uploaded assets (avatares, productos, logos, banners, etc.)
+# Todas las imágenes subidas por usuarios se ignoran (diferentes IDs entre entornos)
+uploads/**/*.jpg
+uploads/**/*.jpeg
+uploads/**/*.png
+uploads/**/*.webp
+uploads/**/*.gif
+
+# Los .gitkeep y .gitignore sí se suben para mantener estructura
+# (manejados por negación en cada subcarpeta)
+
+# Mantener compatibilidad con sistema antiguo (deprecado)
 app/static/uploads/*
 !app/static/uploads/.gitkeep
 
