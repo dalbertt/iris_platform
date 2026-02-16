@@ -228,9 +228,22 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
 
 ## 6. Roadmap de Desarrollo por Prioridad
 
-### Fase 1: Habilitar Productos en el Asistente (~1 semana)
+### Fase 1: Admin de Productos en Panel Web (~1 semana)
 
-**Por qué primero**: Es lo que falta para que el sistema sea completo. Sin esto, solo sirve para negocios de servicios con citas.
+**Por qué primero**: El negocio necesita poder configurar productos antes de que el asistente pueda venderlos. Sin interfaz visual, tendríamos que crear productos manualmente por API para probar.
+
+Tareas:
+1. Dashboard de productos por negocio (similar a servicios existente)
+2. CRUD visual: nombre, descripción, precio, imagen, disponible/no disponible
+3. Upload de imágenes (almacenamiento local, ya existe infraestructura de uploads)
+4. Gestión de variantes simple (talla, color)
+5. Toggle de disponibilidad rápido
+
+**Resultado**: El negocio puede autogestionar su catálogo. Esto permite tener datos reales para probar el asistente en la siguiente fase.
+
+### Fase 2: Habilitar Productos en el Asistente (~1 semana)
+
+**Por qué segundo**: Con productos ya configurables, implementamos la funcionalidad conversacional para que el asistente pueda venderlos.
 
 Tareas:
 1. Agregar tools de productos al LLM: `search_products`, `create_order` — mismo patrón que check_availability/create_appointment
@@ -241,9 +254,9 @@ Tareas:
 
 **Resultado**: El asistente puede tomar pedidos por chat, no solo citas. Un negocio de productos funciona igual que uno de servicios.
 
-### Fase 2: Catálogo Público Visual (~1-2 semanas)
+### Fase 3: Catálogo Público Visual (~1-2 semanas)
 
-**Por qué segundo**: Es la vitrina que complementa al asistente. Ahorra tokens y da una experiencia familiar al usuario.
+**Por qué tercero**: Es la vitrina que complementa al asistente. Ahorra tokens y da una experiencia familiar al usuario.
 
 Tareas:
 1. Página pública `iris.lab406.com/{slug}` con catálogo visual de productos/servicios
@@ -254,19 +267,6 @@ Tareas:
 6. Banner de asistente visible desde el inicio
 
 **Resultado**: Link compartible que el negocio distribuye en sus canales. El cliente explora visualmente y tiene al asistente disponible.
-
-### Fase 3: Admin de Productos en Panel Web (~1 semana)
-
-**Por qué tercero**: El negocio necesita gestionar sus productos. Hoy el CRUD existe por API pero no hay interfaz visual.
-
-Tareas:
-1. Dashboard de productos por negocio (similar a servicios existente)
-2. CRUD visual: nombre, descripción, precio, imagen, disponible/no disponible
-3. Upload de imágenes (almacenamiento local, ya existe infraestructura de uploads)
-4. Gestión de variantes simple (talla, color)
-5. Toggle de disponibilidad rápido
-
-**Resultado**: El negocio puede autogestionar su catálogo sin depender del desarrollador.
 
 ### Fase 4: PWA del Cliente Final (2-3 semanas) — CONDICIONAL
 
@@ -341,13 +341,13 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 | ¿Por qué nos necesitan? | WhatsApp Business está bloqueado en Cuba. Nosotros reemplazamos eso y lo mejoramos con IA |
 | ¿Catálogo o Asistente? | Ambos. Catálogo para explorar (0 tokens), Asistente para comprar/agendar |
 | ¿Cuál es el core? | El asistente con capacidad de ejecutar acciones reales — esto diferencia de una web estática |
-| ¿Qué construir primero? | Tools de productos para el asistente (Fase 1). Es lo único que falta para soportar negocios de productos |
+| ¿Qué construir primero? | Admin de productos (Fase 1). Permite que el negocio configure su catálogo antes de habilitar el asistente |
 | ¿PWA ahora? | No. Primero que el producto funcione para productos + servicios. PWA es envoltorio, no funcionalidad |
 | ¿Es viable el costo? | Sí. ~$0.003 por conversación completa. El catálogo visual reduce la carga al asistente |
 | ¿Pricing? | $99 setup + $29/mes. Break-even con 6-7 clientes |
 
 ### Próximo paso concreto:
-Implementar Fase 1 (tools de productos para el LLM) para que la plataforma soporte negocios de productos además de servicios.
+Implementar Fase 1 (admin de productos en panel web) para que los negocios puedan configurar su catálogo. Luego habilitar el asistente para venderlos (Fase 2).
 
 ---
 
