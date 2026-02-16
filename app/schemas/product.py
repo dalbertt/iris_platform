@@ -5,9 +5,9 @@ from datetime import datetime
 from enum import Enum
 
 class ProductStatus(str, Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    OUT_OF_STOCK = "out_of_stock"
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+    OUT_OF_STOCK = "OUT_OF_STOCK"
 
 class AttributeType(str, Enum):
     TEXT = "text"
@@ -34,14 +34,14 @@ class ProductBase(BaseModel):
     description: Optional[str] = None
     price: Decimal = Field(..., gt=0)
     # category_id: Optional[int] = None
-    # image_url: Optional[str] = None
+    image_url: Optional[str] = None
     attributes: Dict[str, Any] = {}
     variants: List[ProductVariant] = []
     tags: List[str] = []
     keywords: List[str] = []
     # track_inventory: bool = False
     # stock_quantity: int = 0
-    # is_featured: bool = False
+    is_featured: bool = False
     status: ProductStatus = ProductStatus.ACTIVE
 
 class ProductCreate(ProductBase):
@@ -52,14 +52,14 @@ class ProductUpdate(BaseModel):
     description: Optional[str] = None
     price: Optional[Decimal] = Field(None, gt=0)
     # category_id: Optional[int] = None
-    # image_url: Optional[str] = None
+    image_url: Optional[str] = None
     attributes: Optional[Dict[str, Any]] = None
     variants: Optional[List[ProductVariant]] = None
     tags: Optional[List[str]] = None
     keywords: Optional[List[str]] = None
     # track_inventory: Optional[bool] = None
     # stock_quantity: Optional[int] = None
-    # is_featured: Optional[bool] = None
+    is_featured: Optional[bool] = None
     status: Optional[ProductStatus] = None
 
 class ProductResponse(ProductBase):

@@ -6,9 +6,9 @@ from app.database import Base
 import enum
 
 class ProductStatus(enum.Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    OUT_OF_STOCK = "out_of_stock"
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+    OUT_OF_STOCK = "OUT_OF_STOCK"
 
 class ProductCategory(Base):
     __tablename__ = "product_categories"
