@@ -1,8 +1,8 @@
 # Plan Estratégico - Iris Platform 2026
 ## Visión de Producto, Flujos de Usuario y Roadmap de Desarrollo
 
-**Fecha**: 13 Feb 2026  
-**Estado**: Plan unificado y validado  
+**Fecha**: 16 Feb 2026  
+**Estado**: Fase 1 completada - Admin de productos funcional  
 **Mercado**: Negocios cubanos (productos, servicios, mixtos)
 
 ---
@@ -208,13 +208,21 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
 - Notificaciones al manager por nuevas citas
 - Procesamiento de voz (Whisper)
 - Branding personalizable por negocio
+- **✅ FASE 1 COMPLETADA**: Panel admin de productos completo:
+  - Dashboard con visualización de productos (tabla desktop, cards mobile)
+  - CRUD completo (crear, editar, eliminar productos)
+  - Upload de imágenes desde dispositivo (almacenamiento en `/uploads/business_{id}/products/`)
+  - Gestión de estado (ACTIVE, INACTIVE, OUT_OF_STOCK)
+  - Keywords y tags para RAG
+  - Marcar productos destacados
+  - Auto-sync a ChromaDB en cada cambio
+  - Responsive design (desktop/tablet/mobile)
 
 ### Lo que existe parcialmente:
 - Modelo Product en BD (completo con variantes, atributos, tags)
-- CRUD API de productos (endpoints básicos)
-- Sync de productos a ChromaDB (embeddings)
+- CRUD API de productos (funcional, endpoints completos)
+- Sync de productos a ChromaDB (embeddings funcionando)
 - Modelo Order en BD (order_items, total, delivery_address)
-- Template de catálogo de productos (diseñado para Telegram WebApp, no para público)
 
 ### Lo que NO existe:
 - **Tools de productos para el LLM** — APPOINTMENT_TOOLS solo maneja citas, no pedidos
@@ -228,18 +236,22 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
 
 ## 6. Roadmap de Desarrollo por Prioridad
 
-### Fase 1: Admin de Productos en Panel Web (~1 semana)
+### ✅ Fase 1: Admin de Productos en Panel Web — COMPLETADA (16 Feb 2026)
 
 **Por qué primero**: El negocio necesita poder configurar productos antes de que el asistente pueda venderlos. Sin interfaz visual, tendríamos que crear productos manualmente por API para probar.
 
-Tareas:
-1. Dashboard de productos por negocio (similar a servicios existente)
-2. CRUD visual: nombre, descripción, precio, imagen, disponible/no disponible
-3. Upload de imágenes (almacenamiento local, ya existe infraestructura de uploads)
-4. Gestión de variantes simple (talla, color)
-5. Toggle de disponibilidad rápido
+Tareas completadas:
+1. ✅ Dashboard de productos por negocio (similar a servicios existente)
+2. ✅ CRUD visual: nombre, descripción, precio, imagen, estado
+3. ✅ Upload de imágenes desde dispositivo (almacenamiento en `/uploads/business_{id}/products/`)
+4. ✅ Gestión de estado (ACTIVE, INACTIVE, OUT_OF_STOCK)
+5. ✅ Keywords, tags y productos destacados
+6. ✅ Auto-sync a ChromaDB
+7. ✅ Diseño responsive (desktop/tablet/mobile)
 
-**Resultado**: El negocio puede autogestionar su catálogo. Esto permite tener datos reales para probar el asistente en la siguiente fase.
+**Resultado alcanzado**: El negocio puede autogestionar su catálogo completo. Ya hay datos reales para probar el asistente en la siguiente fase.
+
+**Acceso**: `/webapp/products?business_id={id}`
 
 ### Fase 2: Habilitar Productos en el Asistente (~1 semana)
 
@@ -341,14 +353,19 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 | ¿Por qué nos necesitan? | WhatsApp Business está bloqueado en Cuba. Nosotros reemplazamos eso y lo mejoramos con IA |
 | ¿Catálogo o Asistente? | Ambos. Catálogo para explorar (0 tokens), Asistente para comprar/agendar |
 | ¿Cuál es el core? | El asistente con capacidad de ejecutar acciones reales — esto diferencia de una web estática |
-| ¿Qué construir primero? | Admin de productos (Fase 1). Permite que el negocio configure su catálogo antes de habilitar el asistente |
+| ¿Qué construir primero? | ✅ Admin de productos (Fase 1 completada). Ahora: habilitar el asistente para venderlos (Fase 2) |
 | ¿PWA ahora? | No. Primero que el producto funcione para productos + servicios. PWA es envoltorio, no funcionalidad |
 | ¿Es viable el costo? | Sí. ~$0.003 por conversación completa. El catálogo visual reduce la carga al asistente |
 | ¿Pricing? | $99 setup + $29/mes. Break-even con 6-7 clientes |
 
 ### Próximo paso concreto:
-Implementar Fase 1 (admin de productos en panel web) para que los negocios puedan configurar su catálogo. Luego habilitar el asistente para venderlos (Fase 2).
+**Implementar Fase 2**: Habilitar productos en el asistente conversacional. Con el admin ya funcional, ahora el asistente necesita poder vender esos productos:
+1. Agregar `search_products` y `create_order` como OpenAI Tools
+2. Implementar intenciones de productos en IntentAnalyzer
+3. Incluir productos en RetrievalStrategy
+4. Templates de prompts por tipo de negocio
+5. Notificaciones de nuevos pedidos
 
 ---
 
-**Última actualización**: 13 Feb 2026
+**Última actualización**: 16 Feb 2026
