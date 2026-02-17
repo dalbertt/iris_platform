@@ -26,8 +26,13 @@ class Order(Base):
     order_items = Column(JSON, nullable=False)  # Lista de productos y cantidades
     total_amount = Column(Float, nullable=False)
     notes = Column(Text, nullable=True)
-    delivery_address = Column(Text, nullable=True)
     contact_phone = Column(String, nullable=True)
+    
+    # Gestión de entrega
+    requires_delivery = Column(Boolean, default=True)  # False para pickup en tienda
+    delivery_zone_id = Column(Integer, ForeignKey("delivery_zones.id"), nullable=True)
+    delivery_cost = Column(Float, nullable=True)  # Snapshot del costo al momento del pedido
+    delivery_address = Column(Text, nullable=True)  # Dirección exacta para el repartidor
     
     # Estado y timestamps
     status = Column(String, default=OrderStatus.PENDING.value)
@@ -36,3 +41,4 @@ class Order(Base):
     
     # Relaciones
     business = relationship("Business", back_populates="orders")
+    delivery_zone = relationship("DeliveryZone", back_populates="orders")

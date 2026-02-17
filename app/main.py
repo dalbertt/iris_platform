@@ -13,7 +13,8 @@ from app.api.endpoints import (
     business, business_assets, product_management, service_management, rag_testing, 
     telegram_bot, telegram_webhook, orders, health, webapp, 
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
-    employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories
+    employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories,
+    delivery_zones
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
@@ -62,6 +63,7 @@ app.include_router(business.router, prefix="/api/v1")
 app.include_router(business_assets.router, prefix="/api/v1")  # 🎨 UI Redesign - Assets
 app.include_router(product_management.router, prefix="/api/v1")
 app.include_router(service_management.router, prefix="/api/v1")
+app.include_router(delivery_zones.router, prefix="/api/v1")  # 🆕 Delivery Zones
 app.include_router(rag_testing.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
 app.include_router(telegram_bot.router, prefix="/api/v1")

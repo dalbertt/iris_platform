@@ -128,9 +128,11 @@ Cliente recibe link → iris.lab406.com/tienda-maria
   Asistente captura:
   - Cantidad
   - Variante (talla, color)
-  - Dirección de entrega
+  - Zona de entrega (ej: "Vedado")
+  - Dirección exacta
   - Teléfono
-  - Confirma pedido
+  - Calcula total: productos + costo entrega
+  - Confirma pedido con precio final
      │
      ▼
   Pedido creado → Negocio notificado
@@ -225,6 +227,7 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
 - Modelo Order en BD (order_items, total, delivery_address)
 
 ### Lo que NO existe:
+- **Gestión de entregas** — el modelo Order tiene `delivery_address` pero no hay sistema de zonas con precios
 - **Tools de productos para el LLM** — APPOINTMENT_TOOLS solo maneja citas, no pedidos
 - **Flujo conversacional de pedidos** — el sistema de órdenes fue marcado como DEPRECATED y pivotado a servicios
 - **Intenciones de productos en IntentAnalyzer** — solo conoce intenciones de servicios/citas
@@ -253,18 +256,73 @@ Tareas completadas:
 
 **Acceso**: `/webapp/products?business_id={id}`
 
-### Fase 2: Habilitar Productos en el Asistente (~1 semana)
+### Fase 2: Habilitar Productos en el Asistente (~1-2 semanas)
 
 **Por qué segundo**: Con productos ya configurables, implementamos la funcionalidad conversacional para que el asistente pueda venderlos.
 
-Tareas:
-1. Agregar tools de productos al LLM: `search_products`, `create_order` — mismo patrón que check_availability/create_appointment
-2. Agregar intenciones de productos al IntentAnalyzer: `consultar_productos`, `pedir_producto`, `consultar_pedido`
-3. Agregar recuperación de productos al RetrievalStrategy: incluir `doc_types: ["product"]` en intenciones relevantes
-4. Templates de prompt por tipo de negocio (servicios / productos / mixto) en lugar del prompt hardcodeado de salón de belleza
-5. Notificación al negocio cuando se crea un pedido (mismo patrón que citas)
+**Desafío crítico**: Los pedidos requieren gestión de entrega. Sin eso, el asistente no puede dar un precio total real al cliente.
 
-**Resultado**: El asistente puede tomar pedidos por chat, no solo citas. Un negocio de productos funciona igual que uno de servicios.
+#### Fase 2.1: Infraestructura de Entregas y Órdenes (~2-3 días)
+
+**Objetivo**: Habilitar gestión de zonas de entrega por negocio y preparar el modelo Order completo.
+
+Tareas:
+1. **Modelo y migración de `delivery_zones`**:
+   - `business_id`, `zone_name` (ej: "Vedado", "Centro Habana"), `delivery_cost`, `is_active`
+   - Tabla aislada por negocio (cada negocio define sus zonas)
+2. **Actualizar modelo `Order`**:
+   - Agregar: `delivery_zone_id` (FK nullable), `delivery_cost` (snapshot), `requires_delivery` (boolean)
+   - Mantener: `delivery_address` (dirección exacta del cliente)
+3. **Schemas Pydantic** para delivery_zones (Create, Update, Response)
+4. **CRUD API** de zonas de entrega (`/api/v1/delivery-zones`)
+5. **Admin panel**: Interfaz visual para gestionar zonas y costos de entrega
+
+**Resultado**: El negocio puede configurar zonas de entrega con precios fijos. El modelo Order está listo para capturar entregas completas.
+
+---
+
+#### Fase 2.2: Tools de Productos para el LLM (~2-3 días)
+
+**Objetivo**: El asistente puede buscar productos y crear órdenes con el LLM.
+
+Tareas:
+1. **Implementar `search_products` tool**:
+   - Búsqueda en ChromaDB por nombre, categoría, tags
+   - Retorna productos activos con precio, variantes, disponibilidad
+2. **Implementar `create_order` tool**:
+   - Captura: productos, cantidades, zona de entrega, dirección exacta, teléfono
+   - Calcula: subtotal + delivery_cost = total
+   - Crea Order en BD, notifica al negocio
+3. **Registrar tools** en `unified_conversation_with_tools.py` (mismo patrón que APPOINTMENT_TOOLS)
+4. **Service layer**: `order_service.py` con lógica de creación, validación y notificación
+
+**Resultado**: El LLM tiene acceso determinístico a productos y puede ejecutar pedidos reales.
+
+---
+
+#### Fase 2.3: Pipeline Conversacional de Productos (~2-3 días)
+
+**Objetivo**: El asistente entiende intenciones de productos y recupera contexto relevante.
+
+Tareas:
+1. **Actualizar IntentAnalyzer**:
+   - Agregar intenciones: `consultar_productos`, `pedir_producto`, `consultar_pedido`, `consultar_catalogo`
+   - Ajustar prompts para distinguir productos vs servicios
+2. **Actualizar RetrievalStrategy**:
+   - Incluir `doc_types: ["product"]` en intenciones de productos
+   - Estrategia para `consultar_catalogo`: recuperar productos destacados
+3. **Templates de prompt por tipo de negocio**:
+   - `business_type` en modelo Business: `SERVICES`, `PRODUCTS`, `MIXED`
+   - Prompts diferenciados en `unified_conversation_with_tools.py`:
+     - SERVICES: "Eres asistente de salón de belleza..."
+     - PRODUCTS: "Eres asistente de tienda que toma pedidos..."
+     - MIXED: "Eres asistente que agenda citas Y toma pedidos..."
+
+**Resultado**: El asistente conversacional completo funciona para productos igual que para servicios. Un negocio de productos es funcional end-to-end.
+
+---
+
+**Resultado de Fase 2 completa**: El asistente puede tomar pedidos por chat con gestión de entregas incluida. Un negocio de productos funciona igual que uno de servicios.
 
 ### Fase 3: Catálogo Público Visual (~1-2 semanas)
 
@@ -314,7 +372,9 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 
 ### PRODUCTOS (ej: tienda de ropa, accesorios)
 - Catálogo muestra productos con fotos, variantes y precio
-- Asistente toma pedidos completos (producto, cantidad, dirección, teléfono)
+- Asistente toma pedidos completos (producto, cantidad, zona/dirección entrega, teléfono)
+- Gestión de zonas de entrega con precios fijos por zona (ej: "Vedado $5", "Playa $8")
+- Cálculo automático: subtotal productos + costo entrega = total
 - Tools activos: search_products, create_order
 - No gestiona inventario — solo disponible / no disponible
 
@@ -360,11 +420,21 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 
 ### Próximo paso concreto:
 **Implementar Fase 2**: Habilitar productos en el asistente conversacional. Con el admin ya funcional, ahora el asistente necesita poder vender esos productos:
-1. Agregar `search_products` y `create_order` como OpenAI Tools
-2. Implementar intenciones de productos en IntentAnalyzer
-3. Incluir productos en RetrievalStrategy
-4. Templates de prompts por tipo de negocio
-5. Notificaciones de nuevos pedidos
+
+**Fase 2.1 - Infraestructura** (~2-3 días):
+- Sistema de zonas de entrega con precios por zona
+- Actualizar modelo Order para capturar entregas completas
+- Admin panel para gestionar zonas
+
+**Fase 2.2 - Tools del LLM** (~2-3 días):
+- `search_products` y `create_order` como OpenAI Tools
+- Lógica de cálculo total (subtotal + entrega)
+- Notificaciones de nuevos pedidos
+
+**Fase 2.3 - Pipeline Conversacional** (~2-3 días):
+- Intenciones de productos en IntentAnalyzer
+- Recuperación de productos en RetrievalStrategy
+- Templates de prompts por tipo de negocio (servicios/productos/mixto)
 
 ---
 

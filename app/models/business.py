@@ -71,6 +71,7 @@ class Business(Base):
     business_users = relationship("BusinessUser", back_populates="business", cascade="all, delete-orphan")
     customers = relationship("Customer", back_populates="business", cascade="all, delete-orphan")
     orders = relationship("Order", back_populates="business", cascade="all, delete-orphan")
+    delivery_zones = relationship("DeliveryZone", back_populates="business", cascade="all, delete-orphan")
     knowledge_documents = relationship("KnowledgeDocument", back_populates="business", cascade="all, delete-orphan")
     appointments = relationship("Appointment", back_populates="business", cascade="all, delete-orphan")
     invitations = relationship("Invitation", back_populates="business", cascade="all, delete-orphan")
