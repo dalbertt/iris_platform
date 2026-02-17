@@ -5,6 +5,7 @@ from .service_category import ServiceCategory
 from .business_schedule import BusinessSchedule
 from .business_user import BusinessRole
 from .order import Order
+from .delivery_zone import DeliveryZone
 from .knowledge import KnowledgeDocument
 from .appointment import Appointment, AppointmentStatus
 from .service_schedule import ServiceSchedule
@@ -18,7 +19,7 @@ from .employee_slot import EmployeeSlot
 
 __all__ = [
     "Business", "Product", "ProductCategory", "Service", "ServiceCategory",
-    "BusinessSchedule", "BusinessRole", "Order", "KnowledgeDocument", 
+    "BusinessSchedule", "BusinessRole", "Order", "DeliveryZone", "KnowledgeDocument", 
     "Appointment", "AppointmentStatus", "ServiceSchedule", "Invitation", "Customer",
     # Sistema de empleados
     "Employee", "EmployeeStatus", "EmployeeRole",

@@ -431,3 +431,47 @@ async def get_business_branding(
     except Exception as e:
         logger.error(f"Error sirviendo configuración de branding: {e}")
         raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
+@router.get("/webapp/delivery-zones", response_class=HTMLResponse)
+async def get_delivery_zones_page(
+    request: Request,
+    business_id: int = Query(..., description="ID del negocio"),
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
+    db: Session = Depends(get_database)
+):
+    """
+    Sirve la página de gestión de zonas de entrega.
+    Permite crear, editar, activar/desactivar y eliminar zonas de entrega.
+    """
+    # Verificar autenticación
+    if current_user is None:
+        current_path = request.url.path
+        login_url = f"/api/v1/auth/login?next={current_path}?business_id={business_id}"
+        return RedirectResponse(url=login_url, status_code=302)
+    
+    # Verificar acceso al negocio
+    if not current_user.is_platform_admin():
+        if current_user.business_id != business_id:
+            logger.warning(f"Usuario {current_user.email} intentó acceder a negocio {business_id} sin autorización")
+            return RedirectResponse(url=f"/webapp/delivery-zones?business_id={current_user.business_id}", status_code=302)
+    
+    try:
+        # Obtener información del negocio
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            logger.error(f"Negocio {business_id} no encontrado")
+            raise HTTPException(status_code=404, detail="Negocio no encontrado")
+        
+        return templates.TemplateResponse("delivery_zones/dashboard.html", {
+            "request": request,
+            "business": business,
+            "business_id": business_id,
+            "user": current_user
+        })
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error sirviendo gestión de zonas de entrega: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")

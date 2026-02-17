@@ -1,0 +1,458 @@
+{% extends "base.html" %}
+
+{% block title %}{{ business.name }} - Zonas de Entrega{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/business_banner.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
+<style>
+/* Estilos para gestión de zonas de entrega */
+.zones-table-wrapper {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    margin-top: var(--space-lg);
+}
+
+.zones-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.zones-table thead {
+    background: var(--color-gray-50);
+    border-bottom: 2px solid var(--color-gray-200);
+}
+
+.zones-table th {
+    padding: var(--space-md);
+    text-align: left;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-700);
+    font-size: var(--font-size-sm);
+    text-transform: uppercase;
+}
+
+.zones-table td {
+    padding: var(--space-md);
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.zones-table tbody tr:hover {
+    background: var(--color-gray-50);
+}
+
+.zone-status-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.zone-status-badge.active {
+    background: var(--color-success-light);
+    color: var(--color-success-dark);
+}
+
+.zone-status-badge.inactive {
+    background: var(--color-gray-200);
+    color: var(--color-gray-700);
+}
+
+.empty-state {
+    text-align: center;
+    padding: var(--space-2xl);
+    color: var(--color-gray-600);
+}
+
+.empty-state i {
+    font-size: 48px;
+    color: var(--color-gray-400);
+    margin-bottom: var(--space-md);
+}
+
+/* Modal */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-content {
+    background: white;
+    padding: var(--space-xl);
+    border-radius: var(--radius-lg);
+    max-width: 500px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-lg);
+}
+
+.modal-header h2 {
+    margin: 0;
+    color: var(--color-gray-900);
+}
+
+.close-modal {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: var(--color-gray-500);
+}
+
+.form-group {
+    margin-bottom: var(--space-md);
+}
+
+.form-group label {
+    display: block;
+    font-weight: var(--font-weight-medium);
+    margin-bottom: var(--space-xs);
+    color: var(--color-gray-700);
+}
+
+.form-group input,
+.form-group textarea {
+    width: 100%;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-base);
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-light);
+}
+
+.form-actions {
+    display: flex;
+    gap: var(--space-sm);
+    justify-content: flex-end;
+    margin-top: var(--space-lg);
+}
+
+@media (max-width: 768px) {
+    .zones-table-wrapper {
+        overflow-x: auto;
+    }
+    
+    .zones-table {
+        min-width: 600px;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Business Banner -->
+{% include "components/business_banner.html" %}
+
+<div class="container">
+    <!-- Header -->
+    <div class="dashboard-header">
+        <div>
+            <h1 class="dashboard-title">Zonas de Entrega</h1>
+            <p class="dashboard-subtitle">Gestiona las zonas de entrega y costos de domicilio</p>
+        </div>
+        <button class="btn btn-primary" onclick="openCreateModal()">
+            <i class="icon">➕</i>
+            Nueva Zona
+        </button>
+    </div>
+
+    <!-- Tabla de Zonas -->
+    <div class="zones-table-wrapper">
+        <table class="zones-table" id="zonesTable">
+            <thead>
+                <tr>
+                    <th>Zona</th>
+                    <th>Descripción</th>
+                    <th>Costo</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="zonesTableBody">
+                <tr>
+                    <td colspan="5">
+                        <div class="empty-state">
+                            <i>📦</i>
+                            <p>No hay zonas de entrega configuradas</p>
+                            <p style="font-size: var(--font-size-sm); color: var(--color-gray-500);">
+                                Crea tu primera zona para comenzar
+                            </p>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Create/Edit -->
+<div id="zoneModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalTitle">Nueva Zona de Entrega</h2>
+            <button class="close-modal" onclick="closeModal()">&times;</button>
+        </div>
+        <form id="zoneForm">
+            <input type="hidden" id="zoneId">
+            
+            <div class="form-group">
+                <label for="zoneName">Nombre de la Zona *</label>
+                <input type="text" id="zoneName" required placeholder="ej: Vedado, Centro Habana">
+            </div>
+            
+            <div class="form-group">
+                <label for="zoneDescription">Descripción</label>
+                <textarea id="zoneDescription" rows="2" placeholder="Descripción opcional de la cobertura"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="deliveryCost">Costo de Entrega *</label>
+                <input type="number" id="deliveryCost" required min="0" step="0.01" placeholder="0.00">
+            </div>
+            
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="isActive" checked>
+                    Zona activa
+                </label>
+            </div>
+            
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const businessId = {{ business_id }};
+let zones = [];
+
+// Cargar zonas al iniciar
+document.addEventListener('DOMContentLoaded', () => {
+    loadZones();
+});
+
+async function loadZones() {
+    try {
+        const response = await fetch(`/api/v1/delivery-zones/business/${businessId}`);
+        const data = await response.json();
+        zones = data.zones || [];
+        renderZones();
+    } catch (error) {
+        console.error('Error cargando zonas:', error);
+        showNotification('Error al cargar zonas de entrega', 'error');
+    }
+}
+
+function renderZones() {
+    const tbody = document.getElementById('zonesTableBody');
+    
+    if (zones.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5">
+                    <div class="empty-state">
+                        <i>📦</i>
+                        <p>No hay zonas de entrega configuradas</p>
+                        <p style="font-size: var(--font-size-sm); color: var(--color-gray-500);">
+                            Crea tu primera zona para comenzar
+                        </p>
+                    </div>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    tbody.innerHTML = zones.map(zone => `
+        <tr>
+            <td><strong>${zone.zone_name}</strong></td>
+            <td>${zone.description || '-'}</td>
+            <td>$${parseFloat(zone.delivery_cost).toFixed(2)}</td>
+            <td>
+                <span class="zone-status-badge ${zone.is_active ? 'active' : 'inactive'}">
+                    ${zone.is_active ? 'Activa' : 'Inactiva'}
+                </span>
+            </td>
+            <td>
+                <div class="actions-cell">
+                    <button class="btn btn-sm btn-secondary" onclick="editZone(${zone.id})" title="Editar">
+                        ✏️
+                    </button>
+                    <button class="btn btn-sm btn-${zone.is_active ? 'warning' : 'success'}" 
+                            onclick="toggleZoneStatus(${zone.id})" 
+                            title="${zone.is_active ? 'Desactivar' : 'Activar'}">
+                        ${zone.is_active ? '⏸️' : '▶️'}
+                    </button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteZone(${zone.id})" title="Eliminar">
+                        🗑️
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function openCreateModal() {
+    document.getElementById('modalTitle').textContent = 'Nueva Zona de Entrega';
+    document.getElementById('zoneForm').reset();
+    document.getElementById('zoneId').value = '';
+    document.getElementById('isActive').checked = true;
+    document.getElementById('zoneModal').classList.add('active');
+}
+
+function editZone(zoneId) {
+    const zone = zones.find(z => z.id === zoneId);
+    if (!zone) return;
+    
+    document.getElementById('modalTitle').textContent = 'Editar Zona de Entrega';
+    document.getElementById('zoneId').value = zone.id;
+    document.getElementById('zoneName').value = zone.zone_name;
+    document.getElementById('zoneDescription').value = zone.description || '';
+    document.getElementById('deliveryCost').value = zone.delivery_cost;
+    document.getElementById('isActive').checked = zone.is_active;
+    document.getElementById('zoneModal').classList.add('active');
+}
+
+function closeModal() {
+    document.getElementById('zoneModal').classList.remove('active');
+}
+
+document.getElementById('zoneForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const zoneId = document.getElementById('zoneId').value;
+    const data = {
+        zone_name: document.getElementById('zoneName').value,
+        description: document.getElementById('zoneDescription').value || null,
+        delivery_cost: parseFloat(document.getElementById('deliveryCost').value),
+        is_active: document.getElementById('isActive').checked,
+        business_id: businessId
+    };
+    
+    try {
+        let response;
+        if (zoneId) {
+            // Actualizar
+            response = await fetch(`/api/v1/delivery-zones/${zoneId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            // Crear
+            response = await fetch('/api/v1/delivery-zones/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Error al guardar zona');
+        }
+        
+        showNotification(zoneId ? 'Zona actualizada' : 'Zona creada exitosamente', 'success');
+        closeModal();
+        await loadZones();
+    } catch (error) {
+        console.error('Error guardando zona:', error);
+        showNotification(error.message, 'error');
+    }
+});
+
+async function toggleZoneStatus(zoneId) {
+    try {
+        const response = await fetch(`/api/v1/delivery-zones/${zoneId}/toggle-status`, {
+            method: 'PATCH'
+        });
+        
+        if (!response.ok) throw new Error('Error al cambiar estado');
+        
+        showNotification('Estado actualizado', 'success');
+        await loadZones();
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('Error al cambiar estado', 'error');
+    }
+}
+
+async function deleteZone(zoneId) {
+    if (!confirm('¿Estás seguro de eliminar esta zona? Esta acción no se puede deshacer.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/v1/delivery-zones/${zoneId}`, {
+            method: 'DELETE'
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Error al eliminar zona');
+        }
+        
+        showNotification('Zona eliminada', 'success');
+        await loadZones();
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification(error.message, 'error');
+    }
+}
+
+function showNotification(message, type = 'info') {
+    // Implementación simple de notificaciones
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 16px 24px;
+        background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
+        color: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        z-index: 10000;
+        animation: slideIn 0.3s ease;
+    `;
+    notification.textContent = message;
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
+}
+</script>
+{% endblock %}
