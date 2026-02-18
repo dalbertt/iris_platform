@@ -219,15 +219,21 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
   - Marcar productos destacados
   - Auto-sync a ChromaDB en cada cambio
   - Responsive design (desktop/tablet/mobile)
+- **✅ FASE 2.1 COMPLETADA**: Infraestructura de entregas y órdenes:
+  - Sistema de zonas de entrega con precios fijos por zona
+  - Modelo DeliveryZone en BD (business_id, zone_name, delivery_cost, is_active)
+  - Modelo Order actualizado (delivery_zone_id, delivery_cost, requires_delivery)
+  - CRUD API completo de zonas de entrega (/api/v1/delivery-zones)
+  - Admin dashboard para gestionar zonas y costos
+  - Service layer con cálculo automático de costos de entrega
+  - Accesible desde panel admin con navegación integrada
 
 ### Lo que existe parcialmente:
 - Modelo Product en BD (completo con variantes, atributos, tags)
 - CRUD API de productos (funcional, endpoints completos)
 - Sync de productos a ChromaDB (embeddings funcionando)
-- Modelo Order en BD (order_items, total, delivery_address)
 
 ### Lo que NO existe:
-- **Gestión de entregas** — el modelo Order tiene `delivery_address` pero no hay sistema de zonas con precios
 - **Tools de productos para el LLM** — APPOINTMENT_TOOLS solo maneja citas, no pedidos
 - **Flujo conversacional de pedidos** — el sistema de órdenes fue marcado como DEPRECATED y pivotado a servicios
 - **Intenciones de productos en IntentAnalyzer** — solo conoce intenciones de servicios/citas
@@ -262,22 +268,25 @@ Tareas completadas:
 
 **Desafío crítico**: Los pedidos requieren gestión de entrega. Sin eso, el asistente no puede dar un precio total real al cliente.
 
-#### Fase 2.1: Infraestructura de Entregas y Órdenes (~2-3 días)
+#### ✅ Fase 2.1: Infraestructura de Entregas y Órdenes — COMPLETADA (17 Feb 2026)
 
 **Objetivo**: Habilitar gestión de zonas de entrega por negocio y preparar el modelo Order completo.
 
-Tareas:
-1. **Modelo y migración de `delivery_zones`**:
+Tareas completadas:
+1. ✅ **Modelo y migración de `delivery_zones`**:
    - `business_id`, `zone_name` (ej: "Vedado", "Centro Habana"), `delivery_cost`, `is_active`
    - Tabla aislada por negocio (cada negocio define sus zonas)
-2. **Actualizar modelo `Order`**:
-   - Agregar: `delivery_zone_id` (FK nullable), `delivery_cost` (snapshot), `requires_delivery` (boolean)
-   - Mantener: `delivery_address` (dirección exacta del cliente)
-3. **Schemas Pydantic** para delivery_zones (Create, Update, Response)
-4. **CRUD API** de zonas de entrega (`/api/v1/delivery-zones`)
-5. **Admin panel**: Interfaz visual para gestionar zonas y costos de entrega
+   - Migración aplicada: `ea89d3036a3f_add_delivery_zones_table_and_update_order.py`
+2. ✅ **Actualizar modelo `Order`**:
+   - Agregado: `delivery_zone_id` (FK nullable), `delivery_cost` (snapshot), `requires_delivery` (boolean)
+   - Mantenido: `delivery_address` (dirección exacta del cliente)
+3. ✅ **Schemas Pydantic** para delivery_zones (Create, Update, Response, List)
+4. ✅ **CRUD API** de zonas de entrega (`/api/v1/delivery-zones`): 6 endpoints funcionales
+5. ✅ **Service layer**: `delivery_zone_service.py` con validación, cálculo de costos, búsqueda de zonas
+6. ✅ **Admin panel**: Dashboard en `/webapp/delivery-zones` siguiendo diseño del sistema
+7. ✅ **Navegación integrada**: Link accesible desde dashboard principal del admin
 
-**Resultado**: El negocio puede configurar zonas de entrega con precios fijos. El modelo Order está listo para capturar entregas completas.
+**Resultado alcanzado**: El negocio puede configurar zonas de entrega con precios fijos. El modelo Order está listo para capturar entregas completas con cálculo automático de costos.
 
 ---
 
@@ -419,17 +428,18 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 | ¿Pricing? | $99 setup + $29/mes. Break-even con 6-7 clientes |
 
 ### Próximo paso concreto:
-**Implementar Fase 2**: Habilitar productos en el asistente conversacional. Con el admin ya funcional, ahora el asistente necesita poder vender esos productos:
+**Continuar Fase 2**: Con la infraestructura de productos y entregas completa (Fase 1 + Fase 2.1), ahora el asistente necesita poder vender esos productos:
 
-**Fase 2.1 - Infraestructura** (~2-3 días):
-- Sistema de zonas de entrega con precios por zona
-- Actualizar modelo Order para capturar entregas completas
-- Admin panel para gestionar zonas
+**✅ Fase 2.1 - Infraestructura** (COMPLETADA):
+- ✅ Sistema de zonas de entrega con precios por zona
+- ✅ Actualizar modelo Order para capturar entregas completas
+- ✅ Admin panel para gestionar zonas
 
-**Fase 2.2 - Tools del LLM** (~2-3 días):
-- `search_products` y `create_order` como OpenAI Tools
-- Lógica de cálculo total (subtotal + entrega)
-- Notificaciones de nuevos pedidos
+**Fase 2.2 - Tools del LLM** (~2-3 días) — PRÓXIMO:
+- `search_products` tool: búsqueda en ChromaDB por nombre, categoría, tags
+- `create_order` tool: captura productos, zona, dirección, calcula total (subtotal + entrega)
+- Registrar tools en `unified_conversation_with_tools.py`
+- `order_service.py` con notificaciones de nuevos pedidos
 
 **Fase 2.3 - Pipeline Conversacional** (~2-3 días):
 - Intenciones de productos en IntentAnalyzer
@@ -438,4 +448,4 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 
 ---
 
-**Última actualización**: 16 Feb 2026
+**Última actualización**: 17 Feb 2026
