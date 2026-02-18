@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from openai import AsyncOpenAI
 
 from app.config import settings
-from app.services.openai_tools_service import OpenAIToolsService, APPOINTMENT_TOOLS
+from app.services.openai_tools_service import OpenAIToolsService, APPOINTMENT_TOOLS, PRODUCT_TOOLS
 
 _logger = logging.getLogger(__name__)
 
@@ -130,6 +130,7 @@ class UnifiedConversationWithTools:
             # PASO 3: Loop de ejecución de Tools (máx 10 iteraciones)
             # ==============================================================
             
+            ALL_TOOLS = APPOINTMENT_TOOLS + PRODUCT_TOOLS
             tools_executed = []
             max_iterations = 10
             iteration = 0
@@ -142,7 +143,7 @@ class UnifiedConversationWithTools:
                 response = await self.client.chat.completions.create(
                     model="gpt-4o-mini",
                     messages=messages,
-                    tools=APPOINTMENT_TOOLS,
+                    tools=ALL_TOOLS,
                     tool_choice="auto",
                     temperature=0.3,
                     max_tokens=1500
@@ -175,6 +176,10 @@ class UnifiedConversationWithTools:
                     for tool_call in assistant_message.tool_calls:
                         tool_name = tool_call.function.name
                         tool_args = json.loads(tool_call.function.arguments)
+                        
+                        # Inyectar customer_chat_id para create_order
+                        if tool_name == "create_order" and "customer_chat_id" not in tool_args:
+                            tool_args["customer_chat_id"] = str(chat_id)
                         
                         _logger.info(f"[UnifiedTools] Ejecutando {tool_name}: {tool_args}")
                         
