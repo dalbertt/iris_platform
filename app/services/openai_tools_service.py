@@ -14,13 +14,19 @@ import logging
 import json
 from datetime import datetime, date, time, timedelta
 from typing import Dict, List, Optional, Any
+from decimal import Decimal
 from app.models.employee import EmployeeStatus
 from sqlalchemy.orm import Session
 
 from app.services.appointment_service import AppointmentManagementService
+from app.services.order_service import OrderService
+from app.services.rag_service import RAGService
 from app.models import Service, Employee, Business
+from app.models.product import Product, ProductStatus
+from app.models.order import Order
 from app.models.service import ServiceStatus
 from app.schemas.appointment import AppointmentCreate
+from app.schemas.order import OrderCreate, OrderItemCreate
 
 _logger = logging.getLogger(__name__)
 
@@ -165,6 +171,123 @@ Esta herramienta crea el registro en la base de datos y es IRREVERSIBLE.""",
 
 
 # ============================================================================
+# PRODUCT TOOLS - Herramientas para gestión de productos y pedidos
+# ============================================================================
+
+PRODUCT_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_products",
+            "description": """Busca productos en el catálogo del negocio.
+            
+CUÁNDO USAR:
+- Cliente pregunta por productos: "¿tienen vestidos?", "qué productos venden?"
+- Cliente busca algo específico: "quiero un iPhone azul", "busco camisetas"
+- Cliente pregunta por precio, variantes, disponibilidad de productos
+- Cliente dice "muéstrame el catálogo"
+
+Retorna lista de productos activos con nombre, precio, variantes disponibles y estado.""",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Término de búsqueda (ej: 'vestido', 'iPhone', 'camiseta roja')"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Número máximo de resultados a retornar (default: 5)",
+                        "default": 5
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_order",
+            "description": """Crea un pedido confirmado en el sistema.
+
+REGLAS CRÍTICAS:
+1. SOLO usar DESPUÉS de:
+   - Cliente confirmó EXPLÍCITAMENTE: "sí quiero comprar", "confirma el pedido", "dale"
+   - Se ejecutó search_products para verificar productos disponibles
+   - Se capturaron TODOS los datos obligatorios
+
+2. Datos OBLIGATORIOS:
+   - product_items: Lista con product_id, quantity, variant_selection
+   - client_name: Nombre del cliente
+   - contact_phone: Teléfono de contacto
+   - Si requires_delivery=true: delivery_zone_name y delivery_address
+
+3. NO usar si:
+   - Cliente solo pregunta: "¿cuánto cuesta?", "¿tienen disponible?"
+   - Falta información crítica (nombre, teléfono, dirección)
+   - Cliente no confirmó explícitamente
+
+Esta herramienta crea el pedido en BD, calcula el total y notifica al negocio.""",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "product_items": {
+                        "type": "array",
+                        "description": "Lista de productos del pedido",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "product_id": {
+                                    "type": "integer",
+                                    "description": "ID del producto"
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "description": "Cantidad solicitada"
+                                },
+                                "variant_selection": {
+                                    "type": "object",
+                                    "description": "Variantes seleccionadas (ej: {'talla': 'M', 'color': 'Rojo'})"
+                                }
+                            },
+                            "required": ["product_id", "quantity"]
+                        }
+                    },
+                    "client_name": {
+                        "type": "string",
+                        "description": "Nombre completo del cliente"
+                    },
+                    "contact_phone": {
+                        "type": "string",
+                        "description": "Teléfono de contacto del cliente"
+                    },
+                    "requires_delivery": {
+                        "type": "boolean",
+                        "description": "Si requiere entrega a domicilio (true) o es pickup en tienda (false)",
+                        "default": True
+                    },
+                    "delivery_zone_name": {
+                        "type": "string",
+                        "description": "Nombre de la zona de entrega (requerido si requires_delivery=true)"
+                    },
+                    "delivery_address": {
+                        "type": "string",
+                        "description": "Dirección exacta de entrega (requerido si requires_delivery=true)"
+                    },
+                    "notes": {
+                        "type": "string",
+                        "description": "Notas adicionales del cliente (opcional)"
+                    }
+                },
+                "required": ["product_items", "client_name", "contact_phone"]
+            }
+        }
+    }
+]
+
+
+# ============================================================================
 # CLASE PRINCIPAL: OpenAIToolsService
 # ============================================================================
 
@@ -187,15 +310,17 @@ class OpenAIToolsService:
         self.business_id = business_id
         self.db = db
         self.appointment_service = AppointmentManagementService
+        self.order_service = OrderService
+        self.rag_service = RAGService()
         
     def get_tools_definitions(self) -> List[Dict]:
         """
         Retorna las definiciones de tools para pasarlas a OpenAI API
         
         Returns:
-            Lista de definiciones de tools en formato OpenAI
+            Lista de definiciones de tools en formato OpenAI (citas + productos)
         """
-        return APPOINTMENT_TOOLS
+        return APPOINTMENT_TOOLS + PRODUCT_TOOLS
     
     def execute_tool(self, tool_name: str, arguments: Dict[str, Any]) -> str:
         """
@@ -220,10 +345,17 @@ class OpenAIToolsService:
                 result = self._tool_get_available_slots(**arguments)
             elif tool_name == "create_appointment":
                 result = self._tool_create_appointment(**arguments)
+            elif tool_name == "search_products":
+                result = self._tool_search_products(**arguments)
+            elif tool_name == "create_order":
+                result = self._tool_create_order(**arguments)
             else:
                 result = {
                     "error": f"Tool '{tool_name}' no implementado",
-                    "available_tools": ["check_availability", "get_available_slots", "create_appointment"]
+                    "available_tools": [
+                        "check_availability", "get_available_slots", "create_appointment",
+                        "search_products", "create_order"
+                    ]
                 }
             
             _logger.info(f"[OpenAITools] Resultado de {tool_name}: {str(result)[:200]}")
@@ -679,8 +811,60 @@ class OpenAIToolsService:
                 "success": False,
                 "error": "creation_failed",
                 "message": f"Error creando la cita: {e}"
+            }    
+    # ========================================================================
+    # IMPLEMENTACIÓN DE PRODUCT TOOLS (Lógica de negocio de productos)
+    # ========================================================================
+    
+    def _tool_search_products(
+        self,
+        query: str,
+        limit: int = 5
+    ) -> Dict:
+        """
+        Busca productos en el catálogo usando ChromaDB.
+        
+        Args:
+            query: Término de búsqueda
+            limit: Número máximo de resultados
+            
+        Returns:
+            {
+                "products": [...],
+                "total_found": int,
+                "query": str
             }
-
+        """
+        try:
+            # Buscar en ChromaDB usando RAGService
+            collection_name = f"products_{self.business_id}"
+            
+            # Verificar si el negocio tiene productos
+            products_count = self.db.query(Product).filter(
+                Product.business_id == self.business_id,
+                Product.status == ProductStatus.ACTIVE
+            ).count()
+            
+            if products_count == 0:
+                return {
+                    "products": [],
+                    "total_found": 0,
+                    "query": query,
+                    "message": "No hay productos disponibles en este momento"
+                }
+            
+            # Buscar usando ChromaDB con el método del RAG service
+            _logger.info(f"[search_products] Buscando '{query}' en collection {collection_name}")      # Obtener productos directamente de la BD con búsqueda simple por ahora
+            # TODO: Mejorar con búsqueda vectorial de ChromaDB cuando esté disponible
+        except Exception as e:
+            _logger.error(f"Error en search_products: {e}", exc_info=True)
+            return {
+                "products": [],
+                "total_found": 0,
+                "query": query,
+                "error": str(e),
+                "message": "Error buscando productos"
+            }
 
 # ============================================================================
 # FUNCIÓN DE UTILIDAD

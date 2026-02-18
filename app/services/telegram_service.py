@@ -741,6 +741,77 @@ async def notify_manager_new_appointment(appointment, bot_instance: BotInstance,
         _logger.error(f"Error notificando cita {appointment.id} al manager: {e}")
 
 
+async def notify_manager_new_order(order, bot_instance: BotInstance, db: Session):
+    """Notifica al manager sobre un nuevo pedido confirmado"""
+    try:
+        from app.models.business import Business
+        from app.models.order import Order
+        
+        business = db.query(Business).filter(Business.id == bot_instance.business_id).first()
+        
+        if not business or not business.sales_notification_chat_id:
+            _logger.warning(f"No se configuró chat de notificaciones para negocio {bot_instance.business_id}")
+            return
+        
+        # Formatear items del pedido
+        items_lines = []
+        subtotal = 0
+        for item in order.order_items:
+            item_name = item.get('product_name', 'Producto')
+            quantity = item.get('quantity', 1)
+            unit_price = item.get('unit_price', 0)
+            item_subtotal = item.get('subtotal', unit_price * quantity)
+            subtotal += item_subtotal
+            
+            # Agregar variantes si existen
+            variant_text = ""
+            if item.get('variant_selection'):
+                variants = ", ".join([f"{k}: {v}" for k, v in item['variant_selection'].items()])
+                variant_text = f" ({variants})"
+            
+            items_lines.append(f"  • {quantity}x {item_name}{variant_text} - ${item_subtotal:.2f}")
+        
+        items_text = "\n".join(items_lines)
+        
+        # Información de entrega
+        delivery_info = ""
+        if order.requires_delivery:
+            delivery_zone = order.delivery_zone.zone_name if order.delivery_zone else "No especificada"
+            delivery_info = f"""
+🚚 <b>Entrega:</b> ${order.delivery_cost:.2f} ({delivery_zone})
+📍 <b>Dirección:</b> {order.delivery_address}"""
+        else:
+            delivery_info = "\n🏪 <b>Pickup en tienda</b>"
+        
+        notification = f"""🛍️ <b>NUEVO PEDIDO RECIBIDO</b>
+
+📦 <b>Productos:</b>
+{items_text}
+
+💰 <b>Subtotal:</b> ${subtotal:.2f}{delivery_info}
+
+<b>💵 TOTAL: ${order.total_amount:.2f}</b>
+
+👥 <b>Cliente:</b> {order.customer_name}
+📞 <b>Contacto:</b> {order.contact_phone}"""
+
+        if order.notes:
+            notification += f"\n\n📝 <b>Notas:</b> {order.notes}"
+        
+        notification += f"\n\n🆔 <b>ID Pedido:</b> #PED-{order.id:06d}"
+        
+        await send_immediate_message(
+            business.sales_notification_chat_id,
+            notification,
+            bot_instance.telegram_api_url
+        )
+        
+        _logger.info(f"✅ Notificación de pedido {order.id} enviada al manager")
+        
+    except Exception as e:
+        _logger.error(f"❌ Error notificando pedido al manager: {e}", exc_info=True)
+
+
 # ==================== STARTUP FUNCTIONS ====================
 async def start_all_bots():
     """Inicia todos los bots de Telegram activos - Llamado desde main.py"""
