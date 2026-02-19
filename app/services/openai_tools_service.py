@@ -854,8 +854,42 @@ class OpenAIToolsService:
                 }
             
             # Buscar usando ChromaDB con el método del RAG service
-            _logger.info(f"[search_products] Buscando '{query}' en collection {collection_name}")      # Obtener productos directamente de la BD con búsqueda simple por ahora
+            _logger.info(f"[search_products] Buscando '{query}' en collection {collection_name}")
+            
             # TODO: Mejorar con búsqueda vectorial de ChromaDB cuando esté disponible
+            # Por ahora usamos búsqueda SQL simple como fallback (solo en campos text)
+            from sqlalchemy import or_
+            
+            products = self.db.query(Product).filter(
+                Product.business_id == self.business_id,
+                Product.status == ProductStatus.ACTIVE,
+                or_(
+                    Product.name.ilike(f"%{query}%"),
+                    Product.description.ilike(f"%{query}%")
+                )
+            ).limit(limit).all()
+            
+            # Formatear resultados para el LLM
+            products_data = []
+            for product in products:
+                products_data.append({
+                    "id": product.id,
+                    "name": product.name,
+                    "description": product.description or "",
+                    "price": float(product.price),
+                    "variants": product.variants or [],
+                    "status": product.status.value,
+                    "is_featured": product.is_featured,
+                    "image_url": product.image_url or None
+                })
+            
+            return {
+                "products": products_data,
+                "total_found": len(products_data),
+                "query": query,
+                "message": f"Encontrados {len(products_data)} productos" if products_data else "No se encontraron productos"
+            }
+            
         except Exception as e:
             _logger.error(f"Error en search_products: {e}", exc_info=True)
             return {
@@ -864,6 +898,124 @@ class OpenAIToolsService:
                 "query": query,
                 "error": str(e),
                 "message": "Error buscando productos"
+            }
+    
+    def _tool_create_order(
+        self,
+        product_items: List[Dict],
+        client_name: str,
+        contact_phone: str,
+        customer_chat_id: str,
+        requires_delivery: bool = True,
+        delivery_zone_name: Optional[str] = None,
+        delivery_address: Optional[str] = None,
+        notes: Optional[str] = None
+    ) -> Dict:
+        """
+        Crea una orden/pedido confirmado en el sistema.
+        
+        IMPORTANTE: Esta herramienta hace un INSERT real en la base de datos.
+        Solo debe ejecutarse cuando:
+        1. Cliente confirmó explícitamente la compra
+        2. Se capturaron todos los datos obligatorios
+        
+        Args:
+            product_items: Lista de productos [{product_id, quantity, variant_selection}]
+            client_name: Nombre completo del cliente
+            contact_phone: Teléfono de contacto
+            customer_chat_id: ID del chat de Telegram (inyectado automáticamente)
+            requires_delivery: Si requiere entrega a domicilio
+            delivery_zone_name: Nombre de la zona de entrega (requerido si requires_delivery=True)
+            delivery_address: Dirección exacta de entrega (requerido si requires_delivery=True)
+            notes: Notas adicionales del cliente
+            
+        Returns:
+            {
+                "success": bool,
+                "order_id": int,
+                "confirmation_code": str,
+                "summary": {...},
+                "message": str
+            }
+        """
+        try:
+            # 1. Validar datos obligatorios
+            if not product_items or len(product_items) == 0:
+                return {
+                    "success": False,
+                    "error": "no_products",
+                    "message": "Debe especificar al menos un producto"
+                }
+            
+            if requires_delivery:
+                if not delivery_zone_name:
+                    return {
+                        "success": False,
+                        "error": "missing_delivery_zone",
+                        "message": "Debe especificar la zona de entrega"
+                    }
+                if not delivery_address:
+                    return {
+                        "success": False,
+                        "error": "missing_delivery_address",
+                        "message": "Debe especificar la dirección de entrega"
+                    }
+            
+            # 2. Construir OrderItemCreate para cada producto
+            order_items = []
+            for item in product_items:
+                order_items.append(OrderItemCreate(
+                    product_id=item.get("product_id"),
+                    quantity=item.get("quantity"),
+                    variant_selection=item.get("variant_selection")
+                ))
+            
+            # 3. Construir OrderCreate
+            order_data = OrderCreate(
+                business_id=self.business_id,
+                customer_chat_id=customer_chat_id,
+                customer_name=client_name,
+                order_items=order_items,
+                contact_phone=contact_phone,
+                requires_delivery=requires_delivery,
+                delivery_zone_name=delivery_zone_name if requires_delivery else None,
+                delivery_address=delivery_address if requires_delivery else None,
+                notes=notes or ""
+            )
+            
+            # 4. Crear orden usando OrderService
+            _logger.info(f"[create_order] Creando orden para {client_name} con {len(order_items)} productos")
+            order = self.order_service.create_order(order_data, self.db)
+            
+            # 5. Generar código de confirmación
+            confirmation_code = f"ORD-{order.id:06d}"
+            
+            # 6. Calcular resumen para respuesta
+            summary = self.order_service.calculate_order_summary(order)
+            
+            return {
+                "success": True,
+                "order_id": order.id,
+                "confirmation_code": confirmation_code,
+                "summary": summary,
+                "message": f"¡Pedido confirmado! Código: {confirmation_code}. Total: ${summary['total']:.2f}"
+            }
+            
+        except ValueError as e:
+            # Errores de validación (productos no encontrados, zona inválida, etc.)
+            _logger.warning(f"[create_order] Validación fallida: {e}")
+            return {
+                "success": False,
+                "error": "validation_error",
+                "message": f"Error de validación: {str(e)}"
+            }
+        except Exception as e:
+            # Errores inesperados
+            _logger.error(f"[create_order] Error creando orden: {e}", exc_info=True)
+            return {
+                "success": False,
+                "error": "creation_failed",
+                "message": f"Error creando el pedido. Por favor intente nuevamente."
             }
 
 # ============================================================================

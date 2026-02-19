@@ -210,20 +210,20 @@ EJEMPLOS DE DIFERENCIACIÓN CRÍTICA
 ═══════════════════════════════════════════════════════════════
 
 **Políticas vs Cancelación:**
-- "¿Cuáles son sus políticas de cancelación?" → consultar_politicas ✅
-- "¿Puedo cancelar mi cita?" → cancelar_cita ✅
-- "¿Qué pasa si cancelo?" → consultar_politicas ✅
-- "Quiero cancelar" → cancelar_cita ✅
+- "¿Cuáles son sus políticas de cancelación?" → consultar_politicas
+- "¿Puedo cancelar mi cita?" → cancelar_cita
+- "¿Qué pasa si cancelo?" → consultar_politicas
+- "Quiero cancelar" → cancelar_cita
 
 **Disponibilidad vs Políticas:**
-- "¿Cuándo puedo agendar?" → consultar_disponibilidad ✅
-- "¿Cuál es su horario de atención?" → pregunta_general ✅
-- "¿Tienen política de llegadas tarde?" → consultar_politicas ✅
+- "¿Cuándo puedo agendar?" → consultar_disponibilidad
+- "¿Cuál es su horario de atención?" → pregunta_general
+- "¿Tienen política de llegadas tarde?" → consultar_politicas
 
 **Info Servicio vs Políticas:**
-- "¿Cómo funciona el servicio de extensiones?" → solicitar_info_servicio ✅
-- "¿Cuáles son los requisitos para el servicio?" → consultar_politicas ✅
-- "¿Qué incluye el tratamiento?" → solicitar_info_servicio ✅
+- "¿Cómo funciona el servicio de extensiones?" → solicitar_info_servicio 
+- "¿Cuáles son los requisitos para el servicio?" → consultar_politicas 
+- "¿Qué incluye el tratamiento?" → solicitar_info_servicio 
 
 ═══════════════════════════════════════════════════════════════
 FORMATO DE RESPUESTA (JSON ESTRICTO)
