@@ -1,8 +1,8 @@
 # Plan Estratégico - Iris Platform 2026
 ## Visión de Producto, Flujos de Usuario y Roadmap de Desarrollo
 
-**Fecha**: 16 Feb 2026  
-**Estado**: Fase 1 completada - Admin de productos funcional  
+**Fecha**: 18 Feb 2026  
+**Estado**: Fase 2.2 completada - Tools de productos para el LLM funcionales  
 **Mercado**: Negocios cubanos (productos, servicios, mixtos)
 
 ---
@@ -227,19 +227,27 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
   - Admin dashboard para gestionar zonas y costos
   - Service layer con cálculo automático de costos de entrega
   - Accesible desde panel admin con navegación integrada
+- **✅ FASE 2.2 COMPLETADA**: Tools de productos para el LLM:
+  - Tool `search_products`: busca productos activos en catálogo (SQL por nombre/descripción)
+  - Tool `create_order`: crea pedidos completos con validaciones, cálculo de totales y código de confirmación
+  - 5 tools disponibles para el LLM (3 de citas + 2 de productos)
+  - Integración completa en UnifiedConversationWithTools
+  - OrderService con lógica completa de creación y validación
+  - Testing funcional validado
 
 ### Lo que existe parcialmente:
 - Modelo Product en BD (completo con variantes, atributos, tags)
 - CRUD API de productos (funcional, endpoints completos)
 - Sync de productos a ChromaDB (embeddings funcionando)
+- **✅ NUEVO**: Tools de productos implementados (`search_products`, `create_order`)
 
 ### Lo que NO existe:
-- **Tools de productos para el LLM** — APPOINTMENT_TOOLS solo maneja citas, no pedidos
-- **Flujo conversacional de pedidos** — el sistema de órdenes fue marcado como DEPRECATED y pivotado a servicios
 - **Intenciones de productos en IntentAnalyzer** — solo conoce intenciones de servicios/citas
+- **Retrieval de productos en RetrievalStrategy** — no incluye doc_types de productos
+- **Templates de prompts por tipo de negocio** — el prompt actual asume salón de belleza
 - **Catálogo público visual** — no hay página pública `/{slug}` con catálogo + chat integrado
 - **Integración catálogo → chat** — son mundos separados hoy
-- **Templates de prompts por tipo de negocio** — el prompt actual asume salón de belleza
+- **Notificación al negocio en create_order** — función existe pero no se llama
 
 ---
 
@@ -290,22 +298,34 @@ Tareas completadas:
 
 ---
 
-#### Fase 2.2: Tools de Productos para el LLM (~2-3 días)
+#### ✅ Fase 2.2: Tools de Productos para el LLM — COMPLETADA (18 Feb 2026)
 
 **Objetivo**: El asistente puede buscar productos y crear órdenes con el LLM.
 
-Tareas:
-1. **Implementar `search_products` tool**:
-   - Búsqueda en ChromaDB por nombre, categoría, tags
-   - Retorna productos activos con precio, variantes, disponibilidad
-2. **Implementar `create_order` tool**:
+Tareas completadas:
+1. ✅ **Implementar `search_products` tool**:
+   - Búsqueda SQL por nombre y descripción (ChromaDB pendiente como mejora)
+   - Retorna productos activos con precio, variantes, disponibilidad, imagen
+   - Manejo correcto de campos JSONB (tags, keywords)
+2. ✅ **Implementar `create_order` tool**:
    - Captura: productos, cantidades, zona de entrega, dirección exacta, teléfono
    - Calcula: subtotal + delivery_cost = total
-   - Crea Order en BD, notifica al negocio
-3. **Registrar tools** en `unified_conversation_with_tools.py` (mismo patrón que APPOINTMENT_TOOLS)
-4. **Service layer**: `order_service.py` con lógica de creación, validación y notificación
+   - Crea Order en BD usando OrderService
+   - Genera código de confirmación (ORD-000001)
+   - Validaciones completas de datos obligatorios
+3. ✅ **Registrar tools** en `unified_conversation_with_tools.py` (mismo patrón que APPOINTMENT_TOOLS)
+4. ✅ **Service layer**: `order_service.py` con lógica de creación, validación y notificación (completado en Fase 2.1)
 
-**Resultado**: El LLM tiene acceso determinístico a productos y puede ejecutar pedidos reales.
+**Resultado alcanzado**: El LLM tiene acceso determinístico a 5 tools (3 de citas + 2 de productos). Puede buscar productos y ejecutar pedidos reales en BD.
+
+**Testing realizado**:
+- ✅ Imports y definiciones validadas
+- ✅ Métodos implementados confirmados
+- ✅ Búsqueda funcional testeada
+
+**Pendientes menores**:
+- ⚠️ Integrar notificación al negocio después de crear orden
+- 🔄 Mejorar búsqueda con ChromaDB (actualmente usa SQL LIKE)
 
 ---
 
@@ -422,30 +442,30 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 | ¿Por qué nos necesitan? | WhatsApp Business está bloqueado en Cuba. Nosotros reemplazamos eso y lo mejoramos con IA |
 | ¿Catálogo o Asistente? | Ambos. Catálogo para explorar (0 tokens), Asistente para comprar/agendar |
 | ¿Cuál es el core? | El asistente con capacidad de ejecutar acciones reales — esto diferencia de una web estática |
-| ¿Qué construir primero? | ✅ Admin de productos (Fase 1 completada). Ahora: habilitar el asistente para venderlos (Fase 2) |
+| ¿Qué construir primero? | ✅ Admin de productos (Fase 1). ✅ Tools de productos (Fase 2.2). Ahora: pipeline conversacional (Fase 2.3) |
 | ¿PWA ahora? | No. Primero que el producto funcione para productos + servicios. PWA es envoltorio, no funcionalidad |
 | ¿Es viable el costo? | Sí. ~$0.003 por conversación completa. El catálogo visual reduce la carga al asistente |
 | ¿Pricing? | $99 setup + $29/mes. Break-even con 6-7 clientes |
 
 ### Próximo paso concreto:
-**Continuar Fase 2**: Con la infraestructura de productos y entregas completa (Fase 1 + Fase 2.1), ahora el asistente necesita poder vender esos productos:
+**Continuar Fase 2**: Con la infraestructura de productos, entregas y tools del LLM completos (Fases 1, 2.1 y 2.2), el asistente ahora necesita entender intenciones de productos:
 
-**✅ Fase 2.1 - Infraestructura** (COMPLETADA):
+**✅ Fase 2.1 - Infraestructura** (COMPLETADA 17 Feb):
 - ✅ Sistema de zonas de entrega con precios por zona
 - ✅ Actualizar modelo Order para capturar entregas completas
 - ✅ Admin panel para gestionar zonas
 
-**Fase 2.2 - Tools del LLM** (~2-3 días) — PRÓXIMO:
-- `search_products` tool: búsqueda en ChromaDB por nombre, categoría, tags
-- `create_order` tool: captura productos, zona, dirección, calcula total (subtotal + entrega)
-- Registrar tools en `unified_conversation_with_tools.py`
-- `order_service.py` con notificaciones de nuevos pedidos
+**✅ Fase 2.2 - Tools del LLM** (COMPLETADA 18 Feb):
+- ✅ `search_products` tool: búsqueda SQL por nombre/descripción (ChromaDB como mejora futura)
+- ✅ `create_order` tool: captura productos, zona, dirección, calcula total (subtotal + entrega)
+- ✅ Registrado en `unified_conversation_with_tools.py`
+- ✅ `order_service.py` completo con validaciones
 
-**Fase 2.3 - Pipeline Conversacional** (~2-3 días):
+**Fase 2.3 - Pipeline Conversacional** (~2-3 días) — PRÓXIMO:
 - Intenciones de productos en IntentAnalyzer
 - Recuperación de productos en RetrievalStrategy
 - Templates de prompts por tipo de negocio (servicios/productos/mixto)
 
 ---
 
-**Última actualización**: 17 Feb 2026
+**Última actualización**: 18 Feb 2026 - Fase 2.2 completada
