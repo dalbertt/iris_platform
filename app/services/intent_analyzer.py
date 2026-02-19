@@ -159,7 +159,8 @@ Analiza el mensaje considerando el contexto y determina:
 
 1. **INTENCIÓN PRINCIPAL** (selecciona UNA):
 
-   - consultar_servicios: Pregunta qué servicios existen, catálogo general
+   **INTENCIONES DE SERVICIOS:**
+   - consultar_servicios: Pregunta qué servicios existen, catálogo general de servicios
    - comparar_opciones: Compara servicios, "¿cuál es mejor?", diferencias
    - solicitar_info_servicio: Detalles específicos de un servicio
    - agendar_cita: Quiere agendar, reservar, hacer cita
@@ -167,6 +168,14 @@ Analiza el mensaje considerando el contexto y determina:
    - preferencia_empleado: Pregunta por profesional específico o "¿quién?"
    - modificar_cita: Cambiar, mover, reprogramar cita existente
    - cancelar_cita: EJECUTAR cancelación de cita existente ("quiero cancelar MI cita")
+   
+   **INTENCIONES DE PRODUCTOS:**
+   - consultar_productos: Pregunta sobre productos disponibles, catálogo de productos
+   - pedir_producto: Quiere hacer un pedido, comprar productos
+   - consultar_pedido: Pregunta sobre el estado de un pedido existente
+   - consultar_catalogo: Quiere ver el catálogo completo (productos o servicios según contexto)
+   
+   **INTENCIONES GENERALES:**
    - consultar_politicas: Pregunta sobre políticas, términos, condiciones, reglas del negocio
    - pregunta_general: Información general del negocio, FAQs, cómo funciona algo
    - pregunta_precio: Pregunta específica sobre costos
@@ -176,10 +185,18 @@ Analiza el mensaje considerando el contexto y determina:
 
 2. **ENTIDADES CLAVE** (extraer si están presentes):
 
+   **ENTIDADES DE SERVICIOS:**
    - service: Nombre del servicio mencionado (ej: "extensiones de pestañas", "limpieza facial")
    - employee: Nombre del profesional mencionado (ej: "Wendy", "Gretel")
    - date: Fecha mencionada (ej: "martes", "mañana", "próxima semana", "15 de noviembre")
    - time: Hora mencionada (ej: "9am", "por la mañana", "a las 3pm")
+   
+   **ENTIDADES DE PRODUCTOS:**
+   - product: Nombre del producto mencionado (ej: "zapatillas", "crema hidratante")
+   - quantity: Cantidad mencionada (ej: "2", "una docena")
+   - delivery_zone: Zona de entrega mencionada (ej: "Vedado", "Centro Habana")
+   
+   **ENTIDADES GENERALES:**
    - price_range: Rango de precio si menciona (ej: "económico", "$10", "barato")
 
 3. **QUERY EXPANDIDA** para búsqueda vectorial:
@@ -209,6 +226,14 @@ Analiza el mensaje considerando el contexto y determina:
 EJEMPLOS DE DIFERENCIACIÓN CRÍTICA
 ═══════════════════════════════════════════════════════════════
 
+**Servicios vs Productos:**
+- "¿Qué servicios ofrecen?" → consultar_servicios
+- "¿Qué productos tienen?" → consultar_productos
+- "Quiero agendar una cita" → agendar_cita
+- "Quiero comprar" → pedir_producto
+- "¿Hacen extensiones de pestañas?" → solicitar_info_servicio
+- "¿Tienen cremas hidratantes?" → consultar_productos
+
 **Políticas vs Cancelación:**
 - "¿Cuáles son sus políticas de cancelación?" → consultar_politicas
 - "¿Puedo cancelar mi cita?" → cancelar_cita
@@ -223,7 +248,13 @@ EJEMPLOS DE DIFERENCIACIÓN CRÍTICA
 **Info Servicio vs Políticas:**
 - "¿Cómo funciona el servicio de extensiones?" → solicitar_info_servicio 
 - "¿Cuáles son los requisitos para el servicio?" → consultar_politicas 
-- "¿Qué incluye el tratamiento?" → solicitar_info_servicio 
+- "¿Qué incluye el tratamiento?" → solicitar_info_servicio
+
+**Pedidos vs Consultas:**
+- "¿Cuánto cuesta este producto?" → consultar_productos
+- "Quiero comprar 2 de estos" → pedir_producto
+- "¿Dónde está mi pedido?" → consultar_pedido
+- "¿Qué tienen disponible?" → consultar_catalogo 
 
 ═══════════════════════════════════════════════════════════════
 FORMATO DE RESPUESTA (JSON ESTRICTO)
@@ -238,6 +269,9 @@ Responde SOLO con este JSON (sin texto adicional):
     "employee": "nombre_empleado o null",
     "date": "fecha_mencionada o null",
     "time": "hora_mencionada o null",
+    "product": "nombre_producto o null",
+    "quantity": "cantidad_mencionada o null",
+    "delivery_zone": "zona_entrega o null",
     "price_range": "rango_precio o null"
   }},
   "expanded_query": "query optimizada con contexto completo",
@@ -284,6 +318,17 @@ REGLAS CRÍTICAS:
             intention = "consultar_politicas"
         elif "cancelar" in message_lower:
             intention = "cancelar_cita"
+        # Intenciones de productos
+        elif any(word in message_lower for word in ["comprar", "pedir", "ordenar", "pedido"]):
+            if any(word in message_lower for word in ["dónde está", "estado", "seguimiento", "rastrear"]):
+                intention = "consultar_pedido"
+            else:
+                intention = "pedir_producto"
+        elif any(word in message_lower for word in ["producto", "productos", "venden", "tienen disponible"]):
+            intention = "consultar_productos"
+        elif any(word in message_lower for word in ["catálogo", "catalogo", "qué tienen", "qué ofrecen"]):
+            intention = "consultar_catalogo"
+        # Intenciones de servicios
         elif any(word in message_lower for word in ["agendar", "reservar", "cita", "turno"]):
             intention = "agendar_cita"
         elif any(word in message_lower for word in ["cuándo", "horario", "disponibilidad"]):
