@@ -10,9 +10,13 @@ class BusinessStatus(enum.Enum):
     SUSPENDED = "suspended"
 
 class BusinessType(enum.Enum):
+    # Final types (Phase 2.3)
+    SERVICE = "service"
+    PRODUCTS = "products"
+    MIXED = "mixed"
+    # Legacy types - to be removed once test businesses are migrated
     RESTAURANT = "restaurant"
     RETAIL = "retail"
-    SERVICE = "service"
     ECOMMERCE = "ecommerce"
     OTHER = "other"
 
