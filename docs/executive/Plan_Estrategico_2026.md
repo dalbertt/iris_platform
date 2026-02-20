@@ -1,8 +1,8 @@
 # Plan Estratégico - Iris Platform 2026
 ## Visión de Producto, Flujos de Usuario y Roadmap de Desarrollo
 
-**Fecha**: 18 Feb 2026  
-**Estado**: Fase 2.2 completada - Tools de productos para el LLM funcionales  
+**Fecha**: 19 Feb 2026  
+**Estado**: Fase 2.3 completada - Pipeline conversacional de productos completo  
 **Mercado**: Negocios cubanos (productos, servicios, mixtos)
 
 ---
@@ -242,12 +242,10 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
 - **✅ NUEVO**: Tools de productos implementados (`search_products`, `create_order`)
 
 ### Lo que NO existe:
-- **Intenciones de productos en IntentAnalyzer** — solo conoce intenciones de servicios/citas
-- **Retrieval de productos en RetrievalStrategy** — no incluye doc_types de productos
-- **Templates de prompts por tipo de negocio** — el prompt actual asume salón de belleza
 - **Catálogo público visual** — no hay página pública `/{slug}` con catálogo + chat integrado
 - **Integración catálogo → chat** — son mundos separados hoy
 - **Notificación al negocio en create_order** — función existe pero no se llama
+- **Búsqueda de productos por ChromaDB** — actualmente usa SQL LIKE (mejora pendiente)
 
 ---
 
@@ -329,25 +327,31 @@ Tareas completadas:
 
 ---
 
-#### Fase 2.3: Pipeline Conversacional de Productos (~2-3 días)
+#### ✅ Fase 2.3: Pipeline Conversacional de Productos — COMPLETADA (19 Feb 2026)
 
 **Objetivo**: El asistente entiende intenciones de productos y recupera contexto relevante.
 
-Tareas:
-1. **Actualizar IntentAnalyzer**:
-   - Agregar intenciones: `consultar_productos`, `pedir_producto`, `consultar_pedido`, `consultar_catalogo`
-   - Ajustar prompts para distinguir productos vs servicios
-2. **Actualizar RetrievalStrategy**:
-   - Incluir `doc_types: ["product"]` en intenciones de productos
-   - Estrategia para `consultar_catalogo`: recuperar productos destacados
-3. **Templates de prompt por tipo de negocio**:
-   - `business_type` en modelo Business: `SERVICES`, `PRODUCTS`, `MIXED`
-   - Prompts diferenciados en `unified_conversation_with_tools.py`:
-     - SERVICES: "Eres asistente de salón de belleza..."
-     - PRODUCTS: "Eres asistente de tienda que toma pedidos..."
-     - MIXED: "Eres asistente que agenda citas Y toma pedidos..."
+Tareas completadas:
+1. ✅ **Actualizar IntentAnalyzer**:
+   - Intenciones agregadas: `consultar_productos`, `pedir_producto`, `consultar_pedido`, `consultar_catalogo`
+   - Prompts del analizador actualizados para distinguir productos vs servicios
+2. ✅ **Actualizar RetrievalStrategy**:
+   - `doc_types: ["product"]` incluido en intenciones de productos
+   - Estrategia `consultar_catalogo`: recupera productos destacados
+3. ✅ **Templates de prompt por tipo de negocio** en `unified_conversation_with_tools.py`:
+   - SERVICE: identidad, tools (3 de citas), flujo y estilo específico para agendamiento
+   - PRODUCTS: identidad de tienda, tools (2 de pedidos), flujo completo de captura de pedido
+   - MIXED: identidad mixta, todos los tools (5), guía de cuándo usar cada grupo
+4. ✅ **Selección dinámica de tools** según `business_type` (evita exponer tools irrelevantes al LLM)
+5. ✅ **Secciones de docs condicionales**: productos/servicios/empleados filtrados según tipo de negocio
+6. ✅ **Mapeo de intenciones de productos** en `_get_analysis_from_intent_only`:
+   - `consultar_productos` / `consultar_catalogo` → stage `discovery`
+   - `pedir_producto` → stage `intent`
+   - `consultar_pedido` → stage `post_booking`
+7. ✅ **Enum `BusinessType` actualizado**: añadidos `PRODUCTS` y `MIXED`; legacy types marcados para deprecación futura
+8. ✅ **Migración Alembic**: `a1b2c3d4e5f6` — `ALTER TYPE businesstype ADD VALUE` aplicada
 
-**Resultado**: El asistente conversacional completo funciona para productos igual que para servicios. Un negocio de productos es funcional end-to-end.
+**Resultado**: El asistente conversacional completo funciona para productos igual que para servicios. Un negocio de productos es funcional end-to-end. La identidad del asistente, los documentos recuperados, las tools disponibles y el flujo de respuesta se adaptan automáticamente al tipo de negocio configurado.
 
 ---
 
@@ -461,11 +465,20 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 - ✅ Registrado en `unified_conversation_with_tools.py`
 - ✅ `order_service.py` completo con validaciones
 
-**Fase 2.3 - Pipeline Conversacional** (~2-3 días) — PRÓXIMO:
-- Intenciones de productos en IntentAnalyzer
-- Recuperación de productos en RetrievalStrategy
-- Templates de prompts por tipo de negocio (servicios/productos/mixto)
+**✅ Fase 2.3 - Pipeline Conversacional** (COMPLETADA 19 Feb):
+- ✅ Intenciones de productos en IntentAnalyzer (`consultar_productos`, `pedir_producto`, `consultar_pedido`, `consultar_catalogo`)
+- ✅ Recuperación de productos en RetrievalStrategy (`doc_types: ["product"]`)
+- ✅ Prompts diferenciados por tipo de negocio (SERVICE / PRODUCTS / MIXED)
+- ✅ Selección dinámica de tools según `business_type`
+- ✅ Enum `BusinessType` + migración Alembic aplicada
+
+**🎯 Próximo paso: Fase 3 — Catálogo Público Visual**
+- Página pública `/{slug}` con catálogo visual de productos/servicios (0 tokens)
+- Grid responsive mobile-first con fotos, precios, descripción
+- Filtros por categoría
+- Chat flotante integrado (reutilizar chat web existente)
+- Click en producto/servicio → abre chat con contexto pre-cargado
 
 ---
 
-**Última actualización**: 18 Feb 2026 - Fase 2.2 completada
+**Última actualización**: 19 Feb 2026 - Fase 2.3 completada. **Fase 2 completa.** Un negocio de cualquier tipo (SERVICE, PRODUCTS, MIXED) es funcional end-to-end.
