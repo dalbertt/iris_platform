@@ -97,6 +97,7 @@ def markdown_to_plain_text(text: str) -> str:
 async def render_chat_interface(
     business_slug: str,
     request: Request,
+    preload: str = "",
     db: Session = Depends(get_database)
 ):
     """
@@ -145,6 +146,7 @@ async def render_chat_interface(
             "business_description": business.description or "",
             "welcome_message": business.welcome_message or "¡Hola! ¿En qué puedo ayudarte?",
             "business_type": business.business_type.value if business.business_type else "service",
+            "preload_message": preload,
         }
         
         _logger.info(f"[WebChat] Renderizando interfaz para negocio '{business.name}' (slug: {business.slug}, ID: {business.id})")

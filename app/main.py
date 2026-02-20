@@ -14,7 +14,7 @@ from app.api.endpoints import (
     telegram_bot, telegram_webhook, orders, health, webapp, 
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
     employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories,
-    delivery_zones
+    delivery_zones, catalog
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
@@ -183,6 +183,7 @@ async def startup_event():
 
     _logger.info("✅ Aplicación iniciada correctamente")
 
+
 @app.get("/", tags=["Root"])
 async def read_root():
     """
@@ -198,3 +199,6 @@ async def health_check():
         "mode": "webhooks" if settings.USE_WEBHOOKS else "polling",
         "webhook_url": settings.WEBHOOK_BASE_URL if settings.USE_WEBHOOKS else None
     }
+
+# 🌏 Catálogo público — SIEMPRE al final (catch-all /{slug} no debe sombrar rutas del sistema)
+app.include_router(catalog.router, tags=["catalog"])

@@ -156,7 +156,8 @@
             businessId: {{ business_id }},
             businessSlug: "{{ business_slug }}",
             businessName: "{{ business_name }}",
-            apiBaseUrl: window.location.origin + '/api/v1/chat'
+            apiBaseUrl: window.location.origin + '/api/v1/chat',
+            preloadMessage: "{{ preload_message | default('') }}"
         };
     </script>
 

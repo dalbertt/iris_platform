@@ -13,6 +13,7 @@
         businessSlug: window.CHAT_CONFIG?.businessSlug || '',
         businessName: window.CHAT_CONFIG?.businessName || 'Negocio',
         apiBaseUrl: window.CHAT_CONFIG?.apiBaseUrl || '/api/v1/chat',
+        preloadMessage: window.CHAT_CONFIG?.preloadMessage || '',
         maxRetries: 3,
         retryDelay: 1000,
         typingDelay: 800,
@@ -488,9 +489,16 @@
         
         // Scroll inicial al último mensaje
         scrollToBottom(false);
-        
-        // Focus en el input
-        if (elements.messageInput) {
+
+        // Si se recibió un mensaje preloaded desde el catálogo, rellenar el input
+        if (config.preloadMessage && elements.messageInput) {
+            elements.messageInput.value = config.preloadMessage;
+            autoResizeTextarea();
+            updateSendButton();
+            elements.messageInput.focus();
+            console.log('[Chat] Mensaje preloaded desde catálogo:', config.preloadMessage);
+        } else if (elements.messageInput) {
+            // Focus en el input
             elements.messageInput.focus();
         }
         
@@ -499,6 +507,26 @@
         console.log('[Chat] Business ID:', config.businessId);
         console.log('[Chat] Business Slug:', config.businessSlug);
     }
+
+    /**
+     * Listener para mensajes postMessage del catálogo padre.
+     * El catálogo puede enviar: { type: 'CATALOG_PRELOAD', message: '...' }
+     */
+    window.addEventListener('message', function(event) {
+        // Solo aceptar mensajes del mismo origen
+        if (event.origin !== window.location.origin) return;
+
+        if (event.data && event.data.type === 'CATALOG_PRELOAD') {
+            const msg = event.data.message || '';
+            if (msg && elements.messageInput) {
+                elements.messageInput.value = msg;
+                autoResizeTextarea();
+                updateSendButton();
+                elements.messageInput.focus();
+                console.log('[Chat] Mensaje recibido via postMessage:', msg);
+            }
+        }
+    });
 
     // ==================== INICIO ====================
     
