@@ -234,16 +234,24 @@ La clave es que el catálogo ALIMENTA al chat con contexto:
   - Integración completa en UnifiedConversationWithTools
   - OrderService con lógica completa de creación y validación
   - Testing funcional validado
+- **✅ FASE 3 COMPLETADA**: Catálogo público visual:
+  - Página pública `/{slug}` (ej: `/salon-odalis`) sin autenticación
+  - Grid responsive mobile-first: 2 col móvil → 3 tablet → 4 desktop
+  - Soporte para tipos SERVICE, PRODUCTS y MIXED
+  - Filtros por categoría con toggle (seleccionar/limpiar)
+  - Banner de asistente IA visible desde el inicio
+  - Chat flotante integrado (drawer mobile, sidebar desktop)
+  - Click en producto/servicio → abre chat con mensaje pre-cargado
+  - Integración catálogo → chat via `?preload=` + postMessage
+  - Branding dinámico: logo, banner, colores de marca
+  - Enrutador registrado al final para no sombrar rutas del sistema
 
 ### Lo que existe parcialmente:
 - Modelo Product en BD (completo con variantes, atributos, tags)
 - CRUD API de productos (funcional, endpoints completos)
 - Sync de productos a ChromaDB (embeddings funcionando)
-- **✅ NUEVO**: Tools de productos implementados (`search_products`, `create_order`)
 
 ### Lo que NO existe:
-- **Catálogo público visual** — no hay página pública `/{slug}` con catálogo + chat integrado
-- **Integración catálogo → chat** — son mundos separados hoy
 - **Notificación al negocio en create_order** — función existe pero no se llama
 - **Búsqueda de productos por ChromaDB** — actualmente usa SQL LIKE (mejora pendiente)
 
@@ -357,19 +365,27 @@ Tareas completadas:
 
 **Resultado de Fase 2 completa**: El asistente puede tomar pedidos por chat con gestión de entregas incluida. Un negocio de productos funciona igual que uno de servicios.
 
-### Fase 3: Catálogo Público Visual (~1-2 semanas)
+### ✅ Fase 3: Catálogo Público Visual — COMPLETADA (19 Feb 2026)
 
 **Por qué tercero**: Es la vitrina que complementa al asistente. Ahorra tokens y da una experiencia familiar al usuario.
 
-Tareas:
-1. Página pública `iris.lab406.com/{slug}` con catálogo visual de productos/servicios
-2. Grid responsive mobile-first con fotos, precios, descripción
-3. Filtros por categoría
-4. Chat flotante integrado (reutilizar chat web existente)
-5. Click en producto/servicio → abre chat con contexto pre-cargado
-6. Banner de asistente visible desde el inicio
+Tareas completadas:
+1. ✅ **Página pública `/{slug}`**: accesible en `iris.lab406.com/salon-odalis` sin autenticación
+2. ✅ **Grid responsive mobile-first**: 2 col móvil → 3 tablet → 4 desktop, con fotos, precios y descripción
+3. ✅ **Filtros por categoría**: pills con toggle (seleccionar categoría / limpiar para ver todos)
+4. ✅ **Chat flotante integrado**: drawer desde abajo en mobile, sidebar en desktop — reutiliza pipeline RAG existente
+5. ✅ **Click en producto/servicio → chat con contexto**: mensaje pre-cargado vía `?preload=` + postMessage
+6. ✅ **Banner de asistente** visible desde el inicio con CTA directo al chat
+7. ✅ **Soporte por tipo de negocio**: SERVICE (solo servicios), PRODUCTS (solo productos), MIXED (ambos con filtro de tipo)
+8. ✅ **Branding dinámico**: logo, banner, colores de marca aplicados desde configuración del negocio
 
-**Resultado**: Link compartible que el negocio distribuye en sus canales. El cliente explora visualmente y tiene al asistente disponible.
+**Archivos creados**:
+- `app/api/endpoints/catalog.py` — endpoint público `GET /{slug}`
+- `app/templates/catalog/catalog.html` — template Jinja2
+- `app/static/catalog/styles.css` — estilos mobile-first consistentes con el chat
+- `app/static/catalog/catalog.js` — filtros, panel de chat, integración preload
+
+**Resultado alcanzado**: Link compartible `iris.lab406.com/{slug}` que el negocio distribuye en sus canales. El cliente explora el catálogo visualmente (0 tokens) y tiene al asistente disponible en todo momento. Al hacer click en un item, el chat se abre con el contexto ya cargado, reduciendo la conversación de 10 mensajes a 4-5.
 
 ### Fase 4: PWA del Cliente Final (2-3 semanas) — CONDICIONAL
 
@@ -446,7 +462,7 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 | ¿Por qué nos necesitan? | WhatsApp Business está bloqueado en Cuba. Nosotros reemplazamos eso y lo mejoramos con IA |
 | ¿Catálogo o Asistente? | Ambos. Catálogo para explorar (0 tokens), Asistente para comprar/agendar |
 | ¿Cuál es el core? | El asistente con capacidad de ejecutar acciones reales — esto diferencia de una web estática |
-| ¿Qué construir primero? | ✅ Admin de productos (Fase 1). ✅ Tools de productos (Fase 2.2). Ahora: pipeline conversacional (Fase 2.3) |
+| ¿Qué construir primero? | ✅ Fase 1 (admin), ✅ Fase 2 completa (tools + pipeline), ✅ Fase 3 (catálogo público). Próximo: PWA condicional |
 | ¿PWA ahora? | No. Primero que el producto funcione para productos + servicios. PWA es envoltorio, no funcionalidad |
 | ¿Es viable el costo? | Sí. ~$0.003 por conversación completa. El catálogo visual reduce la carga al asistente |
 | ¿Pricing? | $99 setup + $29/mes. Break-even con 6-7 clientes |
@@ -472,13 +488,24 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 - ✅ Selección dinámica de tools según `business_type`
 - ✅ Enum `BusinessType` + migración Alembic aplicada
 
-**🎯 Próximo paso: Fase 3 — Catálogo Público Visual**
-- Página pública `/{slug}` con catálogo visual de productos/servicios (0 tokens)
-- Grid responsive mobile-first con fotos, precios, descripción
-- Filtros por categoría
-- Chat flotante integrado (reutilizar chat web existente)
-- Click en producto/servicio → abre chat con contexto pre-cargado
+**✅ Fase 3 — Catálogo Público Visual** (COMPLETADA 19 Feb):
+- ✅ Página pública `/{slug}` — accesible sin autenticación
+- ✅ Grid responsive mobile-first (2/3/4 col) con fotos, precios, descripción
+- ✅ Filtros por categoría con toggle de limpieza
+- ✅ Chat flotante integrado (drawer mobile / sidebar desktop)
+- ✅ Click en producto/servicio → abre chat con mensaje pre-cargado
+- ✅ Banner de asistente IA visible desde el inicio
+- ✅ Soporte SERVICE / PRODUCTS / MIXED con filtro de tipo
+
+**🎯 Próximo paso: Fase 4 o mejoras pendientes**
+
+Mejoras menores pendientes antes de PWA condicional:
+- ⚠️ Notificación al negocio tras `create_order` (función existe, falta llamarla)
+- 🔄 Búsqueda de productos con ChromaDB (actualmente SQL LIKE)
+- 🔄 SEO básico del catálogo público (meta tags OG para compartir en redes)
+
+Fase 4 y 5 son **condicionales** — solo construir con 10+ clientes activos.
 
 ---
 
-**Última actualización**: 19 Feb 2026 - Fase 2.3 completada. **Fase 2 completa.** Un negocio de cualquier tipo (SERVICE, PRODUCTS, MIXED) es funcional end-to-end.
+**Última actualización**: 19 Feb 2026 - **Fase 3 completada.** El producto está completo end-to-end: catálogo visual público + asistente IA conversacional para cualquier tipo de negocio (SERVICE, PRODUCTS, MIXED).

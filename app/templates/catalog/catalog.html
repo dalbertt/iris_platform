@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#25D366">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="description" content="{{ business_description or business_name }}">
+
+    <title>{{ business_name }}</title>
+
+    {% if business.favicon_url %}
+    <link rel="icon" type="image/x-icon" href="{{ business.favicon_url }}">
+    {% elif business.logo_small_url %}
+    <link rel="icon" type="image/x-icon" href="{{ business.logo_small_url }}">
+    {% else %}
+    <link rel="icon" type="image/x-icon" href="/static/images/favicon.ico">
+    {% endif %}
+
+    <link rel="stylesheet" href="/static/catalog/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    {% if business.brand_color_primary %}
+    <style>
+        :root {
+            --brand-primary: {{ business.brand_color_primary }};
+            --brand-secondary: {{ business.brand_color_secondary or business.brand_color_primary }};
+            --brand-accent: {{ business.brand_color_accent or business.brand_color_primary }};
+        }
+    </style>
+    {% endif %}
+</head>
+<body>
+
+    <!-- ══════════════════════════════════════════
+         HEADER DEL NEGOCIO
+    ══════════════════════════════════════════ -->
+    <header class="catalog-header">
+        {% if business.banner_image_url %}
+        <div class="header-banner" style="background-image: url('{{ business.banner_image_url }}')"></div>
+        {% endif %}
+        <div class="header-content">
+            <div class="business-identity">
+                {% if business.logo_url %}
+                    <img src="{{ business.logo_url }}" alt="{{ business_name }}" class="business-logo">
+                {% elif business.logo_small_url %}
+                    <img src="{{ business.logo_small_url }}" alt="{{ business_name }}" class="business-logo">
+                {% else %}
+                <div class="business-logo-fallback">
+                    <i class="fas fa-store"></i>
+                </div>
+                {% endif %}
+                <div class="business-info">
+                    <h1 class="business-name">{{ business_name }}</h1>
+                    {% if business_description %}
+                    <p class="business-description">{{ business_description }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ══════════════════════════════════════════
+         BANNER ASISTENTE IA
+    ══════════════════════════════════════════ -->
+    {% if chatbot_enabled %}
+    <div class="assistant-banner" id="assistantBanner">
+        <div class="assistant-banner-content">
+            <div class="assistant-icon">
+                <i class="fas fa-robot"></i>
+            </div>
+            <div class="assistant-text">
+                <strong>Asistente IA disponible</strong>
+                <span>
+                    {% if business_type == 'service' %}
+                        Agenda tu cita con nuestro asistente
+                    {% elif business_type == 'products' %}
+                        Haz tu pedido con ayuda de IA
+                    {% else %}
+                        Consultas, citas y pedidos por chat
+                    {% endif %}
+                </span>
+            </div>
+            <button class="assistant-cta-btn" id="openChatFromBanner">
+                <i class="fas fa-comments"></i>
+                <span>Chatear</span>
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ══════════════════════════════════════════
+         FILTROS POR CATEGORÍA
+    ══════════════════════════════════════════ -->
+    <nav class="filters-bar" id="filtersBar">
+        <div class="filters-scroll">
+            {% if business_type == 'mixed' %}
+            <button class="filter-pill active" data-filter="all" data-type="all">
+                <i class="fas fa-th-large"></i> Todos
+            </button>
+            <button class="filter-pill" data-filter="all" data-type="service">
+                <i class="fas fa-calendar-check"></i> Servicios
+            </button>
+            <button class="filter-pill" data-filter="all" data-type="product">
+                <i class="fas fa-box"></i> Productos
+            </button>
+            {% endif %}
+
+            {% if business_type in ['service', 'mixed'] %}
+                {% for cat in service_categories %}
+                <button class="filter-pill" data-filter="{{ cat }}" data-type="service">
+                    {{ cat }}
+                </button>
+                {% endfor %}
+            {% endif %}
+
+            {% if business_type in ['products', 'mixed'] %}
+                {% for cat in product_categories %}
+                <button class="filter-pill" data-filter="{{ cat }}" data-type="product">
+                    {{ cat }}
+                </button>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- ══════════════════════════════════════════
+         GRID DE ITEMS
+    ══════════════════════════════════════════ -->
+    <main class="catalog-main" id="catalogMain">
+
+        <!-- Vacío state -->
+        <div class="empty-state" id="emptyState" style="display: none;">
+            <i class="fas fa-box-open"></i>
+            <p>No hay items disponibles en esta categoría.</p>
+        </div>
+
+        <div class="catalog-grid" id="catalogGrid">
+
+            <!-- ── SERVICIOS ── -->
+            {% for service in services %}
+            <article class="catalog-card service-card"
+                     data-type="service"
+                     data-category="{{ service.category_name or '' }}"
+                     data-name="{{ service.name }}"
+                     data-price="{{ service.price }}"
+                     data-id="{{ service.id }}"
+                     {% if chatbot_enabled %}
+                     data-preload="Me interesa el servicio {{ service.name }}"
+                     {% endif %}
+            >
+                <!-- Imagen / placeholder -->
+                <div class="card-image-wrapper">
+                    {% if service.image_url %}
+                    <img src="{{ service.image_url }}" alt="{{ service.name }}" class="card-image" loading="lazy">
+                    {% else %}
+                    <div class="card-image-placeholder">
+                        <i class="fas fa-scissors"></i>
+                    </div>
+                    {% endif %}
+                    {% if service.is_featured %}
+                    <span class="featured-badge"><i class="fas fa-star"></i> Destacado</span>
+                    {% endif %}
+                    {% if service.category_name %}
+                    <span class="category-badge">{{ service.category_name }}</span>
+                    {% endif %}
+                </div>
+
+                <!-- Info -->
+                <div class="card-body">
+                    <h3 class="card-title">{{ service.name }}</h3>
+                    {% if service.description %}
+                    <p class="card-description">{{ service.description[:100] }}{% if service.description|length > 100 %}…{% endif %}</p>
+                    {% endif %}
+                    <div class="card-meta">
+                        <span class="card-price">${{ "%.2f"|format(service.price) }}</span>
+                        <span class="card-duration">
+                            <i class="fas fa-clock"></i> {{ service.duration_minutes }} min
+                        </span>
+                    </div>
+                    {% if chatbot_enabled %}
+                    <button class="card-action-btn" data-preload="Me interesa el servicio {{ service.name }}">
+                        <i class="fas fa-calendar-plus"></i> Agendar
+                    </button>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+
+            <!-- ── PRODUCTOS ── -->
+            {% for product in products %}
+            <article class="catalog-card product-card"
+                     data-type="product"
+                     data-category="{{ product.category.name if product.category else '' }}"
+                     data-name="{{ product.name }}"
+                     data-price="{{ product.price }}"
+                     data-id="{{ product.id }}"
+                     {% if chatbot_enabled %}
+                     data-preload="Me interesa el producto {{ product.name }}"
+                     {% endif %}
+            >
+                <!-- Imagen / placeholder -->
+                <div class="card-image-wrapper">
+                    {% if product.image_url %}
+                    <img src="{{ product.image_url }}" alt="{{ product.name }}" class="card-image" loading="lazy">
+                    {% else %}
+                    <div class="card-image-placeholder">
+                        <i class="fas fa-box"></i>
+                    </div>
+                    {% endif %}
+                    {% if product.is_featured %}
+                    <span class="featured-badge"><i class="fas fa-star"></i> Destacado</span>
+                    {% endif %}
+                    {% if product.category %}
+                    <span class="category-badge">{{ product.category.name }}</span>
+                    {% endif %}
+                </div>
+
+                <!-- Info -->
+                <div class="card-body">
+                    <h3 class="card-title">{{ product.name }}</h3>
+                    {% if product.description %}
+                    <p class="card-description">{{ product.description[:100] }}{% if product.description|length > 100 %}…{% endif %}</p>
+                    {% endif %}
+                    <div class="card-meta">
+                        <span class="card-price">${{ "%.2f"|format(product.price) }}</span>
+                        {% if product.variants %}
+                        <span class="card-variants">
+                            <i class="fas fa-palette"></i> {{ product.variants|length }} variante{% if product.variants|length != 1 %}s{% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% if chatbot_enabled %}
+                    <button class="card-action-btn" data-preload="Me interesa el producto {{ product.name }}">
+                        <i class="fas fa-shopping-cart"></i> Pedir
+                    </button>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+
+        </div><!-- /catalog-grid -->
+    </main>
+
+    <!-- ══════════════════════════════════════════
+         CHAT FLOTANTE
+    ══════════════════════════════════════════ -->
+    {% if chatbot_enabled %}
+
+    <!-- Botón flotante (FAB) -->
+    <button class="fab-chat" id="fabChat" title="Abrir chat">
+        <i class="fas fa-comments" id="fabIcon"></i>
+        <span class="fab-badge" id="fabBadge" style="display: none;">1</span>
+    </button>
+
+    <!-- Panel lateral de chat -->
+    <div class="chat-panel" id="chatPanel">
+        <div class="chat-panel-header">
+            <div class="chat-panel-title">
+                {% if business.logo_small_url %}
+                <img src="{{ business.logo_small_url }}" alt="{{ business_name }}" class="chat-panel-logo">
+                {% else %}
+                <div class="chat-panel-logo-fallback"><i class="fas fa-store"></i></div>
+                {% endif %}
+                <span>{{ business_name }}</span>
+            </div>
+            <button class="chat-panel-close" id="closeChatPanel" title="Cerrar chat">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="chat-panel-body">
+            <!-- El iframe se carga dinámicamente la primera vez que se abre el chat -->
+            <div class="chat-loading" id="chatLoading">
+                <div class="chat-loading-dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <p>Conectando con el asistente…</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overlay oscuro (mobile) -->
+    <div class="chat-overlay" id="chatOverlay"></div>
+
+    {% endif %}
+
+    <!-- ══════════════════════════════════════════
+         FOOTER
+    ══════════════════════════════════════════ -->
+    <footer class="catalog-footer">
+        <p>Impulsado por <strong>Lab406</strong> · Asistente IA</p>
+    </footer>
+
+    <!-- Datos de configuración para JavaScript -->
+    <script>
+        window.CATALOG_CONFIG = {
+            businessId: {{ business_id }},
+            businessSlug: "{{ business_slug }}",
+            businessName: "{{ business_name }}",
+            businessType: "{{ business_type }}",
+            chatEnabled: {{ "true" if chatbot_enabled else "false" }},
+            chatBaseUrl: "/chat/{{ business_slug }}"
+        };
+    </script>
+
+    <script src="/static/catalog/catalog.js"></script>
+</body>
+</html>
