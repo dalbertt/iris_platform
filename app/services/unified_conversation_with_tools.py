@@ -11,7 +11,7 @@ import logging
 import json
 import os
 from typing import Dict, List, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,9 @@ from app.services.openai_tools_service import OpenAIToolsService, APPOINTMENT_TO
 from app.models.business import Business, BusinessType
 
 _logger = logging.getLogger(__name__)
+
+# Module-level cache: recomputed once per calendar day per worker process
+_temporal_context_cache: Dict = {"date": None, "lines": None}
 
 
 class UnifiedConversationWithTools:
@@ -48,7 +51,46 @@ class UnifiedConversationWithTools:
             6: "domingo"
         }
         return days.get(weekday, "desconocido")
-        
+
+    def _get_temporal_context(self) -> str:
+        """
+        Returns the temporal context block for the system prompt.
+        The 7-day date reference is cached at module level and recomputed
+        only when the calendar date changes (once per day per worker).
+        The current time is always fresh.
+        """
+        now = datetime.now(ZoneInfo("America/Havana"))
+        today = now.date()
+
+        if _temporal_context_cache["date"] != today:
+            lines = []
+            for i in range(7):
+                future_date = today + timedelta(days=i)
+                day_name = self._get_spanish_day(future_date.weekday())
+                if i == 0:
+                    label = f"Hoy ({day_name})"
+                elif i == 1:
+                    label = f"Mañana ({day_name})"
+                else:
+                    label = f"Próximo {day_name}"
+                lines.append(f"  - {label}: {future_date}")
+
+            _temporal_context_cache["date"] = today
+            _temporal_context_cache["lines"] = "\n".join(lines)
+            _logger.info(f"[UnifiedTools] Temporal cache refreshed for {today}")
+
+        return (
+            f"**CONTEXTO TEMPORAL ACTUAL** (Zona horaria: America/Havana - Cuba):\n"
+            f"- Fecha de hoy: {today}\n"
+            f"- Día de la semana: {self._get_spanish_day(now.weekday())}\n"
+            f"- Hora actual: {now.strftime('%H:%M')}\n"
+            f"\n"
+            f"Referencia de fechas (NO calcules, usa estas directamente):\n"
+            f"{_temporal_context_cache['lines']}\n"
+            f"\n"
+            f"SIEMPRE usa fechas en formato YYYY-MM-DD cuando llames a las herramientas."
+        )
+
     async def process_message_with_tools(
         self,
         user_message: str,
@@ -347,7 +389,7 @@ class UnifiedConversationWithTools:
             else self._format_retrieved_docs(retrieved_documents, "product")
         )
         knowledge_info = self._format_retrieved_docs(retrieved_documents, "knowledge")
-        business_info = self._format_retrieved_docs(retrieved_documents, "business")
+        business_info = self._build_business_info(business, db)
 
         # --- Tools instruction section ---
         if is_service:
@@ -544,7 +586,7 @@ IMPORTANTE:
 - NUNCA mezcles flujos: no uses tools de citas para pedidos ni viceversa
 - Usa emojis moderadamente (solo si emotional_intensity > moderate)"""
 
-        now = datetime.now(ZoneInfo("America/Havana"))
+        temporal_context = self._get_temporal_context()
 
         return f"""{identity_line}
 
@@ -552,19 +594,7 @@ IMPORTANTE:
 🗓️ CONTEXTO TEMPORAL (IMPORTANTE)
 ═══════════════════════════════════════════════════════════════
 
-**CONTEXTO TEMPORAL ACTUAL** (Zona horaria: America/Havana - Cuba):
-- Fecha de hoy: {now.date()}
-- Día de la semana: {self._get_spanish_day(now.weekday())}
-- Hora actual: {now.strftime("%H:%M")}
-
-Cuando el cliente mencione términos relativos:
-- "hoy" → Fecha de hoy
-- "mañana" → suma 1 día a la fecha de hoy
-- "pasado mañana" → suma 2 días
-- "el martes/miércoles/etc." → calcula la fecha del próximo martes/miércoles
-- "la próxima semana" → suma días hasta el próximo lunes
-
-SIEMPRE usa fechas en formato YYYY-MM-DD cuando llames a las herramientas.
+{temporal_context}
 
 ═══════════════════════════════════════════════════════════════
 ANÁLISIS DEL CLIENTE (Ya realizado)
@@ -610,6 +640,81 @@ ESTILO CONVERSACIONAL
 
 {response_style}"""
     
+    def _build_business_info(self, business, db: Session) -> str:
+        """
+        Builds the DATOS DEL NEGOCIO block directly from the DB object.
+        Replaces ChromaDB retrieval, which is fragile (requires prior sync)
+        and potentially stale. The business object is already loaded at this point.
+        """
+        from app.models.business_schedule import DayOfWeek
+        from app.models.service import Service, ServiceStatus
+        from sqlalchemy import func as sqlfunc
+
+        lines = []
+
+        if business.description:
+            lines.append(f"Descripción: {business.description}")
+        if business.phone:
+            lines.append(f"Teléfono: {business.phone}")
+        if business.address:
+            lines.append(f"Dirección: {business.address}")
+        if business.email:
+            lines.append(f"Email: {business.email}")
+
+        # --- Horario de atención ---
+        day_labels = {
+            DayOfWeek.MONDAY: "Lunes",
+            DayOfWeek.TUESDAY: "Martes",
+            DayOfWeek.WEDNESDAY: "Miércoles",
+            DayOfWeek.THURSDAY: "Jueves",
+            DayOfWeek.FRIDAY: "Viernes",
+            DayOfWeek.SATURDAY: "Sábado",
+            DayOfWeek.SUNDAY: "Domingo",
+        }
+        day_order = list(day_labels.keys())
+
+        if business.schedules:
+            sorted_schedules = sorted(
+                business.schedules,
+                key=lambda s: day_order.index(s.day_of_week) if s.day_of_week in day_order else 99
+            )
+            schedule_lines = []
+            for s in sorted_schedules:
+                day = day_labels.get(s.day_of_week, s.day_of_week.value)
+                if not s.is_open:
+                    schedule_lines.append(f"  {day}: Cerrado")
+                else:
+                    hours = f"{s.opening_time.strftime('%H:%M')} - {s.closing_time.strftime('%H:%M')}"
+                    if s.lunch_break_start and s.lunch_break_end:
+                        hours += f" (descanso {s.lunch_break_start.strftime('%H:%M')}-{s.lunch_break_end.strftime('%H:%M')})"
+                    if s.notes:
+                        hours += f" — {s.notes}"
+                    schedule_lines.append(f"  {day}: {hours}")
+            if schedule_lines:
+                lines.append("Horario de atención:\n" + "\n".join(schedule_lines))
+
+        # --- Categorías de servicios (fresh from DB) ---
+        try:
+            categories_query = db.query(
+                Service.category_name,
+                sqlfunc.count(Service.id).label("count")
+            ).filter(
+                Service.business_id == business.id,
+                Service.status == ServiceStatus.ACTIVE,
+                Service.category_name.isnot(None)
+            ).group_by(Service.category_name).all()
+
+            if categories_query:
+                cats = ", ".join([
+                    f"{c.category_name} ({c.count} servicio{'s' if c.count > 1 else ''})"
+                    for c in categories_query
+                ])
+                lines.append(f"Categorías de servicios: {cats}")
+        except Exception as e:
+            _logger.warning(f"[UnifiedTools] Error obteniendo categorías para negocio {business.id}: {e}")
+
+        return "\n".join(lines) if lines else "No disponible"
+
     def _format_retrieved_docs(self, documents: List, doc_type: str) -> str:
         """Formatea documentos del RAG para el prompt"""
         if not documents:
