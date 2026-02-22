@@ -46,11 +46,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "consultar_servicios": RetrievalConfig(
-        doc_types=["business", "knowledge", "service"],  # 🆕 Business primero para panorama general
-        k=8,
+        doc_types=["knowledge", "service"],
+        k=6,
         metadata_filters=None,  # Sin filtros, mostrar todo disponible
         boost_keywords=["servicio", "tratamiento", "procedimiento", "ofrecer", "catálogo", "oferta", "especialidad"],
-        k_distribution={"business": 2, "knowledge": 2, "service": 4}  # 🆕 Más peso a business/knowledge
+        k_distribution={"knowledge": 2, "service": 4}
     ),
     
     "solicitar_info_servicio": RetrievalConfig(
@@ -118,19 +118,19 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "consultar_politicas": RetrievalConfig(
-        doc_types=["knowledge", "business"],
-        k=6,
+        doc_types=["knowledge"],
+        k=5,
         metadata_filters=None,
         boost_keywords=["política", "términos", "condiciones", "reglas", "normativa"],
-        k_distribution={"knowledge": 5, "business": 1}
+        k_distribution={"knowledge": 5}
     ),
     
     "pregunta_general": RetrievalConfig(
-        doc_types=["knowledge", "business", "service"],
-        k=7,
+        doc_types=["knowledge", "service"],
+        k=5,
         metadata_filters=None,
         boost_keywords=["información", "acerca", "sobre", "cómo funciona"],
-        k_distribution={"knowledge": 4, "business": 2, "service": 1}
+        k_distribution={"knowledge": 4, "service": 1}
     ),
     
     # ─────────────────────────────────────────────────────────────
@@ -200,15 +200,14 @@ def get_retrieval_config(intention: str) -> RetrievalConfig:
     
     # Configuración por defecto (búsqueda amplia)
     return RetrievalConfig(
-        doc_types=["service", "knowledge", "employee", "business"],
-        k=8,
+        doc_types=["service", "knowledge", "employee"],
+        k=7,
         metadata_filters=None,
         boost_keywords=[],
         k_distribution={
             "service": 3,
             "knowledge": 2,
             "employee": 2,
-            "business": 1
         }
     )
 

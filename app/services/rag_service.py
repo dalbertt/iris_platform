@@ -26,9 +26,6 @@ class RAGService:
     def __init__(self):
         openai_key = os.getenv("OPENAI_API_KEY")
 
-        _logger.info(f"Variables de entorno disponibles: {list(os.environ.keys())}")
-        _logger.info(f"OPENAI_API_KEY existe: {'OPENAI_API_KEY' in os.environ}")
-
         if openai_key:
             self.embeddings = OpenAIEmbeddings(
                 openai_api_key=openai_key,
