@@ -582,7 +582,7 @@ button {
 .chat-panel-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: var(--spacing-sm) var(--spacing-md);
     background: var(--bg-header);
     flex-shrink: 0;

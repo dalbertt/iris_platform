@@ -5,20 +5,20 @@ from app.database import Base
 import enum
 
 class BusinessStatus(enum.Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    SUSPENDED = "suspended"
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+    SUSPENDED = "SUSPENDED"
 
 class BusinessType(enum.Enum):
     # Final types (Phase 2.3)
-    SERVICE = "service"
-    PRODUCTS = "products"
-    MIXED = "mixed"
+    SERVICE = "SERVICE"
+    PRODUCTS = "PRODUCTS"
+    MIXED = "MIXED"
     # Legacy types - to be removed once test businesses are migrated
-    RESTAURANT = "restaurant"
-    RETAIL = "retail"
-    ECOMMERCE = "ecommerce"
-    OTHER = "other"
+    RESTAURANT = "RESTAURANT"
+    RETAIL = "RETAIL"
+    ECOMMERCE = "ECOMMERCE"
+    OTHER = "OTHER"
 
 class Business(Base):
     __tablename__ = "businesses"

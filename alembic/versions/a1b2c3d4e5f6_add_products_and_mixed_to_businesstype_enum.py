@@ -19,8 +19,8 @@ depends_on = None
 def upgrade():
     # PostgreSQL requires ALTER TYPE ... ADD VALUE to extend an enum.
     # IF NOT EXISTS is supported from PostgreSQL 9.3+ to make it idempotent.
-    op.execute("ALTER TYPE businesstype ADD VALUE IF NOT EXISTS 'products'")
-    op.execute("ALTER TYPE businesstype ADD VALUE IF NOT EXISTS 'mixed'")
+    op.execute("ALTER TYPE businesstype ADD VALUE IF NOT EXISTS 'PRODUCTS'")
+    op.execute("ALTER TYPE businesstype ADD VALUE IF NOT EXISTS 'MIXED'")
 
 
 def downgrade():

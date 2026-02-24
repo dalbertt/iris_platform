@@ -74,9 +74,9 @@
             <div class="assistant-text">
                 <strong>Asistente IA disponible</strong>
                 <span>
-                    {% if business_type == 'service' %}
+                    {% if business_type == 'SERVICE' %}
                         Agenda tu cita con nuestro asistente
-                    {% elif business_type == 'products' %}
+                    {% elif business_type == 'PRODUCTS' %}
                         Haz tu pedido con ayuda de IA
                     {% else %}
                         Consultas, citas y pedidos por chat
@@ -96,7 +96,7 @@
     ══════════════════════════════════════════ -->
     <nav class="filters-bar" id="filtersBar">
         <div class="filters-scroll">
-            {% if business_type == 'mixed' %}
+            {% if business_type == 'MIXED' %}
             <button class="filter-pill active" data-filter="all" data-type="all">
                 <i class="fas fa-th-large"></i> Todos
             </button>
@@ -108,7 +108,7 @@
             </button>
             {% endif %}
 
-            {% if business_type in ['service', 'mixed'] %}
+            {% if business_type in ['SERVICE', 'MIXED'] %}
                 {% for cat in service_categories %}
                 <button class="filter-pill" data-filter="{{ cat }}" data-type="service">
                     {{ cat }}
@@ -116,7 +116,7 @@
                 {% endfor %}
             {% endif %}
 
-            {% if business_type in ['products', 'mixed'] %}
+            {% if business_type in ['PRODUCTS', 'MIXED'] %}
                 {% for cat in product_categories %}
                 <button class="filter-pill" data-filter="{{ cat }}" data-type="product">
                     {{ cat }}
@@ -258,14 +258,14 @@
     <!-- Panel lateral de chat -->
     <div class="chat-panel" id="chatPanel">
         <div class="chat-panel-header">
-            <div class="chat-panel-title">
+            <!-- <div class="chat-panel-title">
                 {% if business.logo_small_url %}
                 <img src="{{ business.logo_small_url }}" alt="{{ business_name }}" class="chat-panel-logo">
                 {% else %}
                 <div class="chat-panel-logo-fallback"><i class="fas fa-store"></i></div>
                 {% endif %}
                 <span>{{ business_name }}</span>
-            </div>
+            </div> -->
             <button class="chat-panel-close" id="closeChatPanel" title="Cerrar chat">
                 <i class="fas fa-times"></i>
             </button>

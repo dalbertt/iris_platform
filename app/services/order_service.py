@@ -159,9 +159,9 @@ class OrderService:
         subtotal = Decimal('0.00')
         
         for item in order_items:
-            product_id = item.get('product_id')
-            quantity = item.get('quantity', 1)
-            variant_selection = item.get('variant_selection', {})
+            product_id = item.product_id
+            quantity = item.quantity if hasattr(item, 'quantity') else 1
+            variant_selection = item.variant_selection if hasattr(item, 'variant_selection') else {}
             
             if not product_id:
                 raise ValueError("Cada item debe especificar un product_id")

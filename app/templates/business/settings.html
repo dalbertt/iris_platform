@@ -568,11 +568,13 @@ input:focus + .toggle-slider {
                                 Tipo de Negocio
                             </label>
                             <select id="business_type" name="business_type" class="form-control">
-                                <option value="restaurant" {% if business.business_type.value == 'restaurant' %}selected{% endif %}>Restaurante</option>
-                                <option value="reatil" {% if business.business_type.value == 'reatil' %}selected{% endif %}>Tienda Retail</option>
-                                <option value="service" {% if business.business_type.value == 'service' %}selected{% endif %}>Servicios</option>
-                                <option value="ecommerce" {% if business.business_type.value == 'ecommerce' %}selected{% endif %}>E-commerce</option>
-                                <option value="other" {% if business.business_type.value == 'other' %}selected{% endif %}>Otro</option>
+                                <option value="SERVICE" {% if business.business_type.value == 'SERVICE' %}selected{% endif %}>Servicios</option>
+                                <option value="PRODUCTS" {% if business.business_type.value == 'PRODUCTS' %}selected{% endif %}>Productos</option>
+                                <option value="MIXED" {% if business.business_type.value == 'MIXED' %}selected{% endif %}>Ambos</option>
+                                <option value="RESTAURANT" {% if business.business_type.value == 'RESTAURANT' %}selected{% endif %}>Restaurante</option>
+                                <option value="RETAIL" {% if business.business_type.value == 'RETAIL' %}selected{% endif %}>Tienda Retail</option>
+                                <option value="ECOMMERCE" {% if business.business_type.value == 'ECOMMERCE' %}selected{% endif %}>E-commerce</option>
+                                <option value="OTHER" {% if business.business_type.value == 'OTHER' %}selected{% endif %}>Otro</option>
                             </select>
                         </div>
 
@@ -594,9 +596,9 @@ input:focus + .toggle-slider {
                                 Estado del Negocio
                             </label>
                             <select id="status" name="status" class="form-control">
-                                <option value="active" {% if business.status.value == 'active' %}selected{% endif %}>Activo</option>
-                                <option value="inactive" {% if business.status.value == 'inactive' %}selected{% endif %}>Inactivo</option>
-                                <option value="suspended" {% if business.status.value == 'suspended' %}selected{% endif %}>Suspendido</option>
+                                <option value="ACTIVE" {% if business.status.value == 'ACTIVE' %}selected{% endif %}>Activo</option>
+                                <option value="INACTIVE" {% if business.status.value == 'INACTIVE' %}selected{% endif %}>Inactivo</option>
+                                <option value="SUSPENDED" {% if business.status.value == 'SUSPENDED' %}selected{% endif %}>Suspendido</option>
                             </select>
                         </div>
                     </div>
