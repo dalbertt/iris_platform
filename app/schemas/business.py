@@ -18,6 +18,9 @@ class BusinessBase(BaseModel):
     welcome_message: Optional[str] = "¡Bienvenido! ¿En qué puedo ayudarte?"
     chatbot_enabled: bool = True
     sales_notification_chat_id: Optional[str] = None
+    
+    class Config:
+        use_enum_values = True
 
 
 class BusinessCreate(BusinessBase):
@@ -51,6 +54,9 @@ class BusinessUpdate(BaseModel):
     brand_color_secondary: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
     brand_color_accent: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
     custom_css_url: Optional[str] = Field(None, max_length=500)
+    
+    class Config:
+        use_enum_values = True
 
 
 class BusinessInDB(BaseModel):
@@ -86,6 +92,7 @@ class BusinessInDB(BaseModel):
     
     class Config:
         from_attributes = True
+        use_enum_values = True
 
 
 class BusinessResponse(BusinessInDB):
