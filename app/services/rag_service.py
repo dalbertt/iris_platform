@@ -192,7 +192,7 @@ class RAGService:
                     ])
                     
                     doc_sections.append(
-                        f"\n📂 CATEGORÍAS DE SERVICIOS DISPONIBLES:\n{categories_text}"
+                        f"\nCATEGORÍAS DE SERVICIOS DISPONIBLES:\n{categories_text}"
                     )
                     _logger.debug(f"Agregadas {len(categories_query)} categorías al documento del negocio {business.id}")
                 else:
@@ -204,7 +204,7 @@ class RAGService:
                     
                     if services_count > 0:
                         doc_sections.append(
-                            f"\n📂 SERVICIOS DISPONIBLES: {services_count} servicio{'s' if services_count > 1 else ''} activo{'s' if services_count > 1 else ''}"
+                            f"\nSERVICIOS DISPONIBLES: {services_count} servicio{'s' if services_count > 1 else ''} activo{'s' if services_count > 1 else ''}"
                         )
             except Exception as e:
                 _logger.warning(f"Error obteniendo categorías de servicios para negocio {business.id}: {e}")
@@ -214,17 +214,17 @@ class RAGService:
     def _create_knowledge_document(self, knowledge_doc) -> str:
         """Convierte un documento de conocimiento a texto para embeddings"""
         doc_sections = [
-            f"📋 INFORMACIÓN: {knowledge_doc.title}",
-            f"📂 Categoría: {knowledge_doc.category.upper()}",
-            f"🔖 Contenido:\n{knowledge_doc.content}"
+            f"INFORMACIÓN: {knowledge_doc.title}",
+            f"Categoría: {knowledge_doc.category.upper()}",
+            f"Contenido:\n{knowledge_doc.content}"
         ]
         
         if knowledge_doc.tags and len(knowledge_doc.tags) > 0:
-            doc_sections.append(f"🏷️ Temas relacionados: {', '.join(knowledge_doc.tags)}")
+            doc_sections.append(f"Temas relacionados: {', '.join(knowledge_doc.tags)}")
         
         # Agregar contexto de prioridad para el retrieval
         priority_text = {1: "INFORMACIÓN PRIORITARIA", 2: "Información complementaria", 3: "Información adicional"}
-        doc_sections.append(f"⭐ {priority_text.get(knowledge_doc.priority, 'Información')}")
+        doc_sections.append(f"{priority_text.get(knowledge_doc.priority, 'Información')}")
         
         return "\n".join(doc_sections)
     
@@ -234,16 +234,16 @@ class RAGService:
         category_display = service.category_name or "Servicios Generales"
         
         doc_sections = [
-            f"🔧 SERVICIO: {service.name}",
-            f"💰 Precio: ${service.price}",
-            f"⏱️ Duración: {service.duration_formatted}",
-            f"📂 Categoría: {category_display}",
-            f"👥 Tipo: {service.service_type.value.title()}",
-            f"📊 Estado: {service.status.value.title()}"
+            f"SERVICIO: {service.name}",
+            f"Precio: ${service.price}",
+            f"Duración: {service.duration_formatted}",
+            f"Categoría: {category_display}",
+            f"Tipo: {service.service_type.value.title()}",
+            f"Estado: {service.status.value.title()}"
         ]
         
         if service.description:
-            doc_sections.append(f"📝 Descripción: {service.description}")
+            doc_sections.append(f"Descripción: {service.description}")
         
         # Información de disponibilidad y configuración
         availability_info = []
@@ -262,29 +262,29 @@ class RAGService:
         else:
             availability_info.append("servicio individual")
             
-        doc_sections.append(f"🎯 Modalidad: {', '.join(availability_info)}")
+        doc_sections.append(f"Modalidad: {', '.join(availability_info)}")
         
         # Información de precios variables
         if service.has_variable_pricing and service.price_range_min and service.price_range_max:
-            doc_sections.append(f"💵 Rango de precios: ${service.price_range_min} - ${service.price_range_max}")
+            doc_sections.append(f"Rango de precios: ${service.price_range_min} - ${service.price_range_max}")
         
         # Requisitos y preparación
         if service.requirements:
-            doc_sections.append(f"📋 Requisitos: {service.requirements}")
+            doc_sections.append(f"Requisitos: {service.requirements}")
             
         if service.preparation_instructions:
-            doc_sections.append(f"⚠️ Preparación previa: {service.preparation_instructions}")
+            doc_sections.append(f"Preparación previa: {service.preparation_instructions}")
         
         # Atributos adicionales del servicio
         if service.attributes:
-            attributes_text = "🔧 Características: " + ", ".join([
+            attributes_text = "Características: " + ", ".join([
                 f"{key}: {value}" for key, value in service.attributes.items()
             ])
             doc_sections.append(attributes_text)
         
         # Variantes del servicio (diferentes niveles de servicio)
         if service.variants and len(service.variants) > 0:
-            doc_sections.append("🎨 Variantes del servicio:")
+            doc_sections.append("Variantes del servicio:")
             for i, variant in enumerate(service.variants, start=1):
                 variant_info = f"  Opción {i}:"
                 
@@ -306,14 +306,14 @@ class RAGService:
         
         # Tags y palabras clave para mejorar búsqueda
         if service.tags:
-            doc_sections.append(f"🏷️ Categorías: {', '.join(service.tags)}")
+            doc_sections.append(f"Categorías: {', '.join(service.tags)}")
             
         if service.keywords:
-            doc_sections.append(f"🔍 Palabras clave: {', '.join(service.keywords)}")
+            doc_sections.append(f"Palabras clave: {', '.join(service.keywords)}")
         
         # Indicador de servicio destacado
         if service.is_featured:
-            doc_sections.append("⭐ SERVICIO DESTACADO")
+            doc_sections.append("SERVICIO DESTACADO")
         
         return "\n".join(doc_sections)
 
@@ -350,7 +350,7 @@ class RAGService:
         role_display = role_spanish.get(role_value, role_value.title())
         
         doc_sections = [
-            f"👤 PROFESIONAL: {full_name} - {role_display}",
+            f"PROFESIONAL: {full_name} - {role_display}",
         ]
         
         # Servicios que presta el empleado
@@ -377,12 +377,12 @@ class RAGService:
                 service_info = f"  • {service.name} ({expertise}) - ${price}, {duration}min"
                 services_list.append(service_info)
             
-            doc_sections.append("🔧 SERVICIOS QUE PRESTA:")
+            doc_sections.append("SERVICIOS QUE PRESTA:")
             doc_sections.extend(services_list)
         
         # Especialización
         if employee.specialization:
-            doc_sections.append(f"📋 ESPECIALIZACIÓN: {employee.specialization}")
+            doc_sections.append(f"ESPECIALIZACIÓN: {employee.specialization}")
         
         # Certificaciones
         if employee.certifications and len(employee.certifications) > 0:
@@ -390,11 +390,11 @@ class RAGService:
                 certs_text = ", ".join(employee.certifications)
             else:
                 certs_text = str(employee.certifications)
-            doc_sections.append(f"🎓 CERTIFICACIONES: {certs_text}")
+            doc_sections.append(f"CERTIFICACIONES: {certs_text}")
         
         # Bio profesional
         if employee.bio:
-            doc_sections.append(f"💼 EXPERIENCIA: {employee.bio}")
+            doc_sections.append(f"EXPERIENCIA: {employee.bio}")
         
         # Estado
         status_spanish = {
@@ -405,11 +405,11 @@ class RAGService:
         }
         status_value = employee.status.value if hasattr(employee.status, 'value') else str(employee.status)
         status_display = status_spanish.get(status_value, status_value.upper())
-        doc_sections.append(f"⭐ ESTADO: {status_display}")
+        doc_sections.append(f"ESTADO: {status_display}")
         
         # Información de contacto (si disponible)
         if employee.phone:
-            doc_sections.append(f"📞 Contacto: {employee.phone}")
+            doc_sections.append(f"Contacto: {employee.phone}")
         
         return "\n".join(doc_sections)
 
