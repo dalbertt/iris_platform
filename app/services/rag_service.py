@@ -105,6 +105,7 @@ class RAGService:
     def _create_product_document(self, product: Product) -> str:
         doc_sections = [
             f"Producto: {product.name}",
+            f"ID: {product.id}",
             f"Precio base: ${product.price}",
             f"Estado: {product.status.value}"
         ]
@@ -235,6 +236,7 @@ class RAGService:
         
         doc_sections = [
             f"SERVICIO: {service.name}",
+            f"ID: {service.id}",
             f"Precio: ${service.price}",
             f"Duración: {service.duration_formatted}",
             f"Categoría: {category_display}",
@@ -351,6 +353,7 @@ class RAGService:
         
         doc_sections = [
             f"PROFESIONAL: {full_name} - {role_display}",
+            f"ID: {employee.id}",
         ]
         
         # Servicios que presta el empleado
