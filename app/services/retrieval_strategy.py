@@ -114,6 +114,42 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     ),
     
     # ─────────────────────────────────────────────────────────────
+    # INTENCIONES DE PRODUCTOS
+    # ─────────────────────────────────────────────────────────────
+    
+    "consultar_productos": RetrievalConfig(
+        doc_types=["product", "knowledge"],
+        k=8,
+        metadata_filters=None,  # Sin filtros, mostrar todo disponible
+        boost_keywords=["producto", "catálogo", "disponible", "venta", "oferta", "artículo"],
+        k_distribution={"product": 6, "knowledge": 2}
+    ),
+    
+    "pedir_producto": RetrievalConfig(
+        doc_types=["product"],
+        k=5,
+        metadata_filters=None,
+        boost_keywords=["producto", "precio", "disponible", "stock", "comprar"],
+        k_distribution={"product": 5}
+    ),
+    
+    "consultar_pedido": RetrievalConfig(
+        doc_types=["knowledge"],  # Políticas de pedidos/entregas
+        k=3,
+        metadata_filters=None,
+        boost_keywords=["pedido", "orden", "entrega", "seguimiento", "estado"],
+        k_distribution={"knowledge": 3}
+    ),
+    
+    "consultar_catalogo": RetrievalConfig(
+        doc_types=["product", "service", "knowledge"],
+        k=10,
+        metadata_filters=None,
+        boost_keywords=["catálogo", "oferta", "disponible", "productos", "servicios"],
+        k_distribution={"product": 5, "service": 3, "knowledge": 2}
+    ),
+    
+    # ─────────────────────────────────────────────────────────────
     # CONSULTAS DE POLÍTICAS E INFORMACIÓN GENERAL
     # ─────────────────────────────────────────────────────────────
     
