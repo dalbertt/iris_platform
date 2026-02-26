@@ -30,7 +30,11 @@ class OrderItemCreate(BaseModel):
 class OrderCreate(BaseModel):
     """Schema para crear una nueva orden"""
     business_id: int = Field(..., description="ID del negocio")
-    customer_chat_id: str = Field(..., description="Chat ID del cliente en Telegram")
+    
+    # Identificación del cliente (al menos uno debe estar presente)
+    customer_id: Optional[int] = Field(None, description="ID del cliente (preferido)")
+    customer_chat_id: Optional[str] = Field(None, description="Chat ID del cliente (legacy)")
+    
     customer_name: str = Field(..., min_length=1, description="Nombre del cliente")
     customer_username: Optional[str] = Field(None, description="Username de Telegram")
     
@@ -65,7 +69,7 @@ class OrderCreate(BaseModel):
         json_schema_extra = {
             "example": {
                 "business_id": 1,
-                "customer_chat_id": "123456789",
+                "customer_id": 5,
                 "customer_name": "María González",
                 "customer_username": "mariag",
                 "order_items": [

@@ -103,7 +103,8 @@ class OrderService:
         # Crear orden
         order = Order(
             business_id=order_data.business_id,
-            customer_chat_id=order_data.customer_chat_id,
+            customer_id=order_data.customer_id,  # FK relacional (preferido)
+            customer_chat_id=order_data.customer_chat_id,  # Legacy (opcional)
             customer_name=order_data.customer_name,
             customer_username=order_data.customer_username,
             order_items=validated_items,  # JSON con detalles completos
