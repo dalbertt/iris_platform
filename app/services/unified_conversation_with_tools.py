@@ -133,6 +133,44 @@ class UnifiedConversationWithTools:
         
         try:
             # ==============================================================
+            # PASO 0: Obtener o crear Customer basado en el canal
+            # ==============================================================
+            
+            from app.services.customer_service import CustomerService
+            from datetime import timedelta
+            
+            customer = None
+            is_returning_customer = False
+            
+            # Detectar si es web chat o telegram
+            if isinstance(chat_id, str) and chat_id.startswith("webapp_"):
+                # Extraer session_id del chat_id: "webapp_{session_id}_{business_id}"
+                parts = chat_id.split("_")
+                if len(parts) >= 2:
+                    session_id = parts[1]
+                    
+                    # Obtener o crear customer para web chat
+                    customer = CustomerService.get_or_create_from_session(
+                        db=db,
+                        session_id=session_id,
+                        business_id=business_id
+                    )
+                    
+                    # Verificar si es recurrente (creado hace más de 1 hora)
+                    if customer.created_at:
+                        is_returning_customer = customer.created_at < (datetime.utcnow() - timedelta(hours=1))
+                    
+                    _logger.info(
+                        f"[UnifiedTools] Cliente web: {customer.id} "
+                        f"(session={session_id[:10]}..., recurrente={is_returning_customer})"
+                    )
+            else:
+                # Es Telegram - usar el método existente si está disponible
+                # Por ahora, creamos un customer placeholder (esto se puede mejorar después)
+                # TODO: Integrar con CustomerService.get_or_create_customer para Telegram
+                _logger.info(f"[UnifiedTools] Cliente Telegram: chat_id={chat_id}")
+            
+            # ==============================================================
             # PASO 1: Análisis del Cliente (SIN tools, solo JSON)
             # ==============================================================
             
@@ -230,9 +268,36 @@ class UnifiedConversationWithTools:
                         tool_name = tool_call.function.name
                         tool_args = json.loads(tool_call.function.arguments)
                         
-                        # Inyectar customer_chat_id para create_order
-                        if tool_name == "create_order" and "customer_chat_id" not in tool_args:
-                            tool_args["customer_chat_id"] = str(chat_id)
+                        # Inyectar customer_id para tools que lo requieren
+                        if customer:
+                            if tool_name == "create_order" and "customer_id" not in tool_args:
+                                tool_args["customer_id"] = customer.id
+                                
+                                # Actualizar info del customer si se capturó en args
+                                if "client_name" in tool_args or "contact_phone" in tool_args:
+                                    customer = CustomerService.update_customer_info_from_conversation(
+                                        db=db,
+                                        customer=customer,
+                                        client_name=tool_args.get("client_name"),
+                                        client_phone=tool_args.get("contact_phone")
+                                    )
+                            
+                            elif tool_name == "create_appointment" and "customer_id" not in tool_args:
+                                tool_args["customer_id"] = customer.id
+                                
+                                # Actualizar info del customer si se capturó en args
+                                if "client_name" in tool_args or "client_phone" in tool_args:
+                                    customer = CustomerService.update_customer_info_from_conversation(
+                                        db=db,
+                                        customer=customer,
+                                        client_name=tool_args.get("client_name"),
+                                        client_phone=tool_args.get("client_phone"),
+                                        client_email=tool_args.get("client_email")
+                                    )
+                        else:
+                            # Fallback para casos donde no hay customer (backward compatibility)
+                            if tool_name == "create_order" and "customer_chat_id" not in tool_args:
+                                tool_args["customer_chat_id"] = str(chat_id)
                         
                         _logger.info(f"[UnifiedTools] Ejecutando {tool_name}: {tool_args}")
                         

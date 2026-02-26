@@ -693,6 +693,7 @@ class OpenAIToolsService:
         date: str,
         time: str,
         client_name: str,
+        customer_id: Optional[int] = None,
         client_phone: Optional[str] = None,
         employee_name: Optional[str] = None
     ) -> Dict:
@@ -703,6 +704,15 @@ class OpenAIToolsService:
         Solo debe ejecutarse cuando:
         1. check_availability retornó available=true
         2. Cliente confirmó explícitamente
+        
+        Args:
+            service_name: Nombre del servicio
+            date: Fecha en formato YYYY-MM-DD
+            time: Hora en formato HH:MM
+            client_name: Nombre del cliente
+            customer_id: ID del cliente (inyectado automáticamente)
+            client_phone: Teléfono del cliente
+            employee_name: Nombre del empleado preferido (opcional)
         
         Returns:
             {
@@ -765,7 +775,7 @@ class OpenAIToolsService:
             appointment_data = AppointmentCreate(
                 business_id=self.business_id,
                 service_id=service.id,
-                user_id=1,  # TODO: Obtener del contexto de Telegram (customer ID)
+                user_id=customer_id if customer_id else 1,  # Usar customer_id o fallback a 1
                 employee_id=employee_id,
                 appointment_datetime=appointment_datetime,
                 duration_minutes=service.duration_minutes,
@@ -905,7 +915,7 @@ class OpenAIToolsService:
         product_items: List[Dict],
         client_name: str,
         contact_phone: str,
-        customer_chat_id: str,
+        customer_id: Optional[int] = None,
         requires_delivery: bool = True,
         delivery_zone_name: Optional[str] = None,
         delivery_address: Optional[str] = None,
@@ -923,7 +933,7 @@ class OpenAIToolsService:
             product_items: Lista de productos [{product_id, quantity, variant_selection}]
             client_name: Nombre completo del cliente
             contact_phone: Teléfono de contacto
-            customer_chat_id: ID del chat de Telegram (inyectado automáticamente)
+            customer_id: ID del cliente (inyectado automáticamente)
             requires_delivery: Si requiere entrega a domicilio
             delivery_zone_name: Nombre de la zona de entrega (requerido si requires_delivery=True)
             delivery_address: Dirección exacta de entrega (requerido si requires_delivery=True)
@@ -973,7 +983,7 @@ class OpenAIToolsService:
             # 3. Construir OrderCreate
             order_data = OrderCreate(
                 business_id=self.business_id,
-                customer_chat_id=customer_chat_id,
+                customer_id=customer_id,  # Usar customer_id (FK relacional)
                 customer_name=client_name,
                 order_items=order_items,
                 contact_phone=contact_phone,

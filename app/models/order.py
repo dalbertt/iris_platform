@@ -18,7 +18,12 @@ class Order(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     business_id = Column(Integer, ForeignKey("businesses.id"), nullable=False)
-    customer_chat_id = Column(String, nullable=False)
+    
+    # Relación con cliente (preferido para nuevas órdenes)
+    customer_id = Column(Integer, ForeignKey("customers.id"), nullable=True, index=True)
+    
+    # Legacy: identificador de chat (mantener para compatibilidad)
+    customer_chat_id = Column(String, nullable=True)
     customer_name = Column(String, nullable=True)
     customer_username = Column(String, nullable=True)
     
@@ -42,3 +47,4 @@ class Order(Base):
     # Relaciones
     business = relationship("Business", back_populates="orders")
     delivery_zone = relationship("DeliveryZone", back_populates="orders")
+    customer = relationship("Customer", back_populates="orders")
