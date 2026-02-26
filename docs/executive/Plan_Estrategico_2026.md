@@ -1,8 +1,8 @@
 # Plan Estratégico - Iris Platform 2026
 ## Visión de Producto, Flujos de Usuario y Roadmap de Desarrollo
 
-**Fecha**: 19 Feb 2026  
-**Estado**: Fase 2.3 completada - Pipeline conversacional de productos completo  
+**Fecha**: 25 Feb 2026  
+**Estado**: Fase 3 completada - Próximo: Soporte de Dualidad Monetaria (Fase 4, blocker MVP)  
 **Mercado**: Negocios cubanos (productos, servicios, mixtos)
 
 ---
@@ -423,7 +423,8 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 - Catálogo muestra productos con fotos, variantes y precio
 - Asistente toma pedidos completos (producto, cantidad, zona/dirección entrega, teléfono)
 - Gestión de zonas de entrega con precios fijos por zona (ej: "Vedado $5", "Playa $8")
-- Cálculo automático: subtotal productos + costo entrega = total
+- **Soporte de dualidad monetaria**: Productos en USD o CUP, entregas típicamente en CUP
+- Cálculo automático con conversión: subtotal productos + costo entrega = total en moneda preferida
 - Tools activos: search_products, create_order
 - No gestiona inventario — solo disponible / no disponible
 
@@ -462,7 +463,7 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 | ¿Por qué nos necesitan? | WhatsApp Business está bloqueado en Cuba. Nosotros reemplazamos eso y lo mejoramos con IA |
 | ¿Catálogo o Asistente? | Ambos. Catálogo para explorar (0 tokens), Asistente para comprar/agendar |
 | ¿Cuál es el core? | El asistente con capacidad de ejecutar acciones reales — esto diferencia de una web estática |
-| ¿Qué construir primero? | ✅ Fase 1 (admin), ✅ Fase 2 completa (tools + pipeline), ✅ Fase 3 (catálogo público). Próximo: PWA condicional |
+| ¿Qué construir primero? | ✅ Fase 1 (admin), ✅ Fase 2 completa (tools + pipeline), ✅ Fase 3 (catálogo público). Próximo: **Fase 4 (CUP/USD) — BLOCKER CRÍTICO** |
 | ¿PWA ahora? | No. Primero que el producto funcione para productos + servicios. PWA es envoltorio, no funcionalidad |
 | ¿Es viable el costo? | Sí. ~$0.003 por conversación completa. El catálogo visual reduce la carga al asistente |
 | ¿Pricing? | $99 setup + $29/mes. Break-even con 6-7 clientes |
@@ -497,15 +498,70 @@ La plataforma soporta 3 tipos de negocio con comportamiento diferenciado:
 - ✅ Banner de asistente IA visible desde el inicio
 - ✅ Soporte SERVICE / PRODUCTS / MIXED con filtro de tipo
 
-**🎯 Próximo paso: Fase 4 o mejoras pendientes**
+### Fase 4: Soporte de Dualidad Monetaria CUP/USD (~3-4 días) — BLOCKER CRÍTICO
 
-Mejoras menores pendientes antes de PWA condicional:
+**Por qué es crítico**: El mercado cubano opera con USD (productos/servicios) y CUP (entregas). Sin esto, el asistente no puede comunicar precios correctamente ni calcular totales de pedidos mixtos. Es un requisito funcional básico, no una optimización.
+
+**Ver documentación completa**: [`docs/architecture/Soporte_Dual_Moneda_CUP_USD.md`](../architecture/Soporte_Dual_Moneda_CUP_USD.md)
+
+Tareas:
+1. **Backend** (1-2 días):
+   - ✅ Enum `Currency` (USD, CUP)
+   - ✅ Migración: agregar campos `currency` a products/services/delivery_zones
+   - ✅ Migración: agregar `default_currency`, `exchange_rate_cup_per_usd` a businesses
+   - ✅ Migración: snapshots de moneda en orders
+   - ✅ `CurrencyService.convert()`: función simple de conversión
+   - ✅ Actualizar `OrderService` para calcular totales con conversión automática
+   - ✅ Endpoint `PATCH /api/v1/businesses/{id}/exchange-rate`
+
+2. **Admin Panel** (1 día):
+   - ✅ Dashboard de configuración: moneda preferida + tasa de cambio
+   - ✅ Selectores de moneda en formularios (productos, servicios, zonas)
+   - ✅ Vista de orden con desglose de conversión
+
+3. **Catálogo y Chat** (1 día):
+   - ✅ Mostrar precios con símbolo de moneda correcto
+   - ✅ Actualizar prompts del asistente para comunicar monedas
+   - ✅ Tool `create_order` calcula y comunica total convertido
+
+**Resultado**: El negocio puede configurar su tasa de cambio, definir precios en USD o CUP según prefiera, y el sistema calcula totales unificados automáticamente. El asistente comunica: _"Vestido Rojo $25 USD + entrega Vedado 500 CUP ($3.70 a tasa 135) = Total $28.70 USD"_
+
+**Alcance MVP**:
+- Solo CUP y USD (no EUR ni otras monedas)
+- Tasa de cambio manual por negocio (no API automática)
+- Conversión simple en tiempo de pedido (no historial de tasas)
+
+---
+
+**🎯 Próximo paso real: Fase 4 - Soporte de Dualidad Monetaria**
+
+Esta funcionalidad es **bloqueante para MVP** — sin ella, la plataforma no es funcional en el mercado cubano real.
+
+Mejoras menores pendientes (pueden esperar):
 - ⚠️ Notificación al negocio tras `create_order` (función existe, falta llamarla)
 - 🔄 Búsqueda de productos con ChromaDB (actualmente SQL LIKE)
 - 🔄 SEO básico del catálogo público (meta tags OG para compartir en redes)
 
-Fase 4 y 5 son **condicionales** — solo construir con 10+ clientes activos.
+### Fase 5: PWA del Cliente Final (2-3 semanas) — CONDICIONAL
+
+**Solo construir si**: 10+ clientes activos, 500+ visitas/mes a catálogos, feedback pidiendo app instalable.
+
+Tareas:
+1. Manifest.json para instalabilidad
+2. Notificaciones push (recordatorios de citas, estado de pedidos)
+3. Directorio de negocios registrados en la plataforma
+4. Historial de pedidos y citas del usuario
+5. Perfil del usuario con datos guardados
+
+### Fase 6: PWA Admin (1-2 semanas) — CONDICIONAL
+
+**Solo construir si**: Negocios activos piden notificaciones móviles.
+
+Tareas:
+1. Notificaciones push al negocio (nuevo pedido, nueva cita)
+2. Vista móvil optimizada del panel admin
+3. Gestión rápida de pedidos/citas desde el teléfono
 
 ---
 
-**Última actualización**: 19 Feb 2026 - **Fase 3 completada.** El producto está completo end-to-end: catálogo visual público + asistente IA conversacional para cualquier tipo de negocio (SERVICE, PRODUCTS, MIXED).
+**Última actualización**: 25 Feb 2026 - **Fase 3 completada.** Próximo: **Soporte de Dualidad Monetaria (CUP/USD) — Fase 4, requisito crítico pre-MVP identificado.**
