@@ -199,15 +199,11 @@ def validate_service_business_constraints(service_data: dict, business: Business
     duration = service_data.get("duration_minutes", 0)
     if duration < 5:
         raise ServiceValidationError("La duración mínima de un servicio es 5 minutos")
-    if duration > 480:  # 8 horas
-        raise ServiceValidationError("La duración máxima de un servicio es 8 horas (480 minutos)")
     
     # Validar precio razonable
     price = service_data.get("price", 0)
     if price < 0:
         raise ServiceValidationError("El precio no puede ser negativo")
-    if price > 10000:  # $10,000 límite razonable
-        raise ServiceValidationError("El precio no puede exceder $10,000")
     
     # Validar precios variables
     if service_data.get("has_variable_pricing", False):
