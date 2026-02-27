@@ -482,6 +482,12 @@ REGLA CRÍTICA:
 NUNCA inventes precios ni disponibilidad. Usa search_products para datos REALES.
 Si falta cualquier dato obligatorio (zona, dirección, teléfono), PREGUNTA antes de create_order.
 
+IMPORTANTE - Zonas de Entrega:
+- USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
+- Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
+- Si hay ambigüedad entre 2 zonas similares, PREGUNTA al cliente para confirmar
+- NUNCA inventes nombres de zonas que no están en la lista
+
 IMPORTANTE - Precios y Monedas:
 - SIEMPRE menciona la moneda al hablar de precios (USD o CUP)
 - Los productos pueden estar en USD o CUP - respeta la moneda de cada producto
@@ -499,6 +505,8 @@ PARA CITAS:
 PARA PEDIDOS:
 4. search_products: Busca productos activos por nombre o descripción
 5. create_order: Crea un pedido completo (requiere: producto, cantidad, zona, dirección, teléfono)
+   - USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
+   - Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
 
 REGLA CRÍTICA:
 NUNCA confirmes citas sin check_availability. NUNCA inventes precios sin search_products.
@@ -781,6 +789,24 @@ ESTILO CONVERSACIONAL
                 lines.append(f"Categorías de servicios: {cats}")
         except Exception as e:
             _logger.warning(f"[UnifiedTools] Error obteniendo categorías para negocio {business.id}: {e}")
+
+        # --- Zonas de entrega (para negocios de productos o mixtos) ---
+        if business.business_type in [BusinessType.PRODUCTS, BusinessType.MIXED]:
+            try:
+                from app.models.delivery_zone import DeliveryZone
+                
+                zones = db.query(DeliveryZone).filter(
+                    DeliveryZone.business_id == business.id,
+                    DeliveryZone.is_active == True
+                ).order_by(DeliveryZone.zone_name).all()
+                
+                if zones:
+                    zone_lines = []
+                    for zone in zones:
+                        zone_lines.append(f"  - {zone.zone_name}: {zone.delivery_cost} {zone.currency.value}")
+                    lines.append(f"Zonas de entrega disponibles:\n" + "\n".join(zone_lines))
+            except Exception as e:
+                _logger.warning(f"[UnifiedTools] Error obteniendo zonas de entrega para negocio {business.id}: {e}")
 
         return "\n".join(lines) if lines else "No disponible"
 
