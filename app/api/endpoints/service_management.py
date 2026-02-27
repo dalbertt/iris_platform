@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
+from pathlib import Path
 from app.database import get_database
 from app.models.service import Service, ServiceStatus, ServiceCategory, ServiceType
 from app.models.business import Business
@@ -21,6 +22,11 @@ from app.api.utils.service_validators import (
 import logging
 
 _logger = logging.getLogger(__name__)
+
+# Configuración para upload de imágenes de servicios
+UPLOAD_DIR = Path("/app/uploads")
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
 router = APIRouter(prefix="/services", tags=["Service Management"])
 
@@ -113,7 +119,86 @@ def create_service(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error interno del servidor al crear el servicio"
         )
+    
+@router.post("/{service_id}/upload-image", response_model=ServiceResponse)
+async def upload_service_image(
+    service_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_database)
+):
+    """
+    Subir una imagen para un servicio específico.
 
+    - **service_id**: ID del servicio al que se le asignará la imagen
+    - **file**: Archivo de imagen a subir (jpg, jpeg, png, webp, máx 5MB)
+    """
+
+    # Validar que el servicio existe
+    service = db.query(Service).filter(Service.id == service_id).first()
+
+    if not service:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Servicio {service_id} no encontrado"
+        )
+    
+    # Validar extensión del archivo
+    file_ext = Path(file.filename).suffix.lower()
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Formato de archivo no permitido. Use: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Crear directorio para el negocio si no existe
+    business_dir = UPLOAD_DIR / f"business_{service.business_id}" / "services"
+    business_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Generar nombre de archivo: {service_id}_image{ext}
+    filename = f"{service_id}_image{file_ext}"
+    file_path = business_dir / filename
+
+    try:
+        # Leer contenido del archivo
+        contents = await file.read()
+        
+        # Validar tamaño
+        if len(contents) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Archivo muy grande. Máximo: {MAX_FILE_SIZE / (1024 * 1024):.1f}MB"
+            )
+        
+        # Guardar archivo
+        with open(file_path, "wb") as f:
+            f.write(contents)
+        
+        # Actualizar URL de la imagen en base de datos
+        image_url = f"/uploads/business_{service.business_id}/services/{filename}"
+        service.image_url = image_url
+        
+        db.commit()
+        db.refresh(service)
+        
+        _logger.info(f"✅ Imagen subida para servicio {service_id}: {image_url}")
+        
+        # Re-sincronizar servicio al RAG con nueva imagen
+        try:
+            sync_service_to_rag(service)
+        except Exception as e:
+            _logger.error(f"Error sincronizando servicio al RAG: {e}")
+        
+        return service
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        _logger.error(f"Error al subir imagen: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error al procesar el archivo"
+        )
+    
 @router.get("/", response_model=ServiceListResponse)
 def list_services(
     business_id: int,
