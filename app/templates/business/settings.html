@@ -535,6 +535,10 @@ input:focus + .toggle-slider {
                     <i data-lucide="bell"></i>
                     Notificaciones
                 </button>
+                <button class="tab-button" data-tab="currency">
+                    <i data-lucide="dollar-sign"></i>
+                    Moneda
+                </button>
             </nav>
 
             <!-- Tab 1: Información Básica -->
@@ -908,6 +912,74 @@ input:focus + .toggle-slider {
                     </div>
                 </form>
             </div>
+
+            <!-- Tab 5: Configuración de Moneda -->
+            <div id="tab-currency" class="tab-content">
+                <form id="formCurrency">
+                    <div class="form-section">
+                        <h3 class="section-title">
+                            <i data-lucide="dollar-sign"></i>
+                            Configuración de Moneda
+                        </h3>
+                        
+                        <div class="info-card">
+                            <p>
+                                <strong>Dualidad monetaria:</strong> Configura la moneda preferida para mostrar totales y la tasa de cambio CUP/USD que usa tu negocio.
+                                Puedes asignar diferentes monedas a tus productos, servicios y zonas de entrega.
+                            </p>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="default_currency">
+                                Moneda Preferida del Negocio
+                            </label>
+                            <select id="default_currency" name="default_currency" class="form-control">
+                                <option value="USD" {% if business.default_currency.value == 'USD' %}selected{% endif %}>USD - Dólar estadounidense</option>
+                                <option value="CUP" {% if business.default_currency.value == 'CUP' %}selected{% endif %}>CUP - Peso cubano</option>
+                            </select>
+                            <span class="form-hint">Esta será la moneda en que se muestren los totales de pedidos y reportes</span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="exchange_rate_cup_per_usd">
+                                Tasa de Cambio: 1 USD = ___ CUP
+                            </label>
+                            <input 
+                                type="number" 
+                                id="exchange_rate_cup_per_usd" 
+                                name="exchange_rate_cup_per_usd" 
+                                class="form-control" 
+                                value="{{ business.exchange_rate_cup_per_usd }}"
+                                min="50"
+                                max="1000"
+                                step="0.01"
+                                required
+                                placeholder="135.00"
+                            >
+                            <span class="form-hint">Actualiza este valor cuando cambie la tasa del mercado informal (debe estar entre 50 y 1000)</span>
+                        </div>
+
+                        {% if business.exchange_rate_updated_at %}
+                        <div class="info-card" style="background: rgba(16, 185, 129, 0.05); border-left-color: var(--color-success);">
+                            <p>
+                                <strong>Última actualización:</strong> {{ business.exchange_rate_updated_at.strftime('%d/%m/%Y a las %H:%M') }}
+                            </p>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="actions-container">
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="save"></i>
+                            Guardar Configuración
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="window.location.reload()">
+                            <i data-lucide="x"></i>
+                            Cancelar
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>
@@ -1119,6 +1191,66 @@ document.getElementById('formNotifications').addEventListener('submit', async (e
     };
     
     await submitForm('formNotifications', '/api/v1/businesses/{{ business_id }}', data);
+});
+
+// Currency Configuration Form
+document.getElementById('formCurrency').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const exchangeRate = parseFloat(formData.get('exchange_rate_cup_per_usd'));
+    const defaultCurrency = formData.get('default_currency');
+    
+    // Validar rango de tasa
+    if (exchangeRate < 50 || exchangeRate > 1000) {
+        showAlert('La tasa de cambio debe estar entre 50 y 1000 CUP/USD', 'error');
+        return;
+    }
+    
+    try {
+        const submitBtn = e.target.querySelector('.btn-primary');
+        const originalContent = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<div class="spinner" style="width: 20px; height: 20px; border-width: 3px; margin: 0;"></div>';
+        showLoading();
+        
+        // Primero actualizar moneda preferida si cambió
+        const businessUpdateResponse = await fetch('/api/v1/businesses/{{ business_id }}', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ default_currency: defaultCurrency })
+        });
+        
+        if (!businessUpdateResponse.ok) {
+            const errorData = await businessUpdateResponse.json();
+            throw new Error(errorData.detail || 'Error al actualizar moneda preferida');
+        }
+        
+        // Luego actualizar tasa de cambio
+        const rateResponse = await fetch('/api/v1/businesses/{{ business_id }}/exchange-rate', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ exchange_rate_cup_per_usd: exchangeRate })
+        });
+        
+        if (!rateResponse.ok) {
+            const errorData = await rateResponse.json();
+            throw new Error(errorData.detail || 'Error al actualizar tasa de cambio');
+        }
+        
+        showAlert('Configuración de moneda actualizada exitosamente', 'success');
+        setTimeout(() => window.location.reload(), 1500);
+        
+    } catch (error) {
+        console.error('Error:', error);
+        showAlert(error.message, 'error');
+        const submitBtn = e.target.querySelector('.btn-primary');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i data-lucide="save"></i> Guardar Configuración';
+        lucide.createIcons();
+    } finally {
+        hideLoading();
+    }
 });
 
 // Initialize Telegram Web App if available

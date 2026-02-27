@@ -411,7 +411,13 @@
                 
                 <div class="form-group">
                     <label for="delivery-cost">Costo de Entrega *</label>
-                    <input type="number" id="delivery-cost" name="delivery_cost" class="form-input" required min="0" step="0.01" placeholder="0.00">
+                    <div style="display: flex; gap: var(--space-sm);">
+                        <input type="number" id="delivery-cost" name="delivery_cost" class="form-input" required min="0" step="0.01" placeholder="0.00" style="flex: 2;">
+                        <select id="delivery-currency" name="currency" class="form-input" style="flex: 1;">
+                            <option value="CUP" selected>CUP</option>
+                            <option value="USD">USD</option>
+                        </select>
+                    </div>
                 </div>
                 
                 <div class="form-group">
@@ -513,7 +519,7 @@ function renderTable() {
                 <div class="zone-description-cell">${zone.description || '-'}</div>
             </td>
             <td>
-                <span class="zone-cost-cell">$${parseFloat(zone.delivery_cost).toFixed(2)}</span>
+                <span class="zone-cost-cell">${zone.currency === 'USD' ? '$' + parseFloat(zone.delivery_cost).toFixed(2) : parseFloat(zone.delivery_cost).toFixed(2) + ' CUP'}</span>
             </td>
             <td>
                 <span class="badge ${zone.is_active ? 'active' : 'inactive'}">
@@ -574,7 +580,7 @@ function renderCards() {
                 <div class="zone-card-details">
                     <div class="zone-card-detail">
                         <i data-lucide="dollar-sign"></i>
-                        <span>$${parseFloat(zone.delivery_cost).toFixed(2)}</span>
+                        <span>${zone.currency === 'USD' ? '$' + parseFloat(zone.delivery_cost).toFixed(2) : parseFloat(zone.delivery_cost).toFixed(2) + ' CUP'}</span>
                     </div>
                     <div class="zone-card-detail">
                         <i data-lucide="info"></i>
@@ -626,6 +632,7 @@ function editZone(zoneId) {
     document.getElementById('zone-name').value = zone.zone_name;
     document.getElementById('zone-description').value = zone.description || '';
     document.getElementById('delivery-cost').value = zone.delivery_cost;
+    document.getElementById('delivery-currency').value = zone.currency || 'CUP';
     document.getElementById('is-active').checked = zone.is_active;
     
     document.getElementById('zone-modal-overlay').classList.add('is-open');
@@ -651,6 +658,7 @@ document.getElementById('zone-form').addEventListener('submit', async function(e
         zone_name: formData.get('zone_name'),
         description: formData.get('description') || null,
         delivery_cost: parseFloat(formData.get('delivery_cost')),
+        currency: formData.get('currency') || 'CUP',
         is_active: formData.has('is_active'),
         business_id: businessId
     };
