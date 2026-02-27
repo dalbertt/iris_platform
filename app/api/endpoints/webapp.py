@@ -180,51 +180,7 @@ async def get_webapp_redirect(
     except Exception as e:
         logger.error(f"Error en webapp administrativa: {e}")
         raise HTTPException(status_code=500, detail="Error interno del servidor")
-
-@router.get("/products", response_class=HTMLResponse)
-async def get_products(
-    request: Request,
-    auth_data: tuple[BusinessUser, int] = Depends(BusinessAccessDep.employee_access()),
-    db: Session = Depends(get_database)
-):
-    """
-    Sirve la página de catalogo completo de productos
-    """
-    user, business_id = auth_data
-    logger.info(f"Usuario {user.email} accediendo al catálogo del negocio ID: {business_id}")
-    try:
-        # Obtener información del negocio
-        business = db.query(Business).filter(Business.id == business_id).first()
-        if not business:
-            business = type('Business', (), {
-                'name': 'Mi Tienda',
-                'description': 'Catálogo de productos',
-                'id': business_id
-            })()
-        
-        # Obtener todos los productos activos
-        products = db.query(Product).filter(
-            Product.business_id == business_id,
-            Product.status == "active"
-        ).all()
-
-        # Obtener todos los tags únicos para los filtros
-        all_tags = set()
-        for product in products:
-            if product.tags:
-                all_tags.update(product.tags)
-        
-        return templates.TemplateResponse("products/index.html", {
-            "request": request,
-            "business": business,
-            "products": products,
-            "all_tags": sorted(list(all_tags)),
-            "business_id": business_id,
-            "user": user  # Agregar contexto de usuario
-        })
-    except Exception as e:
-        logger.error(f"Error en products: {e}")
-        raise HTTPException(status_code=500, detail="Error interno del servidor")
+    
 
 @router.get("/webapp/health")
 async def webapp_health():

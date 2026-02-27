@@ -76,6 +76,33 @@
     margin-top: var(--space-xs);
 }
 
+/* Service Image */
+.service-image-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+}
+
+.service-image-cell {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+}
+
+.service-image-placeholder {
+    width: 60px;
+    height: 60px;
+    background: var(--color-gray-200);
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-gray-400);
+}
+
 /* Badges */
 .badge {
     display: inline-flex;
@@ -566,6 +593,7 @@
             <table class="services-table">
                 <thead>
                     <tr>
+                        <th style="width: 60px;"></th>
                         <th>Servicio</th>
                         <th class="hide-tablet">Descripción</th>
                         <th>Categoría</th>
@@ -612,6 +640,7 @@
         <form id="service-form">
             <div class="modal-body">
                 <input type="hidden" id="service-id" name="service_id">
+                <input type="hidden" id="current-image-url" name="current_image_url">
                 
                 <!-- Sección: Información Básica -->
                 <div class="service-form-section">
@@ -636,6 +665,22 @@
                             class="form-textarea" 
                             rows="3" 
                             placeholder="Describe el servicio que ofreces..."></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Imagen del Servicio</label>
+                        <input 
+                            type="file" 
+                            id="service-image" 
+                            name="image" 
+                            class="form-input" 
+                            accept="image/*">
+                        <p class="form-help">Sube una imagen representativa del servicio (opcional)</p>
+                        
+                        <!-- Preview de imagen -->
+                        <div id="image-preview-container" style="margin-top: 10px; display: none;">
+                            <img id="image-preview" src="" alt="Preview" style="max-width: 200px; max-height: 200px; border-radius: 8px; border: 1px solid #ddd;">
+                        </div>
                     </div>
                     
                     <div class="form-row-2">
@@ -748,6 +793,25 @@ document.addEventListener('DOMContentLoaded', function() {
     loadServices();
     loadExistingCategories();
     
+    // Event listener para preview de imagen
+    const imageInput = document.getElementById('service-image');
+    const imagePreview = document.getElementById('image-preview');
+    const imagePreviewContainer = document.getElementById('image-preview-container');
+    
+    imageInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+                imagePreviewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        } else {
+            imagePreviewContainer.style.display = 'none';
+        }
+    });
+    
     // Inicializar iconos Lucide
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -836,7 +900,7 @@ function renderTable() {
     if (filteredServices.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7">
+                <td colspan="8">
                     <div class="empty-state-container">
                         <i data-lucide="inbox" class="empty-state-icon"></i>
                         <h3>No hay servicios que mostrar</h3>
@@ -853,6 +917,11 @@ function renderTable() {
     
     tbody.innerHTML = filteredServices.map(service => `
         <tr>
+            <td>
+                <div class="service-image-wrapper">
+                    ${service.image_url ? `<img src="${service.image_url}" alt="${service.name}" class="service-image-cell">` : '<div class="service-image-placeholder"><i data-lucide="image"></i></div>'}
+                </div>
+            </td>
             <td>
                 <div class="service-name-cell">${service.name}</div>
             </td>
@@ -983,6 +1052,10 @@ function openCreateModal() {
     document.getElementById('service-id').value = '';
     document.getElementById('requires-appointment').checked = true;
     
+    // Limpiar preview de imagen
+    document.getElementById('image-preview-container').style.display = 'none';
+    document.getElementById('current-image-url').value = '';
+    
     document.getElementById('service-modal-overlay').classList.add('is-open');
     
     if (typeof lucide !== 'undefined') {
@@ -1009,6 +1082,23 @@ function editService(serviceId) {
     document.getElementById('is-featured').checked = service.is_featured;
     document.getElementById('is-available-online').checked = service.is_available_online;
     
+    // Mostrar imagen actual si existe
+    const imagePreview = document.getElementById('image-preview');
+    const imagePreviewContainer = document.getElementById('image-preview-container');
+    const currentImageUrl = document.getElementById('current-image-url');
+    
+    if (service.image_url) {
+        imagePreview.src = service.image_url;
+        imagePreviewContainer.style.display = 'block';
+        currentImageUrl.value = service.image_url;
+    } else {
+        imagePreviewContainer.style.display = 'none';
+        currentImageUrl.value = '';
+    }
+    
+    // Limpiar el input file (no se puede pre-llenar por seguridad)
+    document.getElementById('service-image').value = '';
+    
     document.getElementById('service-modal-overlay').classList.add('is-open');
     
     if (typeof lucide !== 'undefined') {
@@ -1027,6 +1117,8 @@ document.getElementById('service-form').addEventListener('submit', async functio
     const formData = new FormData(e.target);
     const serviceId = formData.get('service_id');
     const isEdit = serviceId && serviceId !== '';
+    const imageFile = formData.get('image');
+    const currentImageUrl = formData.get('current_image_url');
     
     const data = {
         name: formData.get('name'),
@@ -1043,10 +1135,16 @@ document.getElementById('service-form').addEventListener('submit', async functio
         tags: []
     };
     
+    // Si hay imagen actual y no se seleccionó una nueva, mantener la actual
+    if (currentImageUrl && currentImageUrl.trim()) {
+        data.image_url = currentImageUrl;
+    }
+    
     try {
         document.getElementById('submit-btn').disabled = true;
         document.getElementById('submit-text').textContent = 'Guardando...';
         
+        // 1. Crear o actualizar el servicio básico
         let response;
         if (isEdit) {
             response = await fetch(`/api/v1/services/${serviceId}?business_id=${businessId}`, {
@@ -1064,13 +1162,48 @@ document.getElementById('service-form').addEventListener('submit', async functio
         
         const result = await response.json();
         
-        if (response.ok) {
-            showAlert(`Servicio ${isEdit ? 'actualizado' : 'creado'} exitosamente`, 'success');
-            closeServiceModal();
-            loadServices();
-        } else {
-            showAlert('Error: ' + result.detail, 'error');
+        if (!response.ok) {
+            // Manejo de errores de validación
+            let errorMessage = 'Error desconocido';
+            if (result.detail) {
+                if (Array.isArray(result.detail)) {
+                    // Pydantic validation errors
+                    errorMessage = result.detail.map(err => `${err.loc.join('.')}: ${err.msg}`).join(', ');
+                } else {
+                    errorMessage = result.detail;
+                }
+            }
+            showAlert(errorMessage, 'error');
+            console.error('Error del servidor:', result);
+            return;
         }
+        
+        // 2. Si hay un archivo de imagen seleccionado, subirlo
+        if (imageFile && imageFile.size > 0) {
+            document.getElementById('submit-text').textContent = 'Subiendo imagen...';
+            
+            const uploadFormData = new FormData();
+            uploadFormData.append('file', imageFile);
+            
+            const uploadResponse = await fetch(`/api/v1/services/${result.id}/upload-image`, {
+                method: 'POST',
+                body: uploadFormData
+            });
+            
+            if (!uploadResponse.ok) {
+                const uploadError = await uploadResponse.json();
+                showAlert('Servicio guardado, pero error al subir imagen: ' + (uploadError.detail || 'Error desconocido'), 'error');
+                console.error('Error subiendo imagen:', uploadError);
+            } else {
+                showAlert(`Servicio ${isEdit ? 'actualizado' : 'creado'} exitosamente con imagen`, 'success');
+            }
+        } else {
+            showAlert(`Servicio ${isEdit ? 'actualizado' : 'creado'} exitosamente`, 'success');
+        }
+        
+        closeServiceModal();
+        loadServices();
+        
     } catch (error) {
         showAlert('Error de conexión: ' + error.message, 'error');
     } finally {
