@@ -19,7 +19,9 @@ from app.models.order import Order, OrderStatus
 from app.models.product import Product, ProductStatus
 from app.models.business import Business
 from app.models.delivery_zone import DeliveryZone
+from app.models.enums import Currency
 from app.services.delivery_zone_service import DeliveryZoneService
+from app.services.currency_service import CurrencyService
 from app.schemas.order import OrderCreate, OrderUpdate
 
 _logger = logging.getLogger(__name__)
@@ -55,16 +57,25 @@ class OrderService:
         if not business:
             raise ValueError(f"Negocio {order_data.business_id} no encontrado")
         
-        # Validar y enriquecer items del pedido
-        validated_items, subtotal = OrderService._validate_and_calculate_items(
+        # Validar y enriquecer items del pedido (con conversión de moneda)
+        validated_items, subtotal_by_currency = OrderService._validate_and_calculate_items(
             order_items=order_data.order_items,
             business_id=order_data.business_id,
             db=db
         )
         
+        # Convertir subtotal a moneda preferida del negocio
+        subtotal_unified = CurrencyService.calculate_mixed_total(
+            items_by_currency=subtotal_by_currency,
+            target_currency=business.default_currency,
+            exchange_rate_cup_per_usd=business.exchange_rate_cup_per_usd
+        )
+        
         # Calcular costo de entrega
         delivery_cost = Decimal('0.00')
+        delivery_cost_unified = Decimal('0.00')
         delivery_zone = None
+        delivery_cost_currency = None
         
         if order_data.requires_delivery:
             if not order_data.delivery_zone_name:
@@ -96,11 +107,20 @@ class OrderService:
                 )
             
             delivery_cost = Decimal(str(delivery_zone.delivery_cost))
+            delivery_cost_currency = delivery_zone.currency
+            
+            # Convertir costo de entrega a moneda del negocio
+            delivery_cost_unified = CurrencyService.convert(
+                amount=delivery_cost,
+                from_currency=delivery_zone.currency,
+                to_currency=business.default_currency,
+                exchange_rate_cup_per_usd=business.exchange_rate_cup_per_usd
+            )
         
-        # Calcular total
-        total_amount = subtotal + delivery_cost
+        # Calcular total unificado en moneda del negocio
+        total_amount = subtotal_unified + delivery_cost_unified
         
-        # Crear orden
+        # Crear orden con snapshots de moneda
         order = Order(
             business_id=order_data.business_id,
             customer_id=order_data.customer_id,  # FK relacional (preferido)
@@ -115,7 +135,12 @@ class OrderService:
             delivery_zone_id=delivery_zone.id if delivery_zone else None,
             delivery_cost=float(delivery_cost) if delivery_cost > 0 else None,
             delivery_address=order_data.delivery_address,
-            status=OrderStatus.PENDING.value
+            status=OrderStatus.PENDING.value,
+            # 💱 Snapshots de moneda para auditoría
+            subtotal_currency=business.default_currency,
+            delivery_cost_currency=delivery_cost_currency,
+            total_currency=business.default_currency,
+            exchange_rate_snapshot=business.exchange_rate_cup_per_usd
         )
         
         db.add(order)
@@ -124,8 +149,10 @@ class OrderService:
         
         _logger.info(
             f"✅ Orden #{order.id} creada para negocio {order_data.business_id}: "
-            f"{len(validated_items)} items, subtotal=${subtotal:.2f}, "
-            f"entrega=${delivery_cost:.2f}, total=${total_amount:.2f}"
+            f"{len(validated_items)} items, subtotal={CurrencyService.format_price(subtotal_unified, business.default_currency)}, "
+            f"entrega={CurrencyService.format_price(delivery_cost_unified, business.default_currency)}, "
+            f"total={CurrencyService.format_price(total_amount, business.default_currency)} "
+            f"(tasa: {business.exchange_rate_cup_per_usd} CUP/USD)"
         )
         
         return order
@@ -135,9 +162,9 @@ class OrderService:
         order_items: List[Dict],
         business_id: int,
         db: Session
-    ) -> Tuple[List[Dict], Decimal]:
+    ) -> Tuple[List[Dict], Dict[Currency, Decimal]]:
         """
-        Valida productos y calcula subtotal.
+        Valida productos y calcula subtotal por moneda.
         
         Args:
             order_items: Lista de items del pedido
@@ -145,9 +172,10 @@ class OrderService:
             db: Sesión de base de datos
             
         Returns:
-            Tuple[validated_items, subtotal]
+            Tuple[validated_items, subtotal_by_currency]
             validated_items incluye: product_id, product_name, quantity, 
-            unit_price, variant_selection, subtotal
+            unit_price, currency, variant_selection, subtotal
+            subtotal_by_currency: Dict con totales por moneda
             
         Raises:
             ValueError: Si algún producto no es válido
@@ -157,7 +185,7 @@ class OrderService:
             raise ValueError("El pedido debe contener al menos un producto")
         
         validated_items = []
-        subtotal = Decimal('0.00')
+        subtotal_by_currency = {Currency.USD: Decimal('0.00'), Currency.CUP: Decimal('0.00')}
         
         for item in order_items:
             product_id = item.product_id
@@ -201,19 +229,21 @@ class OrderService:
             unit_price = Decimal(str(product.price))
             item_subtotal = unit_price * Decimal(str(quantity))
             
-            # Agregar item validado con información completa
+            # Acumular por moneda
+            subtotal_by_currency[product.currency] += item_subtotal
+            
+            # Agregar item validado con información completa (incluyendo moneda)
             validated_items.append({
                 'product_id': product.id,
                 'product_name': product.name,
                 'quantity': quantity,
                 'unit_price': float(unit_price),
+                'currency': product.currency.value,  # Guardar moneda del producto
                 'variant_selection': variant_selection,
                 'subtotal': float(item_subtotal)
             })
-            
-            subtotal += item_subtotal
         
-        return validated_items, subtotal
+        return validated_items, subtotal_by_currency
     
     @staticmethod
     def _validate_variant_selection(product: Product, variant_selection: Dict) -> None:

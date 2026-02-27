@@ -3,6 +3,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
+from app.models.enums import Currency
 import enum
 
 class ServiceStatus(enum.Enum):
@@ -38,6 +39,7 @@ class Service(Base):
     # Información del servicio
     duration_minutes = Column(Integer, nullable=False)  # Duración en minutos
     price = Column(Numeric(10, 2), nullable=False)
+    currency = Column(Enum(Currency), nullable=False, default=Currency.USD)  # Moneda del precio
     # ⚠️ DEPRECADO: Usar category_name en su lugar
     category = Column(Enum(ServiceCategory), nullable=True, default=None)
     service_type = Column(Enum(ServiceType), default=ServiceType.INDIVIDUAL)

@@ -3,6 +3,7 @@ from typing import Dict, List, Any, Optional, Union
 from decimal import Decimal
 from datetime import datetime
 from enum import Enum
+from app.models.enums import Currency
 
 class ProductStatus(str, Enum):
     ACTIVE = "ACTIVE"
@@ -33,6 +34,7 @@ class ProductBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
     price: Decimal = Field(..., gt=0)
+    currency: Currency = Field(default=Currency.USD, description="Moneda del precio")
     # category_id: Optional[int] = None
     image_url: Optional[str] = None
     attributes: Dict[str, Any] = {}
@@ -51,6 +53,7 @@ class ProductUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
     price: Optional[Decimal] = Field(None, gt=0)
+    currency: Optional[Currency] = None
     # category_id: Optional[int] = None
     image_url: Optional[str] = None
     attributes: Optional[Dict[str, Any]] = None

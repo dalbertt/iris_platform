@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_database
-from ...schemas.business import BusinessCreate, BusinessResponse, BusinessUpdate
+from ...schemas.business import (
+    BusinessCreate, 
+    BusinessResponse, 
+    BusinessUpdate,
+    ExchangeRateUpdate,
+    CurrencyConfigResponse
+)
 from ...services.business_service import BusinessService
 
 router = APIRouter(prefix="/businesses", tags=["Businesses"])
@@ -85,3 +91,81 @@ async def delete_business(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Negocio no encontrado"
         )
+
+
+@router.patch("/{business_id}/exchange-rate", response_model=CurrencyConfigResponse)
+async def update_exchange_rate(
+    business_id: int,
+    rate_update: ExchangeRateUpdate,
+    db: Session = Depends(get_database)
+):
+    """
+    Actualizar la tasa de cambio CUP/USD del negocio.
+    
+    - **exchange_rate_cup_per_usd**: Tasa de cambio (debe estar entre 50 y 500)
+    
+    Ejemplo: Si 1 USD = 135 CUP, enviar 135.00
+    """
+    from app.services.currency_service import CurrencyService
+    from app.schemas.business import CurrencyConfigResponse
+    from datetime import datetime
+    from sqlalchemy.sql import func
+    
+    # Validar que el negocio existe
+    business = BusinessService.get_business_by_id(db=db, business_id=business_id)
+    if not business:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Negocio no encontrado"
+        )
+    
+    # Validar que la tasa está en rango razonable
+    if not CurrencyService.is_valid_exchange_rate(rate_update.exchange_rate_cup_per_usd):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Tasa de cambio inválida. Debe estar entre {CurrencyService.MIN_EXCHANGE_RATE} y {CurrencyService.MAX_EXCHANGE_RATE}"
+        )
+    
+    # Actualizar tasa de cambio
+    from app.models.business import Business
+    db_business = db.query(Business).filter(Business.id == business_id).first()
+    db_business.exchange_rate_cup_per_usd = rate_update.exchange_rate_cup_per_usd
+    db_business.exchange_rate_updated_at = func.now()
+    
+    db.commit()
+    db.refresh(db_business)
+    
+    return CurrencyConfigResponse(
+        business_id=db_business.id,
+        default_currency=db_business.default_currency,
+        exchange_rate_cup_per_usd=db_business.exchange_rate_cup_per_usd,
+        exchange_rate_updated_at=db_business.exchange_rate_updated_at
+    )
+
+
+@router.get("/{business_id}/currency-config", response_model=CurrencyConfigResponse)
+async def get_currency_config(
+    business_id: int,
+    db: Session = Depends(get_database)
+):
+    """
+    Obtener la configuración de moneda del negocio.
+    
+    Retorna la moneda preferida y la tasa de cambio actual.
+    """
+    from app.schemas.business import CurrencyConfigResponse
+    from app.models.business import Business
+    
+    business = db.query(Business).filter(Business.id == business_id).first()
+    if not business:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Negocio no encontrado"
+        )
+    
+    return CurrencyConfigResponse(
+        business_id=business.id,
+        default_currency=business.default_currency,
+        exchange_rate_cup_per_usd=business.exchange_rate_cup_per_usd,
+        exchange_rate_updated_at=business.exchange_rate_updated_at
+    )

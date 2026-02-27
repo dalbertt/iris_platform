@@ -1,10 +1,11 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, Boolean, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, Float, Numeric, DateTime, Text, Boolean, ForeignKey, JSON, Enum as SQLEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from enum import Enum
 import enum
 
 from app.database import Base
+from app.models.enums import Currency
 
 class OrderStatus(enum.Enum):
     PENDING = "pending"
@@ -38,6 +39,12 @@ class Order(Base):
     delivery_zone_id = Column(Integer, ForeignKey("delivery_zones.id"), nullable=True)
     delivery_cost = Column(Float, nullable=True)  # Snapshot del costo al momento del pedido
     delivery_address = Column(Text, nullable=True)  # Dirección exacta para el repartidor
+    
+    # 💱 Snapshots de moneda (auditoría completa)
+    subtotal_currency = Column(SQLEnum(Currency), nullable=True)  # Moneda del subtotal de productos
+    delivery_cost_currency = Column(SQLEnum(Currency), nullable=True)  # Moneda original del costo de entrega
+    total_currency = Column(SQLEnum(Currency), nullable=True)  # Moneda del total final (=default_currency del negocio)
+    exchange_rate_snapshot = Column(Numeric(10, 2), nullable=True)  # Tasa de cambio usada en el pedido
     
     # Estado y timestamps
     status = Column(String, default=OrderStatus.PENDING.value)

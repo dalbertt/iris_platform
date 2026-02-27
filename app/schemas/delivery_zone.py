@@ -1,13 +1,16 @@
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from datetime import datetime
+from decimal import Decimal
+from app.models.enums import Currency
 
 
 class DeliveryZoneBase(BaseModel):
     """Schema base para zonas de entrega"""
     zone_name: str = Field(..., min_length=1, max_length=100, description="Nombre de la zona de entrega")
     description: Optional[str] = Field(None, max_length=255, description="Descripción opcional de la cobertura")
-    delivery_cost: float = Field(..., ge=0, description="Costo fijo de entrega a esta zona")
+    delivery_cost: Decimal = Field(..., ge=0, description="Costo fijo de entrega a esta zona")
+    currency: Currency = Field(default=Currency.CUP, description="Moneda del costo de entrega")
     is_active: bool = Field(default=True, description="Estado de la zona")
 
     @field_validator('zone_name')
@@ -26,7 +29,8 @@ class DeliveryZoneUpdate(BaseModel):
     """Schema para actualizar una zona de entrega (todos los campos opcionales)"""
     zone_name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=255)
-    delivery_cost: Optional[float] = Field(None, ge=0)
+    delivery_cost: Optional[Decimal] = Field(None, ge=0)
+    currency: Optional[Currency] = None
     is_active: Optional[bool] = None
 
     @field_validator('zone_name')

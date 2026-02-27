@@ -1,7 +1,9 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Numeric, Boolean, DateTime, ForeignKey, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
+from app.models.enums import Currency
+import enum
 
 class DeliveryZone(Base):
     """
@@ -21,7 +23,8 @@ class DeliveryZone(Base):
     description = Column(String(255), nullable=True)  # Descripción opcional de cobertura
     
     # Costo de entrega
-    delivery_cost = Column(Float, nullable=False)  # Precio fijo de entrega a esta zona
+    delivery_cost = Column(Numeric(10, 2), nullable=False)  # Precio fijo de entrega a esta zona
+    currency = Column(Enum(Currency), nullable=False, default=Currency.CUP)  # Moneda del costo (CUP más común en Cuba)
     
     # Estado
     is_active = Column(Boolean, default=True)  # Permite desactivar zonas sin eliminarlas

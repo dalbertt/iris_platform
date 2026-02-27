@@ -1,7 +1,8 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, Enum
+from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, Enum, Numeric
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
+from app.models.enums import Currency
 import enum
 
 class BusinessStatus(enum.Enum):
@@ -63,6 +64,11 @@ class Business(Base):
     
     # Personalización avanzada
     custom_css_url = Column(String(500), nullable=True)  # URL a CSS personalizado (opcional)
+    
+    # 💱 Configuración de Moneda (Dualidad CUP/USD)
+    default_currency = Column(Enum(Currency), nullable=False, default=Currency.USD)  # Moneda preferida para mostrar totales
+    exchange_rate_cup_per_usd = Column(Numeric(10, 2), nullable=False, default=120.00)  # Tasa de cambio CUP/USD
+    exchange_rate_updated_at = Column(DateTime(timezone=True), server_default=func.now())  # Timestamp última actualización de tasa
     
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now())
