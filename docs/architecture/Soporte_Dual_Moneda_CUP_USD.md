@@ -490,14 +490,14 @@ def test_mixed_currency_order():
 7. ✅ Endpoint PATCH /exchange-rate
 
 ### Fase 2: Admin Panel (1 día)
-8. [ ] Tab "Moneda" en Settings (`/webapp/business/settings`)
-9. [ ] Selectores de moneda en productos/servicios/zonas
-10. [ ] Vista de orden con desglose de conversión
+8. ✅ Tab "Moneda" en Settings (`/webapp/business/settings`)
+9. ✅ Selectores de moneda en productos/servicios/zonas
+10. [ ] Vista de orden con desglose de conversión  (TODO: esto puede esperar a una mejora post-MVP si el tiempo es crítico)
 
 ### Fase 3: Frontend Público (1 día)
-11. [ ] Catálogo muestra precios con moneda
-12. [ ] Actualizar prompts del asistente para comunicar monedas
-13. [ ] Tool `create_order` calcula y comunica total correctamente
+11. ✅ Catálogo muestra precios con moneda
+12. ✅ Actualizar prompts del asistente para comunicar monedas
+13. ✅ Tool `create_order` calcula y comunica total correctamente
 
 ### Fase 4: Testing (medio día)
 14. [ ] Tests unitarios de conversión

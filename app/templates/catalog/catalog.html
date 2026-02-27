@@ -175,7 +175,13 @@
                     <p class="card-description">{{ service.description[:100] }}{% if service.description|length > 100 %}…{% endif %}</p>
                     {% endif %}
                     <div class="card-meta">
-                        <span class="card-price">${{ "%.2f"|format(service.price) }}</span>
+                        <span class="card-price">
+                            {% if service.currency.value == 'USD' %}
+                                ${{ "%.2f"|format(service.price) }}
+                            {% else %}
+                                {{ "%.2f"|format(service.price) }} CUP
+                            {% endif %}
+                        </span>
                         <span class="card-duration">
                             <i class="fas fa-clock"></i> {{ service.duration_minutes }} min
                         </span>
@@ -225,7 +231,13 @@
                     <p class="card-description">{{ product.description[:100] }}{% if product.description|length > 100 %}…{% endif %}</p>
                     {% endif %}
                     <div class="card-meta">
-                        <span class="card-price">${{ "%.2f"|format(product.price) }}</span>
+                        <span class="card-price">
+                            {% if product.currency.value == 'USD' %}
+                                ${{ "%.2f"|format(product.price) }}
+                            {% else %}
+                                {{ "%.2f"|format(product.price) }} CUP
+                            {% endif %}
+                        </span>
                         {% if product.variants %}
                         <span class="card-variants">
                             <i class="fas fa-palette"></i> {{ product.variants|length }} variante{% if product.variants|length != 1 %}s{% endif %}

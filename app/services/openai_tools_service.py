@@ -1008,7 +1008,7 @@ class OpenAIToolsService:
                 "order_id": order.id,
                 "confirmation_code": confirmation_code,
                 "summary": summary,
-                "message": f"¡Pedido confirmado! Código: {confirmation_code}. Total: ${summary['total']:.2f}"
+                "message": f"¡Pedido confirmado! Código: {confirmation_code}. Total: {summary['total_formatted']}"
             }
             
         except ValueError as e:

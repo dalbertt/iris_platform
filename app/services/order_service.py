@@ -406,18 +406,32 @@ class OrderService:
             order: Orden a resumir
             
         Returns:
-            Dict con subtotal, delivery_cost, total, items_count
+            Dict con subtotal, delivery_cost, total, items_count, currencies
         """
         
         items_count = sum(item['quantity'] for item in order.order_items)
         subtotal = sum(item['subtotal'] for item in order.order_items)
+        
+        # Formatear total con moneda
+        total_currency = order.total_currency if order.total_currency else Currency.USD
+        total_formatted = CurrencyService.format_price(Decimal(str(order.total_amount)), total_currency)
+        
+        # Formatear delivery cost con su moneda
+        delivery_cost_formatted = None
+        if order.delivery_cost:
+            delivery_currency = order.delivery_cost_currency if order.delivery_cost_currency else Currency.CUP
+            delivery_cost_formatted = CurrencyService.format_price(Decimal(str(order.delivery_cost)), delivery_currency)
         
         return {
             'order_id': order.id,
             'items_count': items_count,
             'subtotal': subtotal,
             'delivery_cost': order.delivery_cost or 0,
+            'delivery_cost_formatted': delivery_cost_formatted,
             'total': order.total_amount,
+            'total_formatted': total_formatted,
+            'total_currency': total_currency.value if total_currency else 'USD',
+            'exchange_rate_snapshot': float(order.exchange_rate_snapshot) if order.exchange_rate_snapshot else None,
             'status': order.status,
             'requires_delivery': order.requires_delivery,
             'delivery_zone': order.delivery_zone.zone_name if order.delivery_zone else None,

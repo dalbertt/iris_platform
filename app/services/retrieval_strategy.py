@@ -82,11 +82,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "agendar_cita": RetrievalConfig(
-        doc_types=["employee", "service"],
+        doc_types=["employee", "service", "knowledge"],
         k=7,
         metadata_filters={"requires_appointment": True},  # Solo servicios agendables
         boost_keywords=["disponible", "horario", "agendar", "reservar", "cita"],
-        k_distribution={"employee": 4, "service": 3}
+        k_distribution={"employee": 3, "service": 3,"knowledge": 1}  # Incluir algo de conocimiento sobre el proceso de agendamiento
     ),
     
     "consultar_disponibilidad": RetrievalConfig(
@@ -98,11 +98,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     ),
     
     "modificar_cita": RetrievalConfig(
-        doc_types=["employee"],
-        k=3,
+        doc_types=["employee", "knowledge"],  # Políticas de modificación
+        k=4,
         metadata_filters=None,
         boost_keywords=["cambiar", "mover", "reprogramar", "modificar"],
-        k_distribution={"employee": 3}
+        k_distribution={"employee": 3, "knowledge": 1}  # Incluir algo de conocimiento sobre políticas de modificación
     ),
     
     "cancelar_cita": RetrievalConfig(
@@ -162,11 +162,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     ),
     
     "pregunta_general": RetrievalConfig(
-        doc_types=["knowledge", "service"],
+        doc_types=["knowledge", "service", "product"],
         k=5,
         metadata_filters=None,
         boost_keywords=["información", "acerca", "sobre", "cómo funciona"],
-        k_distribution={"knowledge": 4, "service": 1}
+        k_distribution={"knowledge": 3, "service": 1, "product": 1}
     ),
     
     # ─────────────────────────────────────────────────────────────
@@ -206,11 +206,11 @@ INTENT_RETRIEVAL_MAP: Dict[str, RetrievalConfig] = {
     # ─────────────────────────────────────────────────────────────
     
     "objecion": RetrievalConfig(
-        doc_types=["knowledge", "service"],
+        doc_types=["knowledge", "service", "product"],
         k=6,
         metadata_filters=None,
         boost_keywords=["garantía", "seguro", "experiencia", "reseñas"],
-        k_distribution={"knowledge": 4, "service": 2}
+        k_distribution={"knowledge": 3, "service": 2, "product": 1  }
     ),
 }
 
@@ -236,14 +236,15 @@ def get_retrieval_config(intention: str) -> RetrievalConfig:
     
     # Configuración por defecto (búsqueda amplia)
     return RetrievalConfig(
-        doc_types=["service", "knowledge", "employee"],
-        k=7,
+        doc_types=["service", "product", "knowledge", "employee"],
+        k=8,
         metadata_filters=None,
         boost_keywords=[],
         k_distribution={
             "service": 3,
-            "knowledge": 2,
+            "knowledge": 1,
             "employee": 2,
+            "product": 2,
         }
     )
 

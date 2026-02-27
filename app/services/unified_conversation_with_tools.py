@@ -155,15 +155,6 @@ class UnifiedConversationWithTools:
                         session_id=session_id,
                         business_id=business_id
                     )
-                    
-                    # Verificar si es recurrente (creado hace más de 1 hora)
-                    if customer.created_at:
-                        is_returning_customer = customer.created_at < (datetime.utcnow() - timedelta(hours=1))
-                    
-                    _logger.info(
-                        f"[UnifiedTools] Cliente web: {customer.id} "
-                        f"(session={session_id[:10]}..., recurrente={is_returning_customer})"
-                    )
             else:
                 # Es Telegram - usar el método existente si está disponible
                 # Por ahora, creamos un customer placeholder (esto se puede mejorar después)
@@ -489,7 +480,14 @@ NO inventes disponibilidad. Usa los datos REALES de las herramientas."""
 
 REGLA CRÍTICA:
 NUNCA inventes precios ni disponibilidad. Usa search_products para datos REALES.
-Si falta cualquier dato obligatorio (zona, dirección, teléfono), PREGUNTA antes de create_order."""
+Si falta cualquier dato obligatorio (zona, dirección, teléfono), PREGUNTA antes de create_order.
+
+IMPORTANTE - Precios y Monedas:
+- SIEMPRE menciona la moneda al hablar de precios (USD o CUP)
+- Los productos pueden estar en USD o CUP - respeta la moneda de cada producto
+- El costo de entrega también tiene su propia moneda (usualmente CUP)
+- Al confirmar pedido, comunica el total convertido en la moneda preferida del negocio
+- Ejemplo: "El Vestido Rojo cuesta $25 USD y la entrega al Vedado es 500 CUP"""
         else:  # MIXED or legacy types
             tools_section = """Tienes acceso a 5 herramientas. Usa las correctas según la intención del cliente:
 
@@ -611,21 +609,25 @@ IMPORTANTE:
         elif is_products:
             response_style = """FLUJO DE PEDIDO:
 
-1. Cliente pregunta por producto → usa search_products para mostrar info real
+1. Cliente pregunta por producto → usa search_products para mostrar info real con su moneda
 2. Cliente quiere comprar → recopila datos paso a paso:
    - Producto(s) y cantidad
    - Zona de entrega (si el cliente no la conoce, liéstalas)
    - Dirección exacta
    - Teléfono de contacto
 3. Confirma el pedido con precio total (productos + entrega) ANTES de create_order
-4. Ejecuta create_order → comparte el código de confirmación al cliente
+   - Muestra el desglose: productos con su moneda + entrega con su moneda = total unificado
+   - Ejemplo: "Total: $48.70 USD (productos $45 USD + entrega 500 CUP ≈ $3.70 USD a tasa 135)"
+4. Ejecuta create_order → el sistema retorna total calculado con moneda correcta → compártelo al cliente
 
 ADAPTACIÓN POR PERSONA:
 - exploradora: Preguntas abiertas ("¿Te interesa algo en particular?")
 - facilitadora: Directa ("¡Dale! ¿Cuántos quieres y a qué zona te lo mandamos?")
-- coordinadora: Confirma todo ("Entonces: [producto] x[cantidad], zona [zona], dirección [dir]. Total: $[total]. ¿Confirmamos?")
+- coordinadora: Confirma todo ("Entonces: [producto] x[cantidad], zona [zona], dirección [dir]. Total: [monto con moneda]. ¿Confirmamos?")
 
-IMPORTANTE:
+IMPORTANTE - Comunicación de Precios:
+- SIEMPRE indica la moneda: "$25 USD" o "500 CUP"
+- Al confirmar pedido, explica la conversión si productos y entrega están en monedas diferentes
 - NUNCA crees el pedido sin confirmar el precio total con el cliente primero
 - Si falta zona, dirección o teléfono, PREGUNTA — son obligatorios
 - Usa emojis moderadamente: 🛍️ 📦 ✅ (solo si emotional_intensity > moderate)"""
@@ -725,6 +727,8 @@ ESTILO CONVERSACIONAL
             lines.append(f"Dirección: {business.address}")
         if business.email:
             lines.append(f"Email: {business.email}")
+        if business.exchange_rate_cup_per_usd:
+            lines.append(f"Tasa de cambio actual: {business.exchange_rate_cup_per_usd} CUP por 1 USD")
 
         # --- Horario de atención ---
         day_labels = {
