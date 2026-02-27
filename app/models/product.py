@@ -3,6 +3,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
+from app.models.enums import Currency
 import enum
 
 class ProductStatus(enum.Enum):
@@ -39,6 +40,7 @@ class Product(Base):
     name = Column(String(255), nullable=False, index=True)
     description = Column(Text)
     price = Column(Numeric(10, 2), nullable=False)
+    currency = Column(Enum(Currency), nullable=False, default=Currency.USD)  # Moneda del precio
     status = Column(Enum(ProductStatus), default=ProductStatus.ACTIVE)
     
     # Inventario

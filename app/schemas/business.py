@@ -1,7 +1,9 @@
 from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 from datetime import datetime
+from decimal import Decimal
 from ..models.business import BusinessStatus, BusinessType
+from ..models.enums import Currency
 
 
 class BusinessBase(BaseModel):
@@ -54,6 +56,9 @@ class BusinessUpdate(BaseModel):
     brand_color_secondary: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
     brand_color_accent: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
     custom_css_url: Optional[str] = Field(None, max_length=500)
+    # Currency configuration
+    default_currency: Optional[Currency] = None
+    exchange_rate_cup_per_usd: Optional[Decimal] = Field(None, gt=0, description="Tasa de cambio CUP/USD")
     
     class Config:
         use_enum_values = True
@@ -87,6 +92,10 @@ class BusinessInDB(BaseModel):
     brand_color_secondary: Optional[str] = None
     brand_color_accent: Optional[str] = None
     custom_css_url: Optional[str] = None
+    # Currency configuration
+    default_currency: Currency
+    exchange_rate_cup_per_usd: Decimal
+    exchange_rate_updated_at: Optional[datetime] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     
@@ -97,3 +106,26 @@ class BusinessInDB(BaseModel):
 
 class BusinessResponse(BusinessInDB):
     pass
+
+
+class ExchangeRateUpdate(BaseModel):
+    """Schema para actualizar la tasa de cambio del negocio"""
+    exchange_rate_cup_per_usd: Decimal = Field(
+        ...,
+        gt=0,
+        ge=50,
+        le=500,
+        description="Tasa de cambio CUP/USD (entre 50 y 500)"
+    )
+
+
+class CurrencyConfigResponse(BaseModel):
+    """Schema de respuesta para configuración de moneda del negocio"""
+    business_id: int
+    default_currency: Currency
+    exchange_rate_cup_per_usd: Decimal
+    exchange_rate_updated_at: Optional[datetime]
+    
+    class Config:
+        from_attributes = True
+        use_enum_values = True

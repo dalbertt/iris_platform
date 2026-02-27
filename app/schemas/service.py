@@ -3,6 +3,7 @@ from typing import Optional, List, Dict, Any
 from decimal import Decimal
 from enum import Enum
 from datetime import datetime
+from app.models.enums import Currency
 
 class ServiceCategory(str, Enum):
     BEAUTY = "BEAUTY"
@@ -32,6 +33,7 @@ class ServiceBase(BaseModel):
     description: Optional[str] = None
     duration_minutes: int = Field(..., gt=0, description="Duración del servicio en minutos")
     price: Decimal = Field(..., ge=0, description="Precio del servicio")
+    currency: Currency = Field(default=Currency.USD, description="Moneda del precio")
     category: Optional[ServiceCategory] = None  # 🆕 Opcional - se infiere automáticamente desde category_name
     service_type: ServiceType = ServiceType.INDIVIDUAL
     status: ServiceStatus = ServiceStatus.ACTIVE
@@ -68,6 +70,7 @@ class ServiceUpdate(ServiceBase):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     duration_minutes: Optional[int] = Field(None, gt=0)
     price: Optional[Decimal] = Field(None, ge=0)
+    currency: Optional[Currency] = None
     category: Optional[ServiceCategory] = None
 
 class ServiceResponse(ServiceBase):

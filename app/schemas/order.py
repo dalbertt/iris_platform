@@ -5,7 +5,9 @@ Order Schemas - Validación de datos para órdenes/pedidos
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
+from app.models.enums import Currency
 
 
 class OrderStatusEnum(str, Enum):
@@ -124,6 +126,12 @@ class OrderResponse(BaseModel):
     delivery_zone_id: Optional[int]
     delivery_cost: Optional[float]
     delivery_address: Optional[str]
+    
+    # Currency snapshots
+    subtotal_currency: Optional[Currency] = None
+    delivery_cost_currency: Optional[Currency] = None
+    total_currency: Optional[Currency] = None
+    exchange_rate_snapshot: Optional[Decimal] = None
     
     status: str
     created_at: datetime

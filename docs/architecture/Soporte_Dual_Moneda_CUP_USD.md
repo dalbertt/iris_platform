@@ -248,25 +248,48 @@ Response:
 
 ## 6. UI/UX en Admin Panel
 
-### 6.1 Dashboard: Configuración de Moneda
+### 6.1 Settings: Tab de Configuración de Moneda
 
-**Ubicación**: `/webapp/business-settings` (nueva sección "Configuración de Moneda")
+**Ubicación**: `/webapp/business/settings` → **Nuevo tab "Moneda"**
 
-**Campos**:
+**Implementación**: Agregar un 5to tab a la página de settings existente (junto a "Información Básica", "Telegram", "Chatbot", "Notificaciones")
+
+**Navegación del tab**:
+```html
+<button class="tab-button" data-tab="currency">
+    <i data-lucide="dollar-sign"></i>
+    Moneda
+</button>
+```
+
+**Contenido del tab**:
+
+**Sección: Configuración de Moneda**
 - **Moneda preferida del negocio**: Radio buttons USD / CUP
   - Label: "¿En qué moneda quieres ver tus totales?"
+  - Helper: "Esta será la moneda en que se muestren los totales de pedidos y reportes"
   
 - **Tasa de cambio actual**: Input numérico
   - Label: "1 USD = ___ CUP"
   - Placeholder: "135.00"
-  - Helper: "Actualiza este valor cuando cambie la tasa del mercado"
+  - Helper: "Actualiza este valor cuando cambie la tasa del mercado informal"
 
-- **Última actualización**: Texto readonly
+- **Última actualización**: Texto readonly (info-card)
   - "Actualizado: 25 Feb 2026, 10:30 AM"
 
 **Validaciones**:
-- Tasa entre 50-500 CUP/USD
+- Tasa entre 50-1000 CUP/USD (validación en backend)
 - Mostrar warning si tasa es muy diferente a la anterior (±20%)
+
+**Botones**:
+- "Guardar Cambios" → llama a `PATCH /api/v1/businesses/{id}/exchange-rate`
+- "Cancelar" → reload
+
+**Por qué es un tab y no un módulo**:
+- No es extenso (solo 2 campos configurables)
+- Es configuración del negocio, no gestión de registros
+- Mejor UX: los managers esperan encontrarlo en "Configuración"
+- Consistente con otros ajustes del negocio
 
 ### 6.2 Productos: Selector de moneda
 
@@ -294,9 +317,9 @@ Default: CUP (es lo más común)
 En vista de detalle de orden:
 ```
 Productos (USD):       $45.00
-Entrega (CUP):         500.00 CUP → $3.70 USD (tasa: 135.00)
+Entrega (CUP):         500.00 CUP → $1.22 USD (tasa: 410.00)
 ────────────────────────────────
-Total (USD):           $48.70
+Total (USD):           $46.22
 ```
 
 ---
@@ -467,19 +490,19 @@ def test_mixed_currency_order():
 7. ✅ Endpoint PATCH /exchange-rate
 
 ### Fase 2: Admin Panel (1 día)
-8. ✅ Dashboard de configuración de moneda
-9. ✅ Selectores de moneda en productos/servicios/zonas
-10. ✅ Vista de orden con desglose de conversión
+8. [ ] Tab "Moneda" en Settings (`/webapp/business/settings`)
+9. [ ] Selectores de moneda en productos/servicios/zonas
+10. [ ] Vista de orden con desglose de conversión
 
 ### Fase 3: Frontend Público (1 día)
-11. ✅ Catálogo muestra precios con moneda
-12. ✅ Actualizar prompts del asistente para comunicar monedas
-13. ✅ Tool `create_order` calcula y comunica total correctamente
+11. [ ] Catálogo muestra precios con moneda
+12. [ ] Actualizar prompts del asistente para comunicar monedas
+13. [ ] Tool `create_order` calcula y comunica total correctamente
 
 ### Fase 4: Testing (medio día)
-14. ✅ Tests unitarios de conversión
-15. ✅ Test de pedido mixto end-to-end
-16. ✅ Validación con datos reales
+14. [ ] Tests unitarios de conversión
+15. [ ] Test de pedido mixto end-to-end
+16. [ ] Validación con datos reales
 
 **Tiempo total estimado: 3-4 días**
 
