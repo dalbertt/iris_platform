@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Boolean
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -66,6 +66,11 @@ class Appointment(Base):
     
     # Referencia a cita original si fue reprogramada
     original_appointment_id = Column(Integer, ForeignKey("appointments.id"), nullable=True)
+    
+    # 🗄️ Archivo (para ocultar citas canceladas sin eliminarlas)
+    is_archived = Column(Boolean, default=False, nullable=False, index=True, 
+                         comment="Si está archivada, no se muestra en vistas por defecto")
+    archived_at = Column(DateTime(timezone=True), nullable=True, comment="Fecha de archivado")
     
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)

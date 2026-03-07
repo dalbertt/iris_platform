@@ -409,6 +409,10 @@ class AppointmentManagementService:
         if filters.client_name:
             query = query.filter(Appointment.client_name.ilike(f"%{filters.client_name}%"))
         
+        # 🗄️ FILTRO DE ARCHIVADO: Por defecto, excluir citas archivadas
+        if not filters.include_archived:
+            query = query.filter(Appointment.is_archived == False)
+        
         # Contar total antes de paginación
         total = query.count()
         
@@ -490,6 +494,70 @@ class AppointmentManagementService:
         db.commit()
         
         _logger.info(f"Cita cancelada: ID {appointment.id}")
+        return True
+    
+    @staticmethod
+    def archive_appointment(appointment_id: int, business_id: Optional[int], db: Session) -> bool:
+        """
+        Archivar cita para ocultarla de la vista principal.
+        
+        Las citas archivadas:
+        - No se muestran por defecto en list_appointments()
+        - Mantienen su estado (CANCELLED, COMPLETED, etc.)
+        - Conservan todo su historial
+        - Pueden mostrarse con include_archived=True
+        
+        Args:
+            appointment_id: ID de la cita a archivar
+            business_id: ID del negocio (multi-tenant validation)
+            db: Sesión de base de datos
+            
+        Returns:
+            True si se archivó exitosamente, False si no se encontró
+        """
+        appointment = AppointmentManagementService.get_appointment(appointment_id, business_id, db)
+        if not appointment:
+            return False
+        
+        if appointment.is_archived:
+            _logger.info(f"Cita ya estaba archivada: ID {appointment.id}")
+            return True  # Ya archivada, consideramos éxito
+        
+        appointment.is_archived = True
+        appointment.archived_at = datetime.now(timezone.utc)
+        appointment.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        
+        _logger.info(f"Cita archivada: ID {appointment.id} (estado: {appointment.status.value})")
+        return True
+    
+    @staticmethod
+    def unarchive_appointment(appointment_id: int, business_id: Optional[int], db: Session) -> bool:
+        """
+        Desarchivar cita para volverla visible en la vista principal.
+        
+        Args:
+            appointment_id: ID de la cita a desarchivar
+            business_id: ID del negocio (multi-tenant validation)
+            db: Sesión de base de datos
+            
+        Returns:
+            True si se desarchivó exitosamente, False si no se encontró
+        """
+        appointment = AppointmentManagementService.get_appointment(appointment_id, business_id, db)
+        if not appointment:
+            return False
+        
+        if not appointment.is_archived:
+            _logger.info(f"Cita no estaba archivada: ID {appointment.id}")
+            return True  # Ya visible, consideramos éxito
+        
+        appointment.is_archived = False
+        appointment.archived_at = None
+        appointment.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        
+        _logger.info(f"Cita desarchivada: ID {appointment.id}")
         return True
     
     @staticmethod
