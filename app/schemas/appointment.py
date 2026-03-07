@@ -80,6 +80,8 @@ class AppointmentResponse(AppointmentBase):
     duration_formatted: str
     is_upcoming: bool
     can_be_cancelled: bool
+    is_archived: bool = False
+    archived_at: Optional[datetime] = None
     
     # Información relacionada (opcional)
     service_name: Optional[str] = None
@@ -110,6 +112,7 @@ class AppointmentFilters(BaseModel):
     date_from: Optional[date] = None
     date_to: Optional[date] = None
     client_name: Optional[str] = None
+    include_archived: bool = Field(False, description="Incluir citas archivadas en resultados")
     page: int = Field(1, ge=1, description="Número de página")
     per_page: int = Field(20, ge=1, le=100, description="Elementos por página")
 

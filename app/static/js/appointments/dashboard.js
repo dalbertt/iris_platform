@@ -140,11 +140,12 @@ async function loadAppointments(page = 1) {
             const datetime = new Date(datetimeStr + (datetimeStr.includes('T') && !datetimeStr.includes(':00:00') ? ':00' : ''));
             
             html += `
-                <div class="appointment-card">
+                <div class="appointment-card ${appointment.is_archived ? 'archived' : ''}">
                     <div class="appointment-header">
                         <div class="appointment-client">
                             <i data-lucide="user"></i>
                             ${appointment.client_name}
+                            ${appointment.is_archived ? '<span class="archived-badge"><i data-lucide="archive"></i> Archivada</span>' : ''}
                         </div>
                         <span class="status-badge ${appointment.status.toLowerCase()}">
                             <i data-lucide="circle"></i>
@@ -210,6 +211,18 @@ async function loadAppointments(page = 1) {
                                 Cancelar
                             </button>
                         ` : ''}
+                        ${!appointment.is_archived && (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED') ? `
+                            <button class="btn btn-ghost btn-sm" onclick="archiveAppointment(${appointment.id})">
+                                <i data-lucide="archive"></i>
+                                Archivar
+                            </button>
+                        ` : ''}
+                        ${appointment.is_archived ? `
+                            <button class="btn btn-secondary btn-sm" onclick="unarchiveAppointment(${appointment.id})">
+                                <i data-lucide="archive-restore"></i>
+                                Desarchivar
+                            </button>
+                        ` : ''}
                     </div>
                 </div>
             `;
@@ -243,11 +256,13 @@ function applyFilters() {
     const dateFrom = document.getElementById('date-from-filter').value;
     const dateTo = document.getElementById('date-to-filter').value;
     const client = document.getElementById('client-filter').value;
+    const includeArchived = document.getElementById('include-archived-filter').checked;
     
     if (status) currentFilters.status = status;
     if (dateFrom) currentFilters.date_from = dateFrom;
     if (dateTo) currentFilters.date_to = dateTo;
     if (client) currentFilters.client_name = client;
+    if (includeArchived) currentFilters.include_archived = true;
     
     loadAppointments(1);
 }
@@ -258,6 +273,7 @@ function clearFilters() {
     document.getElementById('date-from-filter').value = '';
     document.getElementById('date-to-filter').value = '';
     document.getElementById('client-filter').value = '';
+    document.getElementById('include-archived-filter').checked = false;
     currentFilters = {};
     loadAppointments(1);
 }
@@ -380,6 +396,64 @@ async function cancelAppointment(appointmentId) {
     } catch (error) {
         console.error('Error cancelling appointment:', error);
         showAlert('Error cancelando la cita', 'error');
+        hideLoading();
+    }
+}
+
+// Archive appointment
+async function archiveAppointment(appointmentId) {
+    if (!confirm('¿Archivar esta cita? Se ocultará de la vista principal pero podrá recuperarla usando el filtro "Incluir archivadas".')) return;
+    
+    try {
+        showLoading();
+        const response = await fetch(`/api/v1/appointments/${appointmentId}/archive?business_id=${currentBusinessId}`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
+        
+        if (response.ok) {
+            showAlert('Cita archivada exitosamente', 'success');
+            loadAppointments();
+            loadStatistics();
+        } else {
+            const error = await response.json();
+            showAlert(error.detail || 'Error archivando la cita', 'error');
+        }
+        hideLoading();
+    } catch (error) {
+        console.error('Error archiving appointment:', error);
+        showAlert('Error archivando la cita', 'error');
+        hideLoading();
+    }
+}
+
+// Unarchive appointment
+async function unarchiveAppointment(appointmentId) {
+    if (!confirm('¿Desarchivar esta cita? Volverá a ser visible en la vista principal.')) return;
+    
+    try {
+        showLoading();
+        const response = await fetch(`/api/v1/appointments/${appointmentId}/unarchive?business_id=${currentBusinessId}`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+            }
+        });
+        
+        if (response.ok) {
+            showAlert('Cita desarchivada exitosamente', 'success');
+            loadAppointments();
+            loadStatistics();
+        } else {
+            const error = await response.json();
+            showAlert(error.detail || 'Error desarchivando la cita', 'error');
+        }
+        hideLoading();
+    } catch (error) {
+        console.error('Error unarchiving appointment:', error);
+        showAlert('Error desarchivando la cita', 'error');
         hideLoading();
     }
 }

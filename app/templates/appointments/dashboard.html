@@ -88,7 +88,7 @@
 
                 <!-- Filter Section -->
                 <div class="filter-section">
-                    <div class="filter-grid">
+                    <div class="filter-grid filter-grid-5">
                         <div class="form-group">
                             <label class="form-label" for="status-filter">Estado</label>
                             <select class="form-input" id="status-filter" onchange="applyFilters()">
@@ -113,6 +113,17 @@
                         <div class="form-group">
                             <label class="form-label" for="client-filter">Cliente</label>
                             <input type="text" class="form-input" id="client-filter" placeholder="Buscar cliente..." onchange="applyFilters()">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label">&nbsp;</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="include-archived-filter" class="form-checkbox" onchange="applyFilters()">
+                                <label for="include-archived-filter" class="checkbox-label">
+                                    <i data-lucide="archive"></i>
+                                    Incluir archivadas
+                                </label>
+                            </div>
                         </div>
                     </div>
 

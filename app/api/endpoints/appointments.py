@@ -59,6 +59,8 @@ async def create_appointment(
             duration_formatted=created_appointment.duration_formatted,
             is_upcoming=created_appointment.is_upcoming,
             can_be_cancelled=created_appointment.can_be_cancelled,
+            is_archived=created_appointment.is_archived,
+            archived_at=created_appointment.archived_at,
             service_name=created_appointment.service.name if created_appointment.service else None,
             business_name=created_appointment.business.name if created_appointment.business else None,
             user_telegram_username=created_appointment.user.telegram_username if created_appointment.user else None,
@@ -169,6 +171,8 @@ async def get_appointment(
         duration_formatted=appointment.duration_formatted,
         is_upcoming=appointment.is_upcoming,
         can_be_cancelled=appointment.can_be_cancelled,
+        is_archived=appointment.is_archived,
+        archived_at=appointment.archived_at,
         service_name=appointment.service.name if appointment.service else None,
         business_name=appointment.business.name if appointment.business else None,
         user_telegram_username=appointment.user.telegram_username if appointment.user else None
@@ -184,11 +188,17 @@ async def list_appointments(
     date_from: Optional[date] = Query(None, description="Fecha desde (YYYY-MM-DD)"),
     date_to: Optional[date] = Query(None, description="Fecha hasta (YYYY-MM-DD)"),
     client_name: Optional[str] = Query(None, description="Buscar por nombre del cliente"),
+    include_archived: bool = Query(False, description="Incluir citas archivadas en resultados"),
     page: int = Query(1, ge=1, description="Número de página"),
     per_page: int = Query(20, ge=1, le=100, description="Elementos por página"),
     db: Session = Depends(get_database)
 ):
-    """Listar citas con filtros y paginación"""
+    """
+    Listar citas con filtros y paginación.
+    
+    Por defecto, las citas archivadas NO se muestran.
+    Para verlas, pasar include_archived=true
+    """
     
     filters = AppointmentFilters(
         business_id=business_id,
@@ -198,6 +208,7 @@ async def list_appointments(
         date_from=date_from,
         date_to=date_to,
         client_name=client_name,
+        include_archived=include_archived,
         page=page,
         per_page=per_page
     )
@@ -225,6 +236,8 @@ async def list_appointments(
             duration_formatted=appointment.duration_formatted,
             is_upcoming=appointment.is_upcoming,
             can_be_cancelled=appointment.can_be_cancelled,
+            is_archived=appointment.is_archived,
+            archived_at=appointment.archived_at,
             service_name=appointment.service.name if appointment.service else None,
             business_name=appointment.business.name if appointment.business else None,
             user_telegram_username=appointment.user.telegram_username if appointment.user else None
@@ -271,6 +284,8 @@ async def update_appointment(
             duration_formatted=updated_appointment.duration_formatted,
             is_upcoming=updated_appointment.is_upcoming,
             can_be_cancelled=updated_appointment.can_be_cancelled,
+            is_archived=updated_appointment.is_archived,
+            archived_at=updated_appointment.archived_at,
             service_name=updated_appointment.service.name if updated_appointment.service else None,
             business_name=updated_appointment.business.name if updated_appointment.business else None,
             user_telegram_username=updated_appointment.user.telegram_username if updated_appointment.user else None
@@ -292,6 +307,45 @@ async def cancel_appointment(
     success = appointment_service.delete_appointment(appointment_id, business_id, db)
     if not success:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cita no encontrada")
+
+
+@router.post("/{appointment_id}/archive", status_code=status.HTTP_200_OK)
+async def archive_appointment(
+    appointment_id: int,
+    business_id: Optional[int] = Query(None, description="Filtrar por negocio (multi-tenant)"),
+    db: Session = Depends(get_database)
+):
+    """
+    Archivar cita para ocultarla de la vista principal.
+    
+    Las citas archivadas:
+    - No se muestran por defecto en las listas
+    - Mantienen su estado y todo su historial
+    - Pueden mostrarse usando el filtro include_archived=true
+    
+    Útil para limpiar la vista de citas canceladas sin perder información.
+    """
+    success = appointment_service.archive_appointment(appointment_id, business_id, db)
+    if not success:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cita no encontrada")
+    
+    return {"message": "Cita archivada exitosamente", "appointment_id": appointment_id}
+
+
+@router.post("/{appointment_id}/unarchive", status_code=status.HTTP_200_OK)
+async def unarchive_appointment(
+    appointment_id: int,
+    business_id: Optional[int] = Query(None, description="Filtrar por negocio (multi-tenant)"),
+    db: Session = Depends(get_database)
+):
+    """
+    Desarchivar cita para volverla visible en la vista principal.
+    """
+    success = appointment_service.unarchive_appointment(appointment_id, business_id, db)
+    if not success:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cita no encontrada")
+    
+    return {"message": "Cita desarchivada exitosamente", "appointment_id": appointment_id}
 
 
 @router.post("/availability", response_model=List[AvailabilityResponse])
@@ -401,6 +455,8 @@ async def get_upcoming_appointments(
             duration_formatted=appointment.duration_formatted,
             is_upcoming=appointment.is_upcoming,
             can_be_cancelled=appointment.can_be_cancelled,
+            is_archived=appointment.is_archived,
+            archived_at=appointment.archived_at,
             service_name=appointment.service.name if appointment.service else None,
             business_name=appointment.business.name if appointment.business else None,
             user_telegram_username=appointment.user.telegram_username if appointment.user else None
