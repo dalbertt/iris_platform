@@ -10,7 +10,7 @@ Responsabilidades:
 """
 
 import logging
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from typing import List, Optional, Dict, Tuple
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import and_, or_, func, text, desc
@@ -471,7 +471,7 @@ class AppointmentManagementService:
         for field, value in update_data.items():
             setattr(appointment, field, value)
         
-        appointment.updated_at = datetime.utcnow()
+        appointment.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(appointment)
         
@@ -486,7 +486,7 @@ class AppointmentManagementService:
             return False
         
         appointment.status = AppointmentStatus.CANCELLED
-        appointment.updated_at = datetime.utcnow()
+        appointment.updated_at = datetime.now(timezone.utc)
         db.commit()
         
         _logger.info(f"Cita cancelada: ID {appointment.id}")
@@ -569,7 +569,7 @@ class AppointmentManagementService:
         
         updated_count = query.update({
             'status': new_status,
-            'updated_at': datetime.utcnow()
+            'updated_at': datetime.now(timezone.utc)
         }, synchronize_session=False)
         
         db.commit()

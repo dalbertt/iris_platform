@@ -2,7 +2,7 @@
 Utilities de seguridad JWT y autenticación
 """
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -40,11 +40,11 @@ class JWTManager:
         to_encode = data.copy()
         
         if expires_delta:
-            expire = datetime.utcnow() + expires_delta
+            expire = datetime.now(timezone.utc) + expires_delta
         else:
-            expire = datetime.utcnow() + timedelta(minutes=SecurityConfig.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
+            expire = datetime.now(timezone.utc) + timedelta(minutes=SecurityConfig.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
         
-        to_encode.update({"exp": expire, "iat": datetime.utcnow()})
+        to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
         
         try:
             encoded_jwt = jwt.encode(
@@ -69,12 +69,12 @@ class JWTManager:
         Returns:
             Refresh token JWT como string
         """
-        expire = datetime.utcnow() + timedelta(days=SecurityConfig.JWT_REFRESH_TOKEN_EXPIRE_DAYS)
+        expire = datetime.now(timezone.utc) + timedelta(days=SecurityConfig.JWT_REFRESH_TOKEN_EXPIRE_DAYS)
         to_encode = {
             "sub": user_id,
             "type": "refresh",
             "exp": expire,
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "jti": secrets.token_urlsafe(32)  # JWT ID único para invalidación
         }
         
@@ -110,7 +110,7 @@ class JWTManager:
             
             # Verificar que el token no haya expirado
             exp = payload.get("exp")
-            if exp and datetime.fromtimestamp(exp) < datetime.utcnow():
+            if exp and datetime.fromtimestamp(exp, tz=timezone.utc) < datetime.now(timezone.utc):
                 _logger.warning("Token expirado")
                 return None
                 
@@ -163,8 +163,8 @@ class JWTManager:
             if not exp:
                 return True  # Si no tiene exp, considerar como próximo a expirar
             
-            expiry_time = datetime.fromtimestamp(exp)
-            threshold_time = datetime.utcnow() + timedelta(minutes=threshold_minutes)
+            expiry_time = datetime.fromtimestamp(exp, tz=timezone.utc)
+            threshold_time = datetime.now(timezone.utc) + timedelta(minutes=threshold_minutes)
             
             return expiry_time <= threshold_time
             

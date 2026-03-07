@@ -9,7 +9,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
@@ -60,7 +60,7 @@ def test_jwt_consistency():
         test_token_data = {
             "sub": "123",
             "email": "test@example.com",
-            "exp": datetime.utcnow() + timedelta(minutes=2)  # Expira en 2 minutos
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=2)  # Expira en 2 minutos
         }
         
         # Este test requeriría un token real, por ahora verificamos que el método existe
