@@ -138,6 +138,16 @@ celerybeat.pid
 *.db
 *.sqlite3
 
+# Database dumps (nunca subir dumps de producción)
+*.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.backup
+production_dump*
+*_dump.sql*
+chroma_backup*
+
 # ChromaDB y bases de datos vectoriales
 chroma_db/
 *.chroma
