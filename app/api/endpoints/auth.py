@@ -286,7 +286,7 @@ async def check_token_status(
     """
     try:
         from app.core.security import JWTManager, SecurityConfig
-        from datetime import datetime
+        from datetime import datetime, timezone
         
         # Obtener access token de cookies
         access_token = request.cookies.get("access_token")
@@ -313,8 +313,8 @@ async def check_token_status(
         # Calcular tiempo restante hasta expiración
         exp = payload.get("exp")
         if exp:
-            expires_at = datetime.fromtimestamp(exp)
-            now = datetime.utcnow()
+            expires_at = datetime.fromtimestamp(exp, tz=timezone.utc)
+            now = datetime.now(timezone.utc)
             expires_in_seconds = int((expires_at - now).total_seconds())
             
             # Verificar si está próximo a expirar (5 minutos)

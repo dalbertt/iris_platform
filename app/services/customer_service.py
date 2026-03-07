@@ -5,7 +5,7 @@ from typing import Optional, List
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.models.customer import Customer
 from app.models.business import Business
@@ -64,7 +64,7 @@ class CustomerService:
                 customer.telegram_username = telegram_user_data.get("username")
                 customer.first_name = telegram_user_data.get("first_name")
                 customer.last_name = telegram_user_data.get("last_name")
-                customer.last_active = datetime.utcnow()
+                customer.last_active = datetime.now(timezone.utc)
                 
                 db.commit()
                 db.refresh(customer)
@@ -81,7 +81,7 @@ class CustomerService:
                 business_id=business_id,
                 source="TELEGRAM",
                 language_code=telegram_user_data.get("language_code", "es"),
-                last_active=datetime.utcnow()
+                last_active=datetime.now(timezone.utc)
             )
             
             db.add(customer)
@@ -169,7 +169,7 @@ class CustomerService:
                     customer.email = email
                     updated = True
                 
-                customer.last_active = datetime.utcnow()
+                customer.last_active = datetime.now(timezone.utc)
                 db.commit()
                 db.refresh(customer)
                 
@@ -187,7 +187,7 @@ class CustomerService:
                 email=email,
                 source="WEBCHAT",
                 language_code="es",
-                last_active=datetime.utcnow()
+                last_active=datetime.now(timezone.utc)
             )
             
             db.add(customer)
@@ -331,7 +331,7 @@ class CustomerService:
                 _logger.info(f"Email del cliente {customer.id} actualizado")
             
             if updated:
-                customer.last_active = datetime.utcnow()
+                customer.last_active = datetime.now(timezone.utc)
                 db.commit()
                 db.refresh(customer)
             
@@ -442,7 +442,7 @@ class CustomerService:
             if last_message_id is not None:
                 customer.last_message_id = last_message_id
             
-            customer.last_active = datetime.utcnow()
+            customer.last_active = datetime.now(timezone.utc)
             db.commit()
             
             return True
