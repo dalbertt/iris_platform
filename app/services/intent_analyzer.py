@@ -53,11 +53,10 @@ class IntentAnalyzer:
                 model="gpt-4o-mini",
                 temperature=0.0,  # Determinístico para análisis
                 api_key=settings.OPENAI_API_KEY,
-                response_format={"type": "json_object"},
+                model_kwargs={"response_format": {"type": "json_object"}},
                 timeout=10.0,
                 max_retries=2
             )
-            _logger.info("IntentAnalyzer inicializado con GPT-4o-mini")
         else:
             self.llm = None
             _logger.warning("IntentAnalyzer: OPENAI_API_KEY no configurada")
