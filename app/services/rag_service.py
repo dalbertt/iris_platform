@@ -1,4 +1,12 @@
 import json
+import os
+import logging
+import time
+
+# Silenciar logs de telemetría de ChromaDB (bug conocido en ChromaDB + PostHog)
+logging.getLogger("chromadb.telemetry.product.posthog").setLevel(logging.CRITICAL)
+logging.getLogger("chromadb.telemetry").setLevel(logging.CRITICAL)
+
 from app.models.business import Business
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_core.documents import Document
@@ -13,9 +21,6 @@ from app.services.conversation_context_service import conversation_context_servi
 
 from dotenv import load_dotenv
 from typing import List, Dict, Optional
-import logging
-import os
-import time
 
 logging.basicConfig(level=logging.INFO)
 _logger = logging.getLogger(__name__)
@@ -107,7 +112,7 @@ class RAGService:
             f"Producto: {product.name}",
             f"ID: {product.id}",
             f"Precio base: ${product.price}",
-            f"Estado: {product.status.value}"
+            f"Estado: {product.status.value if product.status else 'ACTIVE'}"
         ]
         
         if product.description:
@@ -234,14 +239,18 @@ class RAGService:
         # Usar category_name (catálogo centralizado) en lugar de enum deprecado
         category_display = service.category_name or "Servicios Generales"
         
+        # Manejar valores enum que pueden ser None
+        service_type_display = service.service_type.value.title() if service.service_type else "Individual"
+        status_display = service.status.value.title() if service.status else "Active"
+        
         doc_sections = [
             f"SERVICIO: {service.name}",
             f"ID: {service.id}",
             f"Precio: ${service.price}",
             f"Duración: {service.duration_formatted}",
             f"Categoría: {category_display}",
-            f"Tipo: {service.service_type.value.title()}",
-            f"Estado: {service.status.value.title()}"
+            f"Tipo: {service_type_display}",
+            f"Estado: {status_display}"
         ]
         
         if service.description:
@@ -699,8 +708,9 @@ class RAGService:
                 _logger.info(f"Eliminados {len(existing_docs['ids'])} documentos existentes del servicio {service.id}")
 
             # Solo sincronizar servicios activos
-            if service.status.value != "ACTIVE":
-                _logger.info(f"Servicio {service.id} no está activo (estado: {service.status.value}), no se sincronizará")
+            service_status = service.status.value if service.status else "ACTIVE"
+            if service_status != "ACTIVE":
+                _logger.info(f"Servicio {service.id} no está activo (estado: {service_status}), no se sincronizará")
                 return
 
             # Crear documento para el servicio
@@ -713,9 +723,9 @@ class RAGService:
                 "name": service.name,
                 "price": float(service.price),
                 "duration_minutes": service.duration_minutes,
-                "category": service.category.value,
-                "service_type": service.service_type.value,
-                "status": service.status.value,
+                "category": service.category.value if service.category else "OTHER",
+                "service_type": service.service_type.value if service.service_type else "INDIVIDUAL",
+                "status": service_status,
                 "is_available_online": service.is_available_online,
                 "requires_appointment": service.requires_appointment,
                 "max_participants": service.max_participants,

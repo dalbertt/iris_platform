@@ -1,7 +1,14 @@
 # /telegram_saas/app/main.py
 # Este es el punto de entrada principal de tu aplicación FastAPI.
 
+import logging
+
+# Silenciar logs de telemetría de ChromaDB (bug conocido en ChromaDB + PostHog)
+logging.getLogger("chromadb.telemetry.product.posthog").setLevel(logging.CRITICAL)
+logging.getLogger("chromadb.telemetry").setLevel(logging.CRITICAL)
+
 import asyncio
+import os
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -20,9 +27,6 @@ from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
 from app.services.rag_service import initialize_vector_db_for_business
 from .config import settings
-
-import os
-import logging
 
 logging.basicConfig(level=logging.INFO)
 _logger = logging.getLogger(__name__)
