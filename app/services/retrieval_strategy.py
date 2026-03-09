@@ -249,61 +249,6 @@ def get_retrieval_config(intention: str) -> RetrievalConfig:
     )
 
 
-def enrich_config_with_entities(
-    config: RetrievalConfig, 
-    entities: Dict[str, Optional[str]]
-) -> RetrievalConfig:
-    """
-    Enriquece configuración de recuperación con filtros basados en entidades
-    
-    Args:
-        config: Configuración base
-        entities: Entidades extraídas por IntentAnalyzer
-    
-    Returns:
-        RetrievalConfig enriquecida con filtros de entidades
-    """
-    
-    # Clonar config original
-    enriched_filters = config.metadata_filters.copy() if config.metadata_filters else {}
-    
-    # Agregar filtros basados en entidades detectadas
-    if entities.get("service"):
-        # Si hay servicio específico, puede usarse para filtrar empleados
-        # Nota: Esto requiere que los documentos tengan metadata "service_name"
-        pass  # Por ahora, no filtramos por servicio en metadata
-    
-    if entities.get("employee"):
-        # CORREGIDO: Filtrar usando 'full_name' que es como se almacena en los metadatos
-        # Los documentos de empleados tienen: first_name, last_name, full_name
-        # Para buscar "Wendy" necesitamos hacer una búsqueda parcial, pero ChromaDB
-        # solo soporta igualdad exacta en filtros, así que no aplicamos filtro aquí
-        # La búsqueda semántica ya priorizará documentos de ese empleado
-        # 
-        # Alternativa: Podríamos normalizar el nombre completo si lo conocemos
-        # enriched_filters["full_name"] = entities["employee"]
-        pass  # Dejamos que la búsqueda semántica maneje esto
-    
-    if entities.get("price_range"):
-        # Convertir rangos de precio a filtros numéricos
-        # "económico" → price <= 15, "premium" → price >= 30, etc.
-        price_range = entities["price_range"].lower()
-        if "económico" in price_range or "barato" in price_range:
-            enriched_filters["price_max"] = 15
-        elif "premium" in price_range or "caro" in price_range:
-            enriched_filters["price_min"] = 30
-    
-    # Crear nueva configuración con filtros enriquecidos
-    return RetrievalConfig(
-        doc_types=config.doc_types,
-        k=config.k,
-        metadata_filters=enriched_filters if enriched_filters else config.metadata_filters,
-        boost_keywords=config.boost_keywords,
-        skip_retrieval=config.skip_retrieval,
-        k_distribution=config.k_distribution
-    )
-
-
 def get_k_for_doc_type(config: RetrievalConfig, doc_type: str) -> int:
     """
     Obtiene k específico para un tipo de documento

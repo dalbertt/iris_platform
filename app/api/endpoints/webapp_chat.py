@@ -30,7 +30,7 @@ from app.schemas.chat import (
 )
 from app.services.conversation_context_service import conversation_context_service
 from app.services.intent_analyzer import intent_analyzer
-from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities
+from app.services.retrieval_strategy import get_retrieval_config
 from app.services.rag_service import rag_service
 from app.services.unified_conversation_with_tools import unified_conversation_with_tools
 
@@ -268,7 +268,6 @@ async def send_chat_message(
         # ═══════════════════════════════════════════════════════════════
         
         retrieval_config = get_retrieval_config(intent_analysis.intention)
-        retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
         
         retrieved_documents = []
         if not retrieval_config.skip_retrieval:

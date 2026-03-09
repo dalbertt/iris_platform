@@ -307,7 +307,7 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     # IMPORTAR AQUÍ PARA EVITAR CIRCULAR IMPORT
     from app.services.rag_service import rag_service
     from app.services.intent_analyzer import intent_analyzer
-    from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities, get_k_for_doc_type
+    from app.services.retrieval_strategy import get_retrieval_config, get_k_for_doc_type
     
     # Formatear contexto para el servicio unificado
     conversation_context = conversation_context_service.get_formatted_context(
@@ -346,9 +346,6 @@ async def handle_normal_conversation(user_message: str, chat_id: int, bot_instan
     
     # Obtener configuración base para la intención
     retrieval_config = get_retrieval_config(intent_analysis.intention)
-    
-    # Enriquecer con filtros basados en entidades
-    retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
     
     _logger.info(
         f"[Conversation] Estrategia RAG: doc_types={retrieval_config.doc_types}, "

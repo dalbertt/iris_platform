@@ -126,7 +126,7 @@ Usuario envía mensaje
 
 ## 5. Fase 4: Estrategia de Recuperación (RetrievalStrategy)
 
-**Servicio**: `get_retrieval_config()` + `enrich_config_with_entities()`  
+**Servicio**: `get_retrieval_config()` 
 **Archivo**: `app/services/retrieval_strategy.py`  
 **Propósito**: Mapear intención → configuración RAG óptima
 
