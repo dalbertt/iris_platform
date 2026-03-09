@@ -17,7 +17,7 @@ from typing import Dict, List
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from app.services.intent_analyzer import intent_analyzer
-from app.services.retrieval_strategy import get_retrieval_config, enrich_config_with_entities
+from app.services.retrieval_strategy import get_retrieval_config
 from app.services.rag_service import rag_service
 
 
@@ -208,7 +208,6 @@ async def test_retrieval_strategy():
         
         # Obtener configuración de recuperación
         retrieval_config = get_retrieval_config(intent_analysis.intention)
-        retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
         
         # Validaciones
         success = True
@@ -311,7 +310,6 @@ async def test_full_pipeline():
     # PASO 2: Configuración
     print(f"\n⚙️  PASO 2: Configuración de recuperación...")
     retrieval_config = get_retrieval_config(intent_analysis.intention)
-    retrieval_config = enrich_config_with_entities(retrieval_config, intent_analysis.entities)
     print(f"  ✅ Doc types: {retrieval_config.doc_types}")
     print(f"  ✅ k: {retrieval_config.k}")
     

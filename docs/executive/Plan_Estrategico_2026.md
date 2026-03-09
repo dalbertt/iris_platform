@@ -387,7 +387,7 @@ Tareas completadas:
 
 **Resultado alcanzado**: Link compartible `iris.lab406.com/{slug}` que el negocio distribuye en sus canales. El cliente explora el catálogo visualmente (0 tokens) y tiene al asistente disponible en todo momento. Al hacer click en un item, el chat se abre con el contexto ya cargado, reduciendo la conversación de 10 mensajes a 4-5.
 
-### Fase 4: PWA del Cliente Final (2-3 semanas) — CONDICIONAL
+### Fase 5: PWA del Cliente Final (2-3 semanas) — CONDICIONAL
 
 **Solo construir si**: 10+ clientes activos, 500+ visitas/mes a catálogos, feedback pidiendo app instalable.
 
@@ -398,7 +398,7 @@ Tareas:
 4. Historial de pedidos y citas del usuario
 5. Perfil del usuario con datos guardados
 
-### Fase 5: PWA Admin (1-2 semanas) — CONDICIONAL
+### Fase 6: PWA Admin (1-2 semanas) — CONDICIONAL
 
 **Solo construir si**: Negocios activos piden notificaciones móviles.
 
