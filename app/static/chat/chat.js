@@ -126,6 +126,38 @@
     // ==================== INTERFAZ DE USUARIO ====================
     
     /**
+     * Agrega mensajes del bot progresivamente si están separados por ---MSG-BREAK---
+     */
+    function addBotMessagesProgressively(content, timestamp = new Date()) {
+        // Detectar si hay múltiples mensajes separados
+        const separator = '\n\n---MSG-BREAK---\n\n';
+        
+        if (!content.includes(separator)) {
+            // Mensaje único, renderizar inmediatamente
+            addMessageToUI(content, true, timestamp);
+            hideTypingIndicator();
+            return;
+        }
+        
+        // Dividir mensajes
+        const messageParts = content.split(separator).map(part => part.trim()).filter(part => part);
+        
+        console.log(`[Chat] Detectados ${messageParts.length} mensajes separados, renderizando progresivamente`);
+        
+        // Renderizar cada parte con delay
+        messageParts.forEach((part, index) => {
+            setTimeout(() => {
+                addMessageToUI(part, true, timestamp);
+                
+                // Ocultar typing indicator después del último mensaje
+                if (index === messageParts.length - 1) {
+                    hideTypingIndicator();
+                }
+            }, index * 900); // 900ms entre cada burbuja
+        });
+    }
+    
+    /**
      * Agrega un mensaje a la UI
      */
     function addMessageToUI(content, isBot = false, timestamp = new Date()) {
@@ -322,8 +354,8 @@
             // Simular delay de escritura para UX más natural
             await new Promise(resolve => setTimeout(resolve, config.typingDelay));
 
-            // Agregar respuesta del bot
-            addMessageToUI(response.response, true, new Date(response.timestamp));
+            // Agregar respuesta del bot (con soporte para múltiples mensajes)
+            addBotMessagesProgressively(response.response, new Date(response.timestamp));
 
         } catch (error) {
             console.error('[Chat] Error al procesar mensaje:', error);
@@ -332,9 +364,9 @@
         } finally {
             // Restaurar estado
             state.isLoading = false;
-            // elements.messageInput.focus();
             updateSendButton();
-            hideTypingIndicator();
+            // NOTA: hideTypingIndicator() se llama desde addBotMessagesProgressively()
+            // después del último mensaje (para mantener el indicador visible entre burbujas)
         }
     }
 

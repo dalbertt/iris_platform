@@ -300,22 +300,28 @@ async def send_chat_message(
         # ═══════════════════════════════════════════════════════════════
         
         messages_to_send = unified_response_data.get("messages", [])
-        
+        _logger.debug(f"[WebChat] Mensajes generados por el modelo: {len(messages_to_send)}")
+
         if not messages_to_send:
             _logger.warning("[WebChat] No hay mensajes en la respuesta del modelo")
             messages_to_send = [{
                 "content": "Disculpa, no pude procesar tu consulta. ¿Podrías reformularla?"
             }]
         
-        # Combinar mensajes en uno solo para simplicidad (Fase 1)
+        # Combinar mensajes múltiples con separador visual
         message_contents = [
             msg.get("content", "")
             for msg in messages_to_send
             if isinstance(msg, dict) and msg.get("content")
         ]
         
-        combined_response = "\n\n".join(message_contents) if message_contents else \
-            "Hola, soy tu asistente virtual. ¿En qué puedo ayudarte?"
+        # Si hay múltiples mensajes, usar separador técnico (el frontend los dividirá)
+        if len(message_contents) > 1:
+            combined_response = "\n\n---MSG-BREAK---\n\n".join(message_contents)
+            _logger.info(f"[WebChat] Combinando {len(message_contents)} mensajes con separador ---MSG-BREAK---")
+        else:
+            combined_response = "\n\n".join(message_contents) if message_contents else \
+                "Hola, soy tu asistente virtual. ¿En qué puedo ayudarte?"
         
         # Convertir markdown a texto plano
         plain_response = markdown_to_plain_text(combined_response)
