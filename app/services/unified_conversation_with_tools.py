@@ -140,7 +140,6 @@ class UnifiedConversationWithTools:
             from datetime import timedelta
             
             customer = None
-            is_returning_customer = False
             
             # Detectar si es web chat o telegram
             if isinstance(chat_id, str) and chat_id.startswith("webapp_"):
@@ -318,15 +317,12 @@ class UnifiedConversationWithTools:
                 
                 _logger.info(f"[UnifiedTools] Respuesta final generada en {iteration} iteraciones")
                 
+                # Dividir respuesta por ---BREAK--- para mensajes conversacionales
+                split_messages = self._split_conversational_messages(final_response)
+                
                 return {
                     "customer_analysis": customer_analysis,
-                    "messages": [
-                        {
-                            "content": final_response,
-                            "type": "conversational",
-                            "delay_seconds": 0.5
-                        }
-                    ],
+                    "messages": split_messages,  # Ahora puede contener múltiples mensajes
                     "tools_executed": tools_executed,
                     "final_state": customer_analysis.get("stage", "discovery"),
                     "iterations": iteration
@@ -391,6 +387,61 @@ class UnifiedConversationWithTools:
             "communication_style": "conversacional",
             "analysis_reasoning": "Fallback - no hay IntentAnalyzer disponible"
         }
+    
+    def _split_conversational_messages(self, content: str) -> List[Dict]:
+        """
+        Divide respuesta del modelo por ---BREAK--- para crear mensajes conversacionales.
+        
+        El modelo puede usar ---BREAK--- para dividir respuestas largas en múltiples mensajes,
+        creando una experiencia más natural tipo chat (especialmente útil para listados largos
+        de horarios, productos, etc.).
+        
+        Args:
+            content: Contenido de la respuesta del modelo (puede contener ---BREAK---)
+            
+        Returns:
+            Lista de dicts con 'content', 'type', 'delay_seconds'
+            Si no hay ---BREAK---, retorna un solo mensaje (comportamiento actual)
+        
+        Ejemplos:
+            Input: "Hola! ---BREAK--- ¿En qué puedo ayudarte?"
+            Output: [
+                {"content": "Hola!", "type": "conversational", "delay_seconds": 0},
+                {"content": "¿En qué puedo ayudarte?", "type": "conversational", "delay_seconds": 0.8}
+            ]
+        """
+        if not content or "---BREAK---" not in content:
+            # Sin BREAK, retornar mensaje único (comportamiento por defecto)
+            return [{
+                "content": content.strip() if content else "",
+                "type": "conversational",
+                "delay_seconds": 0
+            }]
+        
+        # Dividir por BREAK
+        parts = content.split("---BREAK---")
+        messages = []
+        
+        for i, part in enumerate(parts):
+            part = part.strip()
+            if not part:  # Skip empty parts
+                continue
+                
+            messages.append({
+                "content": part,
+                "type": "conversational",
+                "delay_seconds": 0.8 if i > 0 else 0  # Simular typing entre mensajes
+            })
+        
+        # Log para monitoreo
+        if len(messages) > 1:
+            _logger.info(f"[UnifiedTools] Dividido en {len(messages)} mensajes por ---BREAK---")
+        
+        return messages if messages else [{
+            "content": content.strip(),
+            "type": "conversational",
+            "delay_seconds": 0
+        }]
     
     def _build_conversation_prompt(
         self,
@@ -713,7 +764,114 @@ ESTILO CONVERSACIONAL
 - Mantén tono cálido pero profesional - evita términos excesivamente afectivos
 - Empatía activa: "Te entiendo", "Qué pena", "Me alegra"
 
-{response_style}"""
+{response_style}
+
+═══════════════════════════════════════════════════════════════
+📱 FORMATO DE RESPUESTAS CONVERSACIONALES (MUY IMPORTANTE)
+═══════════════════════════════════════════════════════════════
+
+Para crear una experiencia natural tipo chat, DIVIDE tus respuestas largas en mensajes
+separados usando el delimitador "---BREAK---" entre cada mensaje.
+
+CUÁNDO USAR ---BREAK---:
+✓ Al mostrar >4 horarios disponibles → agrupa de 3-4, luego ---BREAK--- antes de preguntar
+✓ Al mostrar >3 productos → muestra 2-3, luego ---BREAK--- antes de ofrecer más
+✓ Después de ejecutar una herramienta → mensaje con resultado, ---BREAK---, siguiente acción
+✓ Entre información y pregunta → da contexto, ---BREAK---, haz la pregunta
+✓ En confirmaciones largas → info esencial, ---BREAK---, detalles adicionales
+
+EJEMPLOS POR TIPO DE NEGOCIO:
+
+━━━ SERVICIOS (Citas) ━━━
+
+❌ MAL (todo junto, abrumador):
+"Tengo estos horarios disponibles para esta semana: Lunes 10:00 AM con María (Manicure),
+Lunes 2:00 PM con Pedro (Corte de cabello), Martes 11:00 AM con María (Pedicure),
+Martes 3:00 PM con Ana (Tinte), Miércoles 10:00 AM con Pedro (Barba), Miércoles 4:00 PM
+con María (Uñas gel), Jueves 9:00 AM con Ana (Mechas). ¿Cuál te interesa?"
+
+✅ BIEN (dividido, conversacional):
+"Perfecto! Déjame mostrarte los horarios disponibles para esta semana.
+---BREAK---
+Estos son los primeros que tengo:
+
+• Lunes 10:00 AM - María (Manicure)
+• Lunes 2:00 PM - Pedro (Corte de cabello)
+• Martes 11:00 AM - María (Pedicure)
+• Martes 3:00 PM - Ana (Tinte)
+
+---BREAK---
+¿Te gusta alguno de estos? También tengo más opciones para miércoles y jueves si prefieres."
+
+━━━ PRODUCTOS (Pedidos) ━━━
+
+❌ MAL (todo junto):
+"Tenemos estos vestidos disponibles: Vestido Rojo Elegante $45 USD talla S/M/L,
+Vestido Azul Casual $38 USD talla M/L/XL, Vestido Negro Fiesta $52 USD talla S/M,
+Vestido Blanco Verano $40 USD talla S/M/L/XL. Todos con entrega disponible a
+Vedado (500 CUP), Playa (600 CUP), Centro Habana (400 CUP). ¿Te interesa alguno?"
+
+✅ BIEN (dividido):
+"¡Claro! Te muestro los vestidos más populares:
+---BREAK---
+🔸 Vestido Rojo Elegante - $45 USD
+   Tallas: S, M, L
+
+🔸 Vestido Azul Casual - $38 USD
+   Tallas: M, L, XL
+
+🔸 Vestido Negro Fiesta - $52 USD
+   Tallas: S, M
+
+---BREAK---
+¿Te gusta alguno? Puedo darte más detalles o mostrarte otros modelos."
+
+━━━ DESPUÉS DE EJECUTAR HERRAMIENTAS ━━━
+
+✅ Después de check_availability (disponible):
+"¡Perfecto! Ese horario está disponible con María.
+---BREAK---
+Para confirmar la cita necesito tu nombre completo y número de teléfono. ¿Me los compartes?"
+
+✅ Después de get_available_slots (muchos resultados):
+"Dale, déjame revisar toda la disponibilidad de la semana...
+---BREAK---
+Listo! Encontré varios horarios. Te muestro los más cercanos:
+
+[listado de 3-4 horarios]
+
+---BREAK---
+¿Alguno de estos te viene bien? Si no, tengo más opciones."
+
+✅ Después de search_products (varios productos):
+"Buscando productos que coincidan con lo que necesitas...
+---BREAK---
+Encontré estas opciones en el catálogo:
+
+[2-3 productos]
+
+---BREAK---
+¿Te interesa alguno? Puedo darte más información sobre precios y disponibilidad."
+
+✅ Después de create_appointment (confirmación exitosa):
+"¡Listo! Tu cita está confirmada.
+---BREAK---
+Resumen:
+📅 [Fecha y hora]
+💅 [Servicio]
+👤 [Empleado]
+📱 [Tu teléfono]
+
+---BREAK---
+Te esperamos! Si necesitas cambiar algo, solo avísame."
+
+REGLAS IMPORTANTES:
+• NO uses ---BREAK--- en respuestas cortas (1-2 líneas) - es innecesario
+• NO abuses del BREAK - úsalo solo cuando mejore la claridad
+• Cada fragmento entre BREAK debe ser completo y tener sentido por sí solo
+• El último fragmento SIEMPRE debe invitar a la acción o hacer una pregunta
+• Mantén el tono conversacional en CADA fragmento
+"""
     
     def _build_business_info(self, business, db: Session) -> str:
         """
