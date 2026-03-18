@@ -33,6 +33,7 @@
     <!-- Token Manager - Auto-refresh JWT -->
     <script src="{{ url_for('static', path='js/token-manager.js') }}"></script>
     <script src="{{ url_for('static', path='js/header-navigation.js') }}"></script>
+    <script src="{{ url_for('static', path='js/notifications.js') }}"></script>
     
     <!-- CSS - Sistema de Diseño Lab406 (orden importante) -->
     <!-- 1. Core: Variables, Reset, Typography, Utilities -->
@@ -48,6 +49,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='css/components/navigation.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/components/modals.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/components/tables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/components/notifications.css') }}">
     
     <!-- 3. CSS Legacy (COMENTADO para Fase 4 - UI Redesign) -->
     <!-- <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}"> -->
@@ -78,6 +80,11 @@
 </head>
 <body>
     {% if business and user %}
+    <script>
+        window.IRIS_AUTHENTICATED = true;
+        window.IRIS_BUSINESS_ID = {{ business.id }};
+        window.IRIS_BUSINESS_LOGO = {{ business.logo_small_url }}
+    </script>
     <!-- Header Único Integrado -->
     <header class="app-header-integrated" style="background: linear-gradient(135deg, #2E5CB8 0%, #1E3A8A 100%);">
         <!-- Navegación Principal -->
@@ -106,6 +113,25 @@
             </div>
             
             <div class="header-right">
+                <!-- Notification Bell -->
+                <div class="notification-container">
+                    <button id="notification-bell" class="notification-bell" aria-label="Notificaciones">
+                        <i data-lucide="bell" style="width: 20px; height: 20px; color: #fff;"></i>
+                        <span id="notification-badge" class="notification-badge" style="display: none;">0</span>
+                    </button>
+                    
+                    <!-- Notifications Dropdown -->
+                    <div id="notifications-dropdown" class="notifications-dropdown">
+                        <div class="notifications-header">
+                            <h3>Notificaciones</h3>
+                            <button id="mark-all-read-btn" class="mark-all-read-btn">Marcar todas como leídas</button>
+                        </div>
+                        <div class="notifications-list">
+                            <!-- Populated by notifications.js -->
+                        </div>
+                    </div>
+                </div>
+                
                 <!-- User Menu Dropdown -->
                 <div class="user-menu">
                     <button class="user-menu-trigger" aria-label="Menú de usuario">

@@ -790,7 +790,23 @@ class OpenAIToolsService:
                 db=self.db
             )
             
-            # 6. Generar código de confirmación
+            # 6. 🆕 Crear notificación in-app para los administradores
+            from app.services.notification_service import NotificationService
+            from app.models.notification import NotificationType
+            
+            employee_name = verification.get("employee", "Asignado automáticamente")
+            
+            NotificationService.create_notification(
+                business_id=self.business_id,
+                notification_type=NotificationType.NEW_APPOINTMENT,
+                title="Nueva cita registrada",
+                message=f"{client_name} agendó {service.name} para el {date} a las {time} con {employee_name}",
+                reference_id=appointment.id,
+                reference_type="appointment",
+                db=self.db
+            )
+            
+            # 7. Generar código de confirmación
             confirmation_code = f"CONF-{appointment.id:06d}"
             
             return {

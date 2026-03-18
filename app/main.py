@@ -21,7 +21,7 @@ from app.api.endpoints import (
     telegram_bot, telegram_webhook, orders, health, webapp, 
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
     employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories,
-    delivery_zones, catalog
+    delivery_zones, catalog, notifications
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
@@ -78,6 +78,7 @@ app.include_router(webapp_chat.router, tags=["webapp_chat"])  # 🆕 Chat WebApp
 app.include_router(knowledge_documents.router, prefix="/api/v1")
 app.include_router(appointments.router, prefix="/api/v1/appointments", tags=["appointments"])
 app.include_router(webapp_appointments.router, tags=["webapp_appointments"])
+app.include_router(notifications.router, prefix="/api/v1", tags=["notifications"])  # 🆕 Notifications
 
 # 🆕 Nuevos routers para sistema de empleados
 app.include_router(employees.router, prefix="/api/v1", tags=["employees"])

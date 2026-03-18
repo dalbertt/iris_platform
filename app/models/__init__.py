@@ -17,11 +17,16 @@ from .employee import Employee, EmployeeStatus, EmployeeRole
 from .employee_service import EmployeeService
 from .employee_slot import EmployeeSlot
 
+# 🆕 NUEVO: Sistema de notificaciones
+from .notification import Notification, NotificationType
+
 __all__ = [
     "Business", "Product", "ProductCategory", "Service", "ServiceCategory",
     "BusinessSchedule", "BusinessRole", "Order", "DeliveryZone", "KnowledgeDocument", 
     "Appointment", "AppointmentStatus", "ServiceSchedule", "Invitation", "Customer",
     # Sistema de empleados
     "Employee", "EmployeeStatus", "EmployeeRole",
-    "EmployeeService", "EmployeeSlot"
+    "EmployeeService", "EmployeeSlot",
+    # Sistema de notificaciones
+    "Notification", "NotificationType"
 ]
