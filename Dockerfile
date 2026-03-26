@@ -18,8 +18,8 @@ RUN poetry config virtualenvs.create false
 COPY pyproject.toml poetry.lock ./
 
 
-# Instalar TODAS las dependencias (incluyendo desarrollo)
-RUN poetry install --no-root
+# Instalar SOLO dependencias de producción
+RUN poetry install --no-root --only main
 
 # Copiar código de la aplicación
 COPY app/ ./app/

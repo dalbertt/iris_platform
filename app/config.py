@@ -26,4 +26,10 @@ class Settings:
     ALLOW_BOOTSTRAP: bool = os.getenv("ALLOW_BOOTSTRAP", "false").lower() == "true"
     BOOTSTRAP_SECRET_KEY: str = os.getenv("BOOTSTRAP_SECRET_KEY", "")
 
+    # VAPID Keys for Web Push (PWA notifications)
+    # Store in .env with \n literals (not real newlines). This class converts them automatically.
+    VAPID_PRIVATE_KEY: str = os.getenv("VAPID_PRIVATE_KEY", "").replace('\\n', '\n')
+    VAPID_PUBLIC_KEY: str = os.getenv("VAPID_PUBLIC_KEY", "")
+    VAPID_CLAIMS_EMAIL: str = os.getenv("VAPID_CLAIMS_EMAIL", "info@lab406.com")
+
 settings = Settings()

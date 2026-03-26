@@ -6,57 +6,53 @@ authors = ["Daniel Tamayo <danielalbertotamayo@gmail.com>"]
 
 [tool.poetry.dependencies]
 python = "^3.11"
+
 # Web Framework
-fastapi = "^0.115.0"                          # Actualizado de 0.104.1
-uvicorn = {extras = ["standard"], version = "^0.32.0"}  # Actualizado de 0.24.0
-jinja2 = "^3.1.4"                             # Agregado para plantillas HTML
+fastapi = "^0.115.0"
+uvicorn = {extras = ["standard"], version = "^0.32.0"}
+jinja2 = "^3.1.4"
 
 # Base de datos
-sqlalchemy = "^2.0.36"                        # Actualizado de 2.0.23
-asyncpg = "^0.30.0"                           # Actualizado de 0.29.0
-psycopg2-binary = "^2.9.10"                   # Actualizado de 2.9.9
-alembic = "^1.14.0"                           # Actualizado de 1.13.0
+sqlalchemy = "^2.0.36"
+psycopg2-binary = "^2.9.10"
+alembic = "^1.14.0"
 
 # Redis
 redis = "^5.2.0"
 
-# LangChain ecosystem (versiones más recientes)
-langchain = "^0.3.26"                         # Mantener esta versión
-langchain-openai = "^0.2.8"                   # Actualizado de 0.2.0
-langchain-community = "^0.3.27"               # Actualizado y compatible
-langchain-chroma = "*"
+# LangChain ecosystem — fijado con ~ para permitir solo patch updates (evitar breaking changes)
+langchain = "~0.3.26"
+langchain-openai = "~0.2.14"
+langchain-community = "~0.3.27"
+langchain-chroma = "~0.2.3"
 
 # Vector Database
-chromadb = "^0.5.23"                          # Actualizado de 0.4.18 (compatible NumPy 2.0)
-numpy = "^2.0.0"                              # Agregar NumPy 2.0 explícitamente
-
-# Telegram
-python-telegram-bot = "^21.9"                 # Actualizado de 20.7
+chromadb = "^0.5.23"
 
 # Validación y serialización
-pydantic = "^2.10.0"                          # Actualizado de 2.5.0
-pydantic-settings = "^2.7.0"                  # Actualizado de 2.1.0
-email-validator = "^2.2.0"                    # Actualizado de 2.1.0
+pydantic = "^2.10.0"
+email-validator = "^2.2.0"
 
 # Utilidades
-python-dotenv = "^1.0.1"                      # Actualizado de 1.0.0
-python-dateutil = "^2.9.0"                    # Actualizado de 2.8.2
-python-multipart = "^0.0.18"                  # Actualizado de 0.0.6
-orjson = "^3.10.12"                           # Actualizado de 3.9.10
-aiofiles = "^24.1.0"                          
-httpx = "^0.28.0"                             
+python-dotenv = "^1.0.1"
+python-multipart = "^0.0.18"
+aiofiles = "^24.1.0"
+httpx = "^0.28.0"
 
 # Seguridad
-cryptography = "^44.0.0"                      # Actualizado de 41.0.7
+cryptography = "^44.0.0"
 
 # Procesamiento de imágenes
-pillow = "^11.0.0"                            # PIL para resize, thumbnails, conversión de formatos
+pillow = "^11.0.0"
 
-# OAuth Authentication
-authlib = "^1.2.1"                            # OAuth client para Google
-python-jose = {extras = ["cryptography"], version = "^3.3.0"}  # JWT handling
-passlib = {extras = ["bcrypt"], version = "^1.7.4"}  # Mantener
-itsdangerous = "^2.1.2"                       # Para SessionMiddleware y JWT secrets
+# Web Push (PWA notifications)
+pywebpush = "^2.0.0"
+
+# OAuth
+authlib = "^1.2.1"
+python-jose = {extras = ["cryptography"], version = "^3.3.0"}
+passlib = {extras = ["bcrypt"], version = "^1.7.4"}
+itsdangerous = "^2.1.2"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.0"                             # Actualizado de 7.4.3

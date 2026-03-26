@@ -31,6 +31,11 @@ class NotificationManager {
         // Request browser notification permission if not already granted
         await this.requestBrowserPermission();
         
+        // Subscribe to Web Push if permission granted and SW available
+        if (this.hasBrowserPermission) {
+            await this.setupPushSubscription();
+        }
+        
         // Initial fetch
         await this.fetchNotifications();
         
@@ -353,6 +358,64 @@ class NotificationManager {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
+    }
+
+    // ========================================================================
+    // Web Push (PWA) subscription
+    // ========================================================================
+
+    async setupPushSubscription() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            console.log('[Push] Web Push not supported in this browser');
+            return;
+        }
+
+        try {
+            const registration = await navigator.serviceWorker.ready;
+
+            // Check if already subscribed
+            const existing = await registration.pushManager.getSubscription();
+            if (existing) {
+                console.log('[Push] Already subscribed to Web Push');
+                return;
+            }
+
+            // Fetch VAPID public key from backend
+            const keyResponse = await fetch('/api/v1/notifications/push/vapid-public-key', {
+                credentials: 'include'
+            });
+            if (!keyResponse.ok) {
+                console.log('[Push] VAPID public key not available — Web Push skipped');
+                return;
+            }
+            const { publicKey } = await keyResponse.json();
+
+            // Subscribe
+            const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: this._urlBase64ToUint8Array(publicKey)
+            });
+
+            // Save subscription to backend
+            await fetch('/api/v1/notifications/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ subscription: subscription.toJSON() })
+            });
+
+            console.log('[Push] Web Push subscription saved');
+        } catch (err) {
+            console.warn('[Push] Error setting up Web Push:', err);
+        }
+    }
+
+    /** Convert URL-safe base64 VAPID public key to Uint8Array for pushManager.subscribe() */
+    _urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = atob(base64);
+        return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
     }
 }
 

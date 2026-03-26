@@ -161,3 +161,78 @@ async def mark_all_as_read(
         "success": True,
         "message": f"Marked {count} notifications as read"
     }
+
+
+# ============================================================================
+# Web Push (PWA) endpoints
+# ============================================================================
+
+class PushSubscribeRequest(BaseModel):
+    """Web Push subscription object from the browser"""
+    subscription: dict  # Full PushSubscription JSON (endpoint + keys)
+
+
+class PushUnsubscribeRequest(BaseModel):
+    """Unsubscribe request — send the same subscription object"""
+    subscription: dict
+
+
+@router.post("/push/subscribe")
+async def subscribe_push(
+    request: PushSubscribeRequest,
+    current_user: BusinessUser = Depends(get_current_user),
+    db: Session = Depends(get_database)
+):
+    """
+    Save a Web Push subscription for the current user.
+    Called by the frontend after the user grants push permission.
+    """
+    import json
+
+    subscription_str = json.dumps(request.subscription)
+    NotificationService.save_push_subscription(
+        user_id=current_user.id,
+        business_id=current_user.business_id,
+        subscription_json=subscription_str,
+        db=db
+    )
+    return {"success": True, "message": "Push subscription saved"}
+
+
+@router.delete("/push/unsubscribe")
+async def unsubscribe_push(
+    request: PushUnsubscribeRequest,
+    current_user: BusinessUser = Depends(get_current_user),
+    db: Session = Depends(get_database)
+):
+    """
+    Delete a Web Push subscription for the current user.
+    Called when user revokes push permission or logs out.
+    """
+    import json
+
+    subscription_str = json.dumps(request.subscription)
+    success = NotificationService.delete_push_subscription(
+        user_id=current_user.id,
+        subscription_json=subscription_str,
+        db=db
+    )
+    return {"success": success}
+
+
+@router.get("/push/vapid-public-key")
+async def get_vapid_public_key(
+    current_user: BusinessUser = Depends(get_current_user)
+):
+    """
+    Return the VAPID public key for the frontend to create push subscriptions.
+    Must be authenticated.
+    """
+    from app.config import settings
+
+    if not settings.VAPID_PUBLIC_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Web Push not configured on this server"
+        )
+    return {"publicKey": settings.VAPID_PUBLIC_KEY}

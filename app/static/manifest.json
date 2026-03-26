@@ -1,0 +1,27 @@
+{
+  "name": "Iris Admin Panel",
+  "short_name": "Iris",
+  "description": "Panel de administración para tu negocio en Iris",
+  "start_url": "/webapp/dashboard",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#1E3A8A",
+  "theme_color": "#2E5CB8",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/static/img/Lab406_Logo_Sin_Text_Fondo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/img/Lab406_Logo_Sin_Text_Fondo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "screenshots": []
+}

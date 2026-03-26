@@ -14,6 +14,15 @@
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', path='images/favicon.ico') }}">
     {% endif %}
     
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="{{ url_for('static', path='manifest.json') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Iris">
+    <meta name="theme-color" content="#2E5CB8">
+    <link rel="apple-touch-icon" href="{{ url_for('static', path='img/Lab406_Logo_Sin_Text_Fondo.png') }}">
+    
     <!-- Preconnect para fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,6 +88,14 @@
     {% block head %}{% endblock %}
 </head>
 <body>
+    <!-- PWA Install Banner (subtle, only shown when installable) -->
+    <div id="pwa-install-banner" style="display:none; position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); z-index:9999; background:#1E3A8A; color:#fff; padding:0.75rem 1.25rem; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.3); display:none; align-items:center; gap:0.75rem; font-family:Montserrat,sans-serif; font-size:0.875rem; max-width:360px; width:calc(100% - 2rem);">
+        <img src="{{ url_for('static', path='img/Lab406_Logo_Sin_Text_Fondo.png') }}" alt="Iris" style="width:32px;height:32px;border-radius:8px;">
+        <span style="flex:1;">Instala Iris como app en tu dispositivo</span>
+        <button id="pwa-install-btn" style="background:#fff;color:#1E3A8A;border:none;padding:0.4rem 0.9rem;border-radius:8px;font-weight:600;cursor:pointer;font-size:0.8rem;">Instalar</button>
+        <button id="pwa-install-dismiss" style="background:none;border:none;color:rgba(255,255,255,0.7);cursor:pointer;font-size:1.2rem;line-height:1;padding:0 0.25rem;" aria-label="Cerrar">×</button>
+    </div>
+
     {% if business and user %}
     <script>
         window.IRIS_AUTHENTICATED = true;
@@ -549,5 +566,57 @@
     </script>
     
     {% block scripts %}{% endblock %}
+
+    <!-- PWA: Service Worker Registration + Install Prompt -->
+    <script>
+    (function() {
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+                    .then(function(reg) {
+                        console.log('[PWA] Service Worker registered, scope:', reg.scope);
+                    })
+                    .catch(function(err) {
+                        console.warn('[PWA] Service Worker registration failed:', err);
+                    });
+            });
+        }
+
+        // Install prompt (A2HS banner)
+        var deferredPrompt = null;
+        var banner = document.getElementById('pwa-install-banner');
+        var installBtn = document.getElementById('pwa-install-btn');
+        var dismissBtn = document.getElementById('pwa-install-dismiss');
+
+        window.addEventListener('beforeinstallprompt', function(e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            // Only show banner if user hasn't dismissed it in this session
+            if (!sessionStorage.getItem('pwa-banner-dismissed') && banner) {
+                banner.style.display = 'flex';
+            }
+        });
+
+        if (installBtn) {
+            installBtn.addEventListener('click', function() {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    deferredPrompt.userChoice.then(function() {
+                        deferredPrompt = null;
+                        if (banner) banner.style.display = 'none';
+                    });
+                }
+            });
+        }
+
+        if (dismissBtn) {
+            dismissBtn.addEventListener('click', function() {
+                if (banner) banner.style.display = 'none';
+                sessionStorage.setItem('pwa-banner-dismissed', '1');
+            });
+        }
+    })();
+    </script>
 </body>
 </html>
