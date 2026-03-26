@@ -6,16 +6,21 @@ Responsibilities:
 - Retrieve notifications for users
 - Mark notifications as read
 - Get unread count for badge display
+- Send Web Push notifications (PWA)
 """
 
+import json
 import logging
+import asyncio
 from datetime import datetime, timezone
 from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, desc
 
 from app.models.notification import Notification, NotificationType
+from app.models.push_subscription import PushSubscription
 from app.models.business_user import BusinessUser, BusinessRole, PlatformRole
+from app.config import settings
 
 _logger = logging.getLogger(__name__)
 
@@ -83,6 +88,16 @@ class NotificationService:
             _logger.info(
                 f"Created {len(notifications)} notifications of type {notification_type.value} "
                 f"for business {business_id}"
+            )
+            
+            # Fire-and-forget: send Web Push to all admin push subscriptions
+            NotificationService._send_web_push_to_business(
+                business_id=business_id,
+                admin_users=admin_users,
+                title=title,
+                body=message[:120] + ("..." if len(message) > 120 else ""),
+                url=NotificationService._get_reference_url(business_id, reference_type, reference_id),
+                db=db
             )
             
             return notifications
@@ -246,3 +261,156 @@ class NotificationService:
             _logger.error(f"Error marking all notifications as read: {e}", exc_info=True)
             db.rollback()
             return 0
+
+    # ========================================================================
+    # Web Push helpers
+    # ========================================================================
+
+    @staticmethod
+    def _get_reference_url(business_id: int, reference_type: Optional[str], reference_id: Optional[int]) -> str:
+        """Build the deep-link URL for the related entity."""
+        return f"/webapp?business_id={business_id}"
+
+    @staticmethod
+    def _send_web_push_to_business(
+        business_id: int,
+        admin_users: list,
+        title: str,
+        body: str,
+        url: str,
+        db: Session
+    ) -> None:
+        """
+        Send Web Push notification to all push subscriptions of the given admin users.
+        Fire-and-forget: errors are swallowed silently (expired subscriptions are deleted).
+        """
+        if not settings.VAPID_PRIVATE_KEY or not settings.VAPID_PUBLIC_KEY:
+            return  # VAPID not configured — skip silently
+
+        try:
+            from pywebpush import webpush, WebPushException
+            from py_vapid import Vapid
+        except ImportError:
+            _logger.warning("pywebpush not installed — Web Push skipped")
+            return
+
+        user_ids = [u.id for u in admin_users]
+        subscriptions = db.query(PushSubscription).filter(
+            PushSubscription.user_id.in_(user_ids)
+        ).all()
+
+        if not subscriptions:
+            return
+
+        payload = json.dumps({"title": title, "body": body, "url": url})
+        vapid_claims = {"sub": f"mailto:{settings.VAPID_CLAIMS_EMAIL}"}
+        stale_ids = []
+
+        # pywebpush expects a Vapid instance, not a raw PEM string
+        try:
+            vapid_instance = Vapid.from_pem(settings.VAPID_PRIVATE_KEY.encode())
+        except Exception as e:
+            _logger.error(f"Failed to load VAPID private key: {e}")
+            return
+
+        for sub in subscriptions:
+            try:
+                sub_data = json.loads(sub.subscription_json)
+                webpush(
+                    subscription_info=sub_data,
+                    data=payload,
+                    vapid_private_key=vapid_instance,
+                    vapid_claims=vapid_claims,
+                )
+                _logger.debug(f"Web Push sent to subscription {sub.id}")
+            except WebPushException as e:
+                status = e.response.status_code if e.response is not None else 0
+                if status in (404, 410):
+                    # Subscription expired/gone — mark for deletion
+                    stale_ids.append(sub.id)
+                    _logger.info(f"Stale push subscription {sub.id} (HTTP {status}) — removing")
+                else:
+                    _logger.warning(f"Web Push failed for subscription {sub.id}: {e}")
+            except Exception as e:
+                _logger.warning(f"Unexpected error sending Web Push to {sub.id}: {e}")
+
+        # Clean up stale subscriptions
+        if stale_ids:
+            try:
+                db.query(PushSubscription).filter(
+                    PushSubscription.id.in_(stale_ids)
+                ).delete(synchronize_session=False)
+                db.commit()
+            except Exception as e:
+                _logger.error(f"Error deleting stale subscriptions: {e}")
+                db.rollback()
+
+    @staticmethod
+    def save_push_subscription(
+        user_id: int,
+        business_id: int,
+        subscription_json: str,
+        db: Session
+    ) -> PushSubscription:
+        """
+        Save a new push subscription for a user.
+        If the same endpoint already exists for this user, update it.
+        """
+        try:
+            sub_data = json.loads(subscription_json)
+            endpoint = sub_data.get("endpoint", "")
+
+            # Check if subscription with same endpoint already exists
+            existing = db.query(PushSubscription).filter(
+                PushSubscription.user_id == user_id,
+                PushSubscription.subscription_json.contains(endpoint[:80])
+            ).first()
+
+            if existing:
+                existing.subscription_json = subscription_json
+                db.commit()
+                db.refresh(existing)
+                return existing
+
+            sub = PushSubscription(
+                user_id=user_id,
+                business_id=business_id,
+                subscription_json=subscription_json
+            )
+            db.add(sub)
+            db.commit()
+            db.refresh(sub)
+            _logger.info(f"Saved push subscription for user {user_id} (sub id={sub.id})")
+            return sub
+
+        except Exception as e:
+            _logger.error(f"Error saving push subscription: {e}", exc_info=True)
+            db.rollback()
+            raise
+
+    @staticmethod
+    def delete_push_subscription(
+        user_id: int,
+        subscription_json: str,
+        db: Session
+    ) -> bool:
+        """
+        Delete a push subscription for a user (unsubscribe).
+        """
+        try:
+            sub_data = json.loads(subscription_json)
+            endpoint = sub_data.get("endpoint", "")
+
+            deleted = db.query(PushSubscription).filter(
+                PushSubscription.user_id == user_id,
+                PushSubscription.subscription_json.contains(endpoint[:80])
+            ).delete(synchronize_session=False)
+
+            db.commit()
+            _logger.info(f"Deleted {deleted} push subscription(s) for user {user_id}")
+            return deleted > 0
+
+        except Exception as e:
+            _logger.error(f"Error deleting push subscription: {e}", exc_info=True)
+            db.rollback()
+            return False

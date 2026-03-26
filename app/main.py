@@ -10,7 +10,7 @@ logging.getLogger("chromadb.telemetry").setLevel(logging.CRITICAL)
 import asyncio
 import os
 from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -101,6 +101,17 @@ UPLOADS_DIR = "/app/uploads"  # 🆕 Volumen Docker persistente
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 # 🆕 Servir archivos de uploads (avatares, assets) desde volumen Docker
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+
+# 🆕 PWA: serve service-worker.js at root scope so it can control /webapp/* pages
+@app.get("/service-worker.js", include_in_schema=False)
+async def serve_service_worker():
+    """Serve service worker from root path with correct scope header."""
+    sw_path = os.path.join(STATIC_DIR, "service-worker.js")
+    return FileResponse(
+        sw_path,
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"}
+    )
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 

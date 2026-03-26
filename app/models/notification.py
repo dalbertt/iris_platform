@@ -27,8 +27,8 @@ class Notification(Base):
     id = Column(Integer, primary_key=True, index=True)
     
     # Multi-tenant: belongs to a business and targets a specific user
-    business_id = Column(Integer, ForeignKey("businesses.id"), nullable=False, index=True)
-    user_id = Column(Integer, ForeignKey("business_users.id"), nullable=False, index=True)
+    business_id = Column(Integer, ForeignKey("businesses.id", name="fk_notifications_business_id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("business_users.id", name="fk_notifications_user_id", ondelete="CASCADE"), nullable=False, index=True)
     
     # Notification content
     type = Column(Enum(NotificationType), nullable=False, index=True)
@@ -44,7 +44,7 @@ class Notification(Base):
     read_at = Column(DateTime(timezone=True), nullable=True)
     
     # Metadata
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
     
     # Relationships
     business = relationship("Business", backref="notifications")

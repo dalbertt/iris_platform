@@ -1,7 +1,8 @@
 # Plan de Desarrollo — Fase de Pruebas de Prelanzamiento
 
 **Fecha**: 10 Mar 2026  
-**Estado**: Definición de tareas — Continúa desde Plan Estratégico 2026 (post Fase 4)  
+**Última actualización**: 26 Mar 2026  
+**Estado**: En ejecución — PL-1 completado, PL-2 pendiente  
 **Contexto**: 2 clientes activos usando la plataforma, 2 más en configuración. Feedback real recibido.
 
 ---
@@ -48,7 +49,7 @@ El sistema se construye en 2 capas incrementales. La primera resuelve el problem
 
 ---
 
-#### PL-1A — Notificaciones In-App con Polling (~1 día)
+#### ✅ PL-1A — Notificaciones In-App con Polling (~1 día) — COMPLETADO
 
 Notificaciones dentro del admin panel. Funciona mientras el dueño tenga el panel abierto (que es lo normal durante horario laboral).
 
@@ -126,7 +127,7 @@ Donde antes se llamaba a `notify_manager_new_appointment()` (Telegram), ahora se
 
 ---
 
-#### PL-1B — PWA Mínima + Web Push (~1-2 días)
+#### ✅ PL-1B — PWA Mínima + Web Push (~1-2 días) — COMPLETADO
 
 Agrega notificaciones en background: el dueño del negocio recibe la alerta aunque tenga el navegador cerrado. También permite "instalar" el admin panel como app en el teléfono.
 
@@ -432,4 +433,22 @@ Estos items quedaron pendientes de fases anteriores. No bloquean la experiencia 
 
 ---
 
-**Última actualización**: 10 Mar 2026 — Plan de desarrollo de prelanzamiento definido. Pivot estratégico: web chat como canal principal, notificaciones internas (in-app + PWA) en lugar de Telegram.
+**Última actualización**: 26 Mar 2026 — PL-1A y PL-1B completados y verificados en producción.
+
+---
+
+## Notas de Implementación
+
+Cambios técnicos no contemplados originalmente en el plan, registrados para referencia futura:
+
+**FK naming en modelos ORM (alembic drift)**  
+SQLAlchemy declara FK sin nombre (`ForeignKey("table.id")`) pero PostgreSQL asigna nombres automáticos como `notifications_user_id_fkey`. Alembic detecta esto como drift y propone migraciones destructivas en cada `autogenerate`. Solución: declarar `name=` explícito en cada `ForeignKey(...)` con el nombre que PostgreSQL asigna. Afectó a `notification.py` y `push_subscription.py`. Patrón a seguir en todos los modelos futuros.
+
+**`pywebpush` requiere objeto `Vapid`, no string PEM**  
+La llamada `webpush(vapid_private_key=...)` no acepta un PEM string directamente — requiere una instancia `Vapid` creada con `Vapid.from_pem(pem_bytes)`. Corregido en `notification_service.py`.
+
+**VAPID_PRIVATE_KEY en `.env` con saltos de línea escapados**  
+Docker Compose no convierte `\n` literales en saltos de línea reales. Se agregó `.replace('\\n', '\n')` en `config.py` al leer `VAPID_PRIVATE_KEY`, permitiendo almacenar el PEM multilínea en una sola línea del `.env`.
+
+**Limpieza de dependencias en `pyproject.toml`**  
+Se eliminaron 6 paquetes no utilizados (`asyncpg`, `pydantic-settings`, `python-dateutil`, `orjson`, `numpy`, `python-telegram-bot`). Las versiones de LangChain se fijaron con operador `~` (patch-only). El `Dockerfile` se actualizó a `poetry install --only main` para excluir dependencias de desarrollo del contenedor.
