@@ -41,12 +41,13 @@ self.addEventListener("push", (event) => {
     };
   }
 
-  const defaultIcon = "/static/img/Lab406_Logo_Sin_Text_Fondo.png";
+  const defaultIcon = "/static/img/Lab406_icono_192.png";
+  const defaultBadge = "/static/img/Lab406_icono_96.png";
   const title = data.title || "Iris";
   const options = {
     body: data.body || "",
     icon: data.icon || defaultIcon,
-    badge: data.icon || defaultIcon,
+    badge: data.badge || defaultBadge,
     tag: data.tag || "iris-notification",
     renotify: true,
     data: {

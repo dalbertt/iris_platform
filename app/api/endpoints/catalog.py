@@ -57,7 +57,7 @@ async def catalog_manifest(
     icon_url = (
         business.logo_small_url
         or business.logo_url
-        or "/static/img/Lab406_Logo_Sin_Text_Fondo.png"
+        or "/static/img/Lab406_icono_192.png"
     )
 
     manifest = {
@@ -76,13 +76,19 @@ async def catalog_manifest(
                 "src": icon_url,
                 "sizes": "192x192",
                 "type": "image/png",
-                "purpose": "any maskable"
+                "purpose": "any"
             },
             {
                 "src": icon_url,
                 "sizes": "512x512",
                 "type": "image/png",
-                "purpose": "any maskable"
+                "purpose": "any"
+            },
+            {
+                "src": icon_url,
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable"
             }
         ],
         "categories": ["shopping", "business"]

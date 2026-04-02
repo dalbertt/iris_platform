@@ -302,7 +302,12 @@ class NotificationService:
         if not subscriptions:
             return
 
-        payload = json.dumps({"title": title, "body": body, "url": url})
+        payload = json.dumps({
+            "title": title,
+            "body": body,
+            "url": url,
+            "icon": "/static/img/Lab406_icono_192.png"
+        })
         vapid_claims = {"sub": f"mailto:{settings.VAPID_CLAIMS_EMAIL}"}
         stale_ids = []
 
