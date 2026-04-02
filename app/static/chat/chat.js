@@ -479,7 +479,7 @@
                 
                 // Si hay mensajes previos (más allá del mensaje de bienvenida)
                 if (data.messages && data.messages.length > 1) {
-                    console.log('[Chat] Cargando historial previo:', data.messages.length, 'mensajes');
+                    console.log('[Chat] Cargando historial previo:', data.messages.length, 'mensajes cargados');
                     
                     // Limpiar área de mensajes (excepto bienvenida)
                     const welcomeMsg = elements.messagesArea?.firstElementChild;
@@ -488,9 +488,18 @@
                     }
                     
                     // Restaurar mensajes del historial
+                    const separator = '\n\n---MSG-BREAK---\n\n';
                     data.messages.forEach(msg => {
                         const isBot = msg.role === 'assistant';
-                        addMessageToUI(msg.content, isBot, new Date(msg.timestamp));
+                        if (isBot && msg.content.includes(separator)) {
+                            // Si el mensaje del bot tiene múltiples partes, renderizar progresivamente
+                            const messageParts = msg.content.split(separator).map(part => part.trim()).filter(part => part);
+                            messageParts.forEach(part => {
+                                addMessageToUI(part, isBot, new Date(msg.timestamp));
+                            });
+                        } else {
+                            addMessageToUI(msg.content, isBot, new Date(msg.timestamp));
+                        }
                     });
                 }
             }
