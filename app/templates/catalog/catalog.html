@@ -9,6 +9,11 @@
 
     <title>{{ business_name }}</title>
 
+    <!-- PWA Manifest dinámico por negocio -->
+    <link rel="manifest" href="/{{ business_slug }}/manifest.json">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="{{ business.logo_small_url or business.logo_url or '/static/img/Lab406_Logo_Sin_Text_Fondo.png' }}">
+
     {% if business.favicon_url %}
     <link rel="icon" type="image/x-icon" href="{{ business.favicon_url }}">
     {% elif business.logo_small_url %}
@@ -25,7 +30,7 @@
     {% if business.brand_color_primary %}
     <style>
         :root {
-            --brand-primary: {{ business.brand_color_primary }};
+            --brand-primary: #25D366;
             --brand-secondary: {{ business.brand_color_secondary or business.brand_color_primary }};
             --brand-accent: {{ business.brand_color_accent or business.brand_color_primary }};
         }
@@ -33,6 +38,18 @@
     {% endif %}
 </head>
 <body>
+
+    <!-- ══════════════════════════════════════════
+         PWA INSTALL BANNER
+    ══════════════════════════════════════════ -->
+    <div id="catalog-install-banner" style="display:none; position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); z-index:9999; background:var(--brand-primary); color:#fff; padding:0.75rem 1.25rem; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.3); align-items:center; gap:0.75rem; font-family:sans-serif; font-size:0.875rem; max-width:360px; width:calc(100% - 2rem);">
+        {% if business.logo_small_url %}
+        <img src="{{ business.logo_small_url }}" alt="{{ business_name }}" style="width:32px;height:32px;border-radius:8px;">
+        {% endif %}
+        <span style="flex:1;">Instala {{ business_name }} en tu teléfono</span>
+        <button onclick="installCatalogPWA()" style="background:#fff;color:var(--brand-primary);border:none;padding:0.4rem 0.9rem;border-radius:8px;font-weight:600;cursor:pointer;font-size:0.8rem;">Instalar</button>
+        <button onclick="dismissInstallBanner()" style="background:none;border:none;color:rgba(255,255,255,0.7);cursor:pointer;font-size:1.2rem;line-height:1;" aria-label="Cerrar">&times;</button>
+    </div>
 
     <!-- ══════════════════════════════════════════
          HEADER DEL NEGOCIO
@@ -318,5 +335,114 @@
     </script>
 
     <script src="/static/catalog/catalog.js"></script>
+ 
+    <!-- PWA: Service Worker + Install Prompt -->
+    <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+            .then(reg => console.log('[Catalog] SW registered, scope:', reg.scope))
+            .catch(err => console.warn('[Catalog] SW registration failed:', err));
+    }
+
+    let deferredPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        const banner = document.getElementById('catalog-install-banner');
+        if (banner) banner.style.display = 'flex';
+    });
+
+    function installCatalogPWA() {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(choice => {
+            console.log('[Catalog] Install choice:', choice.outcome);
+            deferredPrompt = null;
+            const banner = document.getElementById('catalog-install-banner');
+            if (banner) banner.style.display = 'none';
+        });
+    }
+
+    function dismissInstallBanner() {
+        const banner = document.getElementById('catalog-install-banner');
+        if (banner) banner.style.display = 'none';
+    }
+
+    // ── Push Notifications for Customers ──
+    async function setupCustomerPush() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+
+        const config = window.CATALOG_CONFIG;
+        // Reuse the same session_id as the chat widget
+        const storageKey = `chat_session_${config.businessId}`;
+        let sessionId = localStorage.getItem(storageKey);
+        if (!sessionId) {
+            // Generate one if user hasn't chatted yet
+            sessionId = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+            localStorage.setItem(storageKey, sessionId);
+        }
+
+        try {
+            const reg = await navigator.serviceWorker.ready;
+
+            // Check if browser already has a push subscription
+            // (may exist from admin panel — same SW is shared)
+            let subscription = await reg.pushManager.getSubscription();
+
+            if (!subscription) {
+                // No existing subscription — create a new one
+
+                // Fetch VAPID public key
+                const res = await fetch('/api/v1/customer-notifications/push/vapid-public-key');
+                if (!res.ok) return;
+                const { publicKey } = await res.json();
+
+                // Convert VAPID key to Uint8Array
+                const urlBase64ToUint8Array = (base64String) => {
+                    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+                    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                    const raw = window.atob(base64);
+                    const arr = new Uint8Array(raw.length);
+                    for (let i = 0; i < raw.length; ++i) arr[i] = raw.charCodeAt(i);
+                    return arr;
+                };
+
+                // Request permission and subscribe
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') return;
+
+                subscription = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(publicKey)
+                });
+                console.log('[Catalog] New push subscription created');
+            } else {
+                console.log('[Catalog] Reusing existing browser push subscription');
+            }
+
+            // Send subscription to backend
+            await fetch('/api/v1/customer-notifications/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    subscription: subscription.toJSON(),
+                    session_id: sessionId,
+                    business_id: config.businessId
+                })
+            });
+
+            console.log('[Catalog] Customer push subscription saved');
+        } catch (err) {
+            console.warn('[Catalog] Push setup failed:', err);
+        }
+    }
+
+    // Request push after user has interacted (not on first load)
+    // Triggered when user opens the chat for the first time
+    window.addEventListener('catalog-chat-opened', () => {
+        setupCustomerPush();
+    });
+    </script>
 </body>
 </html>
