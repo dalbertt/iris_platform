@@ -20,6 +20,7 @@ from .employee_slot import EmployeeSlot
 # 🆕 NUEVO: Sistema de notificaciones
 from .notification import Notification, NotificationType
 from .push_subscription import PushSubscription
+from .customer_push_subscription import CustomerPushSubscription
 
 __all__ = [
     "Business", "Product", "ProductCategory", "Service", "ServiceCategory",
@@ -30,5 +31,5 @@ __all__ = [
     "EmployeeService", "EmployeeSlot",
     # Sistema de notificaciones
     "Notification", "NotificationType",
-    "PushSubscription"
+    "PushSubscription", "CustomerPushSubscription"
 ]

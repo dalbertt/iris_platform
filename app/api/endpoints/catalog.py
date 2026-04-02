@@ -8,7 +8,7 @@ Responsabilidades:
 """
 
 from fastapi import APIRouter, Request, Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session, joinedload
 import logging
@@ -35,6 +35,63 @@ RESERVED_SLUGS = {
     "webapp", "api", "static", "chat", "uploads", "health", "docs",
     "favicon.ico", "robots.txt", "sitemap.xml", "openapi.json",
 }
+
+
+@router.get("/{slug}/manifest.json", response_class=JSONResponse, include_in_schema=False)
+async def catalog_manifest(
+    slug: str,
+    db: Session = Depends(get_database)
+):
+    """PWA manifest dinámico para el catálogo público de un negocio."""
+    if slug.lower() in RESERVED_SLUGS:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    business = db.query(Business).filter(
+        Business.slug == slug,
+        Business.status == BusinessStatus.ACTIVE
+    ).first()
+
+    if not business:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    icon_url = (
+        business.logo_small_url
+        or business.logo_url
+        or "/static/img/Lab406_Logo_Sin_Text_Fondo.png"
+    )
+
+    manifest = {
+        "name": business.name,
+        "short_name": business.name[:12],
+        "description": business.description or f"Catálogo de {business.name}",
+        "start_url": f"/{business.slug}",
+        "scope": f"/{business.slug}",
+        "display": "standalone",
+        "orientation": "portrait-primary",
+        "background_color": "#ffffff",
+        "theme_color": "#25D366",
+        "lang": "es",
+        "icons": [
+            {
+                "src": icon_url,
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any maskable"
+            },
+            {
+                "src": icon_url,
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable"
+            }
+        ],
+        "categories": ["shopping", "business"]
+    }
+
+    return JSONResponse(
+        content=manifest,
+        headers={"Cache-Control": "public, max-age=3600"}
+    )
 
 
 @router.get("/{slug}", response_class=HTMLResponse)

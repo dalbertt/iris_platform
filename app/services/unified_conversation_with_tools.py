@@ -144,16 +144,21 @@ class UnifiedConversationWithTools:
             # Detectar si es web chat o telegram
             if isinstance(chat_id, str) and chat_id.startswith("webapp_"):
                 # Extraer session_id del chat_id: "webapp_{session_id}_{business_id}"
-                parts = chat_id.split("_")
-                if len(parts) >= 2:
-                    session_id = parts[1]
-                    
-                    # Obtener o crear customer para web chat
-                    customer = CustomerService.get_or_create_from_session(
-                        db=db,
-                        session_id=session_id,
-                        business_id=business_id
-                    )
+                # session_id contains underscores (e.g. "sess_1711234567_abc123")
+                # so we strip prefix "webapp_" and suffix "_{business_id}"
+                suffix = f"_{business_id}"
+                inner = chat_id[len("webapp_"):]
+                if inner.endswith(suffix):
+                    session_id = inner[:-len(suffix)]
+                else:
+                    session_id = inner
+
+                # Obtener o crear customer para web chat
+                customer = CustomerService.get_or_create_from_session(
+                    db=db,
+                    session_id=session_id,
+                    business_id=business_id
+                )
             else:
                 # Es Telegram - usar el método existente si está disponible
                 # Por ahora, creamos un customer placeholder (esto se puede mejorar después)

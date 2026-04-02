@@ -1,11 +1,13 @@
 /**
- * Iris Admin Panel - Service Worker
+ * Iris Platform - Service Worker
  * 
- * Minimal service worker: handles push events and notification clicks.
+ * Handles push notifications and notification clicks for both:
+ * - Admin panel (/webapp/*) — business owners/staff
+ * - Public catalog (/{slug}) — end customers
  * No offline caching - not needed for MVP.
  */
 
-const SW_VERSION = "1.0.0";
+const SW_VERSION = "1.1.0";
 
 // ============================================================================
 // Install / Activate (minimal - no caching)
@@ -39,11 +41,12 @@ self.addEventListener("push", (event) => {
     };
   }
 
+  const defaultIcon = "/static/img/Lab406_Logo_Sin_Text_Fondo.png";
   const title = data.title || "Iris";
   const options = {
     body: data.body || "",
-    icon: "/static/img/Lab406_Logo_Sin_Text_Fondo.png",
-    badge: "/static/img/Lab406_Logo_Sin_Text_Fondo.png",
+    icon: data.icon || defaultIcon,
+    badge: data.icon || defaultIcon,
     tag: data.tag || "iris-notification",
     renotify: true,
     data: {
@@ -56,27 +59,32 @@ self.addEventListener("push", (event) => {
 });
 
 // ============================================================================
-// Notification Click - Open admin panel on the related entity
+// Notification Click - Route to admin panel or catalog as appropriate
 // ============================================================================
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   const targetUrl = event.notification.data?.url || "/webapp/dashboard";
+  const isAdmin = targetUrl.startsWith("/webapp");
 
   event.waitUntil(
     clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
-        // Focus existing tab if open
-        for (const client of clientList) {
-          if (client.url.includes("/webapp") && "focus" in client) {
+        // Only consider top-level windows — skip iframes (e.g. chat iframe inside catalog)
+        const topWindows = clientList.filter(
+          (c) => c.frameType === "top-level"
+        );
+
+        for (const client of topWindows) {
+          const clientIsAdmin = client.url.includes("/webapp");
+          if (clientIsAdmin === isAdmin && "focus" in client) {
             client.focus();
             client.navigate(targetUrl);
             return;
           }
         }
-        // Open new tab
         if (clients.openWindow) {
           return clients.openWindow(targetUrl);
         }

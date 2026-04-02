@@ -30,6 +30,7 @@ from ..schemas.appointment import (
     AvailabilityRequest, TimeSlot, AvailabilityResponse,
     AppointmentStatsResponse
 )
+from .notification_service import NotificationService
 
 _logger = logging.getLogger(__name__)
 
@@ -471,6 +472,7 @@ class AppointmentManagementService:
                     )
         
         # Aplicar cambios
+        old_status = appointment.status
         update_data = appointment_data.dict(exclude_unset=True)
         for field, value in update_data.items():
             setattr(appointment, field, value)
@@ -478,6 +480,12 @@ class AppointmentManagementService:
         appointment.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(appointment)
+        
+        # Notify customer on status change
+        if appointment_data.status and appointment_data.status != old_status:
+            AppointmentManagementService._notify_customer_status_change(
+                appointment, appointment_data.status, db
+            )
         
         _logger.info(f"Cita actualizada: ID {appointment.id}")
         return appointment
@@ -489,9 +497,16 @@ class AppointmentManagementService:
         if not appointment:
             return False
         
+        old_status = appointment.status
         appointment.status = AppointmentStatus.CANCELLED
         appointment.updated_at = datetime.now(timezone.utc)
         db.commit()
+        
+        # Notify customer of cancellation
+        if old_status != AppointmentStatus.CANCELLED:
+            AppointmentManagementService._notify_customer_status_change(
+                appointment, AppointmentStatus.CANCELLED, db
+            )
         
         _logger.info(f"Cita cancelada: ID {appointment.id}")
         return True
@@ -635,16 +650,105 @@ class AppointmentManagementService:
         if business_id:
             query = query.filter(Appointment.business_id == business_id)
         
-        updated_count = query.update({
+        # Fetch appointments before update to notify customers
+        appointments_to_notify = query.options(
+            joinedload(Appointment.user),
+            joinedload(Appointment.service)
+        ).all()
+        
+        updated_count = db.query(Appointment).filter(
+            Appointment.id.in_(appointment_ids)
+        )
+        if business_id:
+            updated_count = updated_count.filter(Appointment.business_id == business_id)
+        updated_count = updated_count.update({
             'status': new_status,
             'updated_at': datetime.now(timezone.utc)
         }, synchronize_session=False)
         
         db.commit()
         
+        # Notify customers of status change
+        for apt in appointments_to_notify:
+            if apt.status != new_status:
+                AppointmentManagementService._notify_customer_status_change(
+                    apt, new_status, db
+                )
+        
         _logger.info(f"Actualización en lote: {updated_count} citas actualizadas a estado {new_status.value}")
         return updated_count
     
+    # ========================================================================
+    # Customer notification helper
+    # ========================================================================
+
+    @staticmethod
+    def _notify_customer_status_change(
+        appointment: Appointment,
+        new_status: AppointmentStatus,
+        db: Session
+    ) -> None:
+        """Send push notification to the customer when appointment status changes."""
+        if not appointment.user_id:
+            return
+
+        status_messages = {
+            AppointmentStatus.CONFIRMED: {
+                "title": "Cita confirmada ✅",
+                "body": "Tu cita para {service} el {date} a las {time} ha sido confirmada."
+            },
+            AppointmentStatus.CANCELLED: {
+                "title": "Cita cancelada",
+                "body": "Tu cita para {service} el {date} a las {time} fue cancelada. Contáctanos para reagendar."
+            },
+            AppointmentStatus.RESCHEDULED: {
+                "title": "Cita reprogramada",
+                "body": "Tu cita para {service} ha sido reprogramada. Revisa los nuevos detalles."
+            },
+        }
+
+        msg_template = status_messages.get(new_status)
+        if not msg_template:
+            _logger.info(f"[CustomerNotify] No template for status {new_status.value}, skipping")
+            return
+
+        try:
+            service_name = appointment.service.name if appointment.service else "tu servicio"
+            apt_dt = appointment.appointment_datetime
+            date_str = apt_dt.strftime("%d/%m/%Y") if apt_dt else ""
+            time_str = apt_dt.strftime("%H:%M") if apt_dt else ""
+
+            title = msg_template["title"]
+            body = msg_template["body"].format(
+                service=service_name, date=date_str, time=time_str
+            )
+
+            # Build URL to the business catalog
+            business = appointment.business
+            catalog_url = f"/{business.slug}" if business and business.slug else "/"
+
+            _logger.info(
+                f"[CustomerNotify] Sending push: customer_id={appointment.user_id}, "
+                f"status={new_status.value}, title='{title}'"
+            )
+
+            # Use business logo for notification icon
+            icon_url = None
+            if business:
+                icon_url = business.logo_small_url or business.logo_url
+
+            NotificationService.send_push_to_customer(
+                customer_id=appointment.user_id,
+                business_id=appointment.business_id,
+                title=title,
+                body=body,
+                url=catalog_url,
+                db=db,
+                icon=icon_url
+            )
+        except Exception as e:
+            _logger.warning(f"[CustomerNotify] Failed for appointment {appointment.id}: {e}", exc_info=True)
+
     # ============================================================================
     # MÉTODOS LEGACY - Pre-sistema de empleados
     # TODO: DEPRECAR Y ELIMINAR - Usar get_available_slots_for_service() en su lugar

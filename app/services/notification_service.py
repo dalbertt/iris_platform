@@ -414,3 +414,120 @@ class NotificationService:
             _logger.error(f"Error deleting push subscription: {e}", exc_info=True)
             db.rollback()
             return False
+
+    # ========================================================================
+    # Customer Push (public catalog PWA)
+    # ========================================================================
+
+    @staticmethod
+    def send_push_to_customer(
+        customer_id: int,
+        business_id: int,
+        title: str,
+        body: str,
+        url: str,
+        db: Session,
+        icon: str | None = None
+    ) -> None:
+        """
+        Send Web Push notification to a customer's subscribed devices.
+        Primary lookup by session_id (always present), fallback to customer_id.
+        Fire-and-forget: errors are swallowed silently.
+        """
+        _logger.info(
+            f"[CustomerPush] Attempting push for customer_id={customer_id}, "
+            f"business_id={business_id}, title='{title}'"
+        )
+
+        if not settings.VAPID_PRIVATE_KEY or not settings.VAPID_PUBLIC_KEY:
+            _logger.warning("[CustomerPush] VAPID keys not configured — skipping")
+            return
+
+        try:
+            from pywebpush import webpush, WebPushException
+            from py_vapid import Vapid
+        except ImportError:
+            _logger.warning("pywebpush not installed — Customer Web Push skipped")
+            return
+
+        from app.models.customer_push_subscription import CustomerPushSubscription
+        from app.models.customer import Customer
+
+        subscriptions = []
+
+        # 1. Primary: find customer's session_id → lookup subscription by session_id
+        customer = db.query(Customer).filter(Customer.id == customer_id).first()
+        if customer and customer.session_id:
+            _logger.info(f"[CustomerPush] Customer {customer_id} has session_id={customer.session_id}")
+            subscriptions = db.query(CustomerPushSubscription).filter(
+                CustomerPushSubscription.session_id == customer.session_id,
+                CustomerPushSubscription.business_id == business_id
+            ).all()
+            # Backfill customer_id for future lookups
+            for sub in subscriptions:
+                if not sub.customer_id:
+                    sub.customer_id = customer_id
+            if subscriptions:
+                try:
+                    db.commit()
+                except Exception:
+                    db.rollback()
+        else:
+            _logger.info(f"[CustomerPush] Customer {customer_id} has no session_id (Telegram user?)")
+
+        # 2. Fallback: lookup by customer_id directly
+        if not subscriptions:
+            _logger.info(f"[CustomerPush] No subscriptions by session_id, trying customer_id fallback")
+            subscriptions = db.query(CustomerPushSubscription).filter(
+                CustomerPushSubscription.customer_id == customer_id,
+                CustomerPushSubscription.business_id == business_id
+            ).all()
+
+        if not subscriptions:
+            _logger.info(f"[CustomerPush] No push subscriptions found for customer {customer_id}")
+            return
+
+        _logger.info(f"[CustomerPush] Found {len(subscriptions)} subscription(s), sending push")
+
+        payload_dict = {"title": title, "body": body, "url": url}
+        if icon:
+            payload_dict["icon"] = icon
+        payload = json.dumps(payload_dict)
+        vapid_claims = {"sub": f"mailto:{settings.VAPID_CLAIMS_EMAIL}"}
+        stale_ids = []
+
+        try:
+            vapid_instance = Vapid.from_pem(settings.VAPID_PRIVATE_KEY.encode())
+        except Exception as e:
+            _logger.error(f"[CustomerPush] Failed to load VAPID private key: {e}")
+            return
+
+        for sub in subscriptions:
+            try:
+                sub_data = json.loads(sub.subscription_json)
+                webpush(
+                    subscription_info=sub_data,
+                    data=payload,
+                    vapid_private_key=vapid_instance,
+                    vapid_claims=vapid_claims,
+                )
+                _logger.info(f"[CustomerPush] Push sent to subscription {sub.id}")
+            except WebPushException as e:
+                status = e.response.status_code if e.response is not None else 0
+                if status in (404, 410):
+                    stale_ids.append(sub.id)
+                    _logger.info(f"[CustomerPush] Stale subscription {sub.id} (HTTP {status}) — removing")
+                else:
+                    _logger.warning(f"[CustomerPush] Push failed for subscription {sub.id}: {e}")
+            except Exception as e:
+                _logger.warning(f"[CustomerPush] Unexpected error sending to {sub.id}: {e}")
+
+        if stale_ids:
+            try:
+                db.query(CustomerPushSubscription).filter(
+                    CustomerPushSubscription.id.in_(stale_ids)
+                ).delete(synchronize_session=False)
+                db.commit()
+            except Exception as e:
+                _logger.error(f"[CustomerPush] Error deleting stale subscriptions: {e}")
+                db.rollback()

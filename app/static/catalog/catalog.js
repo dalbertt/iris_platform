@@ -202,6 +202,9 @@
 
         // Prevenir scroll del body en mobile
         document.body.style.overflow = 'hidden';
+
+        // Trigger push notification setup on first chat interaction
+        window.dispatchEvent(new Event('catalog-chat-opened'));
     }
 
     /**
