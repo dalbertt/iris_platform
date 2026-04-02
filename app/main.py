@@ -103,6 +103,12 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 # 🆕 Servir archivos de uploads (avatares, assets) desde volumen Docker
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
+# Serve /favicon.ico directly to avoid 500 when browser requests it implicitly
+@app.get("/favicon.ico", include_in_schema=False)
+async def serve_favicon():
+    favicon_path = os.path.join(STATIC_DIR, "img", "Lab406_icono_96.png")
+    return FileResponse(favicon_path, media_type="image/png")
+
 # 🆕 PWA: serve service-worker.js at root scope so it can control /webapp/* pages
 @app.get("/service-worker.js", include_in_schema=False)
 async def serve_service_worker():

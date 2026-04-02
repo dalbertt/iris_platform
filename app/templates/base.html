@@ -11,7 +11,7 @@
     {% elif business and business.logo_small_url %}
     <link rel="icon" type="image/x-icon" href="{{ business.logo_small_url }}">
     {% else %}
-    <link rel="icon" type="image/x-icon" href="{{ url_for('static', path='images/favicon.ico') }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', path='img/Lab406_icono_96.png') }}">
     {% endif %}
     
     <!-- PWA Manifest -->
@@ -21,7 +21,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Iris">
     <meta name="theme-color" content="#2E5CB8">
-    <link rel="apple-touch-icon" href="{{ url_for('static', path='img/Lab406_Logo_Sin_Text_Fondo.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', path='img/Lab406_icono_192.png') }}">
     
     <!-- Preconnect para fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -90,7 +90,7 @@
 <body>
     <!-- PWA Install Banner (subtle, only shown when installable) -->
     <div id="pwa-install-banner" style="display:none; position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); z-index:9999; background:#1E3A8A; color:#fff; padding:0.75rem 1.25rem; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.3); display:none; align-items:center; gap:0.75rem; font-family:Montserrat,sans-serif; font-size:0.875rem; max-width:360px; width:calc(100% - 2rem);">
-        <img src="{{ url_for('static', path='img/Lab406_Logo_Sin_Text_Fondo.png') }}" alt="Iris" style="width:32px;height:32px;border-radius:8px;">
+        <img src="{{ url_for('static', path='img/Lab406_icono_192.png') }}" alt="Iris" style="width:32px;height:32px;border-radius:8px;">
         <span style="flex:1;">Instala Iris como app en tu dispositivo</span>
         <button id="pwa-install-btn" style="background:#fff;color:#1E3A8A;border:none;padding:0.4rem 0.9rem;border-radius:8px;font-weight:600;cursor:pointer;font-size:0.8rem;">Instalar</button>
         <button id="pwa-install-dismiss" style="background:none;border:none;color:rgba(255,255,255,0.7);cursor:pointer;font-size:1.2rem;line-height:1;padding:0 0.25rem;" aria-label="Cerrar">×</button>
