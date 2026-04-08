@@ -48,28 +48,37 @@
 
 /* Notifications dropdown */
 .notifications-dropdown {
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    right: 0;
-    width: 380px;
-    max-width: calc(100vw - 2rem);
+    position: fixed;
+    top: 0;
+    right: -480px;
+    width: 90vw;
+    max-width: 480px;
     background: white;
-    border-radius: 12px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-10px);
     transition: all 0.2s ease;
-    z-index: 1000;
-    max-height: 500px;
+    z-index: 200;
+    height: 100vh;
     display: flex;
     flex-direction: column;
 }
 
 .notifications-dropdown.show {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
+    right: 0;
+}
+
+.notifications-dropdown-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: none;
+    z-index: 199;
+}
+
+.notifications-dropdown-overlay.show {
+    display: block;
 }
 
 /* Dropdown header */
@@ -79,13 +88,6 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-}
-
-.notifications-header h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #111827;
 }
 
 .mark-all-read-btn {
@@ -105,8 +107,7 @@
 
 /* Notifications list */
 .notifications-list {
-    overflow-y: auto;
-    max-height: 400px;
+    overflow-y: scroll;
 }
 
 /* Individual notification item */
@@ -189,14 +190,4 @@
     text-align: center;
     color: #6B7280;
     font-size: 0.875rem;
-}
-
-/* Mobile responsiveness */
-@media (max-width: 768px) {
-    .notifications-dropdown {
-        width: 100vw;
-        max-width: 100vw;
-        right: -1rem;
-        border-radius: 12px 12px 0 0;
-    }
 }

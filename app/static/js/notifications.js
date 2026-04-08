@@ -143,13 +143,16 @@ class NotificationManager {
     renderNotificationsList(notifications) {
         const dropdown = document.getElementById('notifications-dropdown');
         if (!dropdown) return;
+
         
         if (notifications.length === 0) {
             dropdown.innerHTML = '<div class="notification-empty">No hay notificaciones</div>';
             return;
         }
+
+        const notificationList = dropdown.querySelector('.notifications-list');
         
-        dropdown.innerHTML = notifications.map(notif => {
+        notificationList.innerHTML = notifications.map(notif => {
             const readClass = notif.is_read ? 'read' : 'unread';
             const icon = this.getNotificationIcon(notif.type);
             const url = this.getNotificationUrl(notif);
@@ -221,14 +224,17 @@ class NotificationManager {
                 e.stopPropagation();
                 
                 const dropdown = document.getElementById('notifications-dropdown');
+                const dropdownOverlay = document.querySelector('.notifications-dropdown-overlay');
                 const isVisible = dropdown.classList.contains('show');
                 
                 if (!isVisible) {
                     // Load notifications when opening
                     await this.loadNotificationsList();
+                    dropdownOverlay.classList.add('show');
                     dropdown.classList.add('show');
                 } else {
                     dropdown.classList.remove('show');
+                    dropdownOverlay.classList.remove('show');
                 }
             });
         }
@@ -238,8 +244,12 @@ class NotificationManager {
             const dropdown = document.getElementById('notifications-dropdown');
             const bell = document.getElementById('notification-bell');
             
-            if (dropdown && !dropdown.contains(e.target) && !bell.contains(e.target)) {
+            if (dropdown && !dropdown.contains(e.target) && !bell.contains(e.target) || e.target.closest('.notifications-close-btn')) {
                 dropdown.classList.remove('show');
+                const dropdownOverlay = document.querySelector('.notifications-dropdown-overlay');
+                if (dropdownOverlay) {
+                    dropdownOverlay.classList.remove('show');
+                }
             }
         });
         
