@@ -73,6 +73,7 @@ Conversation context stored with 24h TTL. Key pattern: `conversation_context:{ch
 6. **Config**: `app/config.py` uses simple `os.getenv()`, not Pydantic BaseSettings.
 7. **Bot modes**: Webhooks (production, `USE_WEBHOOKS=true`) or long polling (dev). Never mix.
 8. **Telegram webhooks**: Always return HTTP 200 regardless of processing result.
+9. **CSS is mobile-first**: All stylesheets for both PWAs (admin panel and customer-facing catalog/chat) must follow the mobile-first approach. Define base styles for mobile, then use `@media (min-width: ...)` breakpoints to progressively enhance for larger screens. Never use `max-width` media queries as the primary responsive strategy.
 
 ## What's Functional vs Planned
 
