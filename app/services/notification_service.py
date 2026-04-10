@@ -59,9 +59,16 @@ class NotificationService:
                 BusinessUser.business_id == business_id,
                 or_(
                     BusinessUser.role == BusinessRole.ADMIN,
-                    BusinessUser.platform_role == PlatformRole.PLATFORM_ADMIN
+                    BusinessUser.role == BusinessRole.OWNER,
                 )
             ).all()
+
+            # Agregar Platform Admins a la lista de destinatarios
+            platform_admins = db.query(BusinessUser).filter(
+                BusinessUser.platform_role == PlatformRole.PLATFORM_ADMIN
+            ).all()
+            admin_users.extend(platform_admins)
+
             
             if not admin_users:
                 _logger.warning(f"No admin/manager users found for business {business_id}")
