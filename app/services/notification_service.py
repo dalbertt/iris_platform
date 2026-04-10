@@ -99,7 +99,6 @@ class NotificationService:
             
             # Fire-and-forget: send Web Push to all admin push subscriptions
             NotificationService._send_web_push_to_business(
-                business_id=business_id,
                 admin_users=admin_users,
                 title=title,
                 body=message[:120] + ("..." if len(message) > 120 else ""),
@@ -117,7 +116,6 @@ class NotificationService:
     @staticmethod
     def get_notifications(
         user_id: int,
-        business_id: int,
         unread_only: bool = False,
         limit: int = 50,
         db: Session = None
@@ -127,7 +125,6 @@ class NotificationService:
         
         Args:
             user_id: ID of the user
-            business_id: ID of the business
             unread_only: If True, only return unread notifications
             limit: Maximum number of notifications to return
             db: Database session
@@ -138,7 +135,6 @@ class NotificationService:
         try:
             query = db.query(Notification).filter(
                 Notification.user_id == user_id,
-                Notification.business_id == business_id
             )
             
             if unread_only:
@@ -157,7 +153,6 @@ class NotificationService:
     @staticmethod
     def get_unread_count(
         user_id: int,
-        business_id: int,
         db: Session = None
     ) -> int:
         """
@@ -165,7 +160,6 @@ class NotificationService:
         
         Args:
             user_id: ID of the user
-            business_id: ID of the business
             db: Database session
             
         Returns:
@@ -174,7 +168,6 @@ class NotificationService:
         try:
             count = db.query(Notification).filter(
                 Notification.user_id == user_id,
-                Notification.business_id == business_id,
                 Notification.is_read == False
             ).count()
             
@@ -228,15 +221,13 @@ class NotificationService:
     @staticmethod
     def mark_all_as_read(
         user_id: int,
-        business_id: int,
         db: Session = None
     ) -> int:
         """
-        Mark all notifications as read for a user in a business.
+        Mark all notifications as read for a user.
         
         Args:
             user_id: ID of the user
-            business_id: ID of the business
             db: Database session
             
         Returns:
@@ -245,7 +236,6 @@ class NotificationService:
         try:
             result = db.query(Notification).filter(
                 Notification.user_id == user_id,
-                Notification.business_id == business_id,
                 Notification.is_read == False
             ).update(
                 {
@@ -258,8 +248,7 @@ class NotificationService:
             db.commit()
             
             _logger.info(
-                f"Marked {result} notifications as read for user {user_id} "
-                f"in business {business_id}"
+                f"Marked {result} notifications as read for user {user_id}"
             )
             
             return result
@@ -280,7 +269,6 @@ class NotificationService:
 
     @staticmethod
     def _send_web_push_to_business(
-        business_id: int,
         admin_users: list,
         title: str,
         body: str,
