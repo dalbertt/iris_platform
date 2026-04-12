@@ -12,6 +12,7 @@
 ## Operaciones pendientes
 
 - [ ] Configurar deploy automático nocturno con cron → [guía paso a paso](docs/deployment/2026-04-12-automated-deploy-cron.md)
+- [ ] Analizar el System Prompt tomado de logs para diagnosticar → [ubicacion del log](Ejemplo_SystemPrompt_tomado_de_logs.md) logs de producción
 
 ## Pendiente de deploy a producción
 
