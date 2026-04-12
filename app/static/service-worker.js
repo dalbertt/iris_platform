@@ -42,7 +42,7 @@ self.addEventListener("push", (event) => {
   }
 
   const defaultIcon = "/static/img/Lab406_icono_192.png";
-  const defaultBadge = "/static/img/Lab406_icono_96.png";
+  const defaultBadge = "/static/img/Lab406_icono_96_badge.png";
   const title = data.title || "Iris";
   const options = {
     body: data.body || "",
