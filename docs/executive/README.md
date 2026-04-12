@@ -1,0 +1,41 @@
+# Executive Documents
+
+Strategic and business state documentation. Intended for tracking decisions, project status, and business context over time.
+
+## Naming Convention
+
+Date-stamped snapshots (chronological):
+```
+YYYY-MM-DD-description.md
+```
+
+Reference documents (timeless, no date):
+```
+Title_With_Underscores.md
+```
+
+## Index
+
+### Estado del proyecto (cronológico)
+
+| Documento | Fecha | Contenido |
+|-----------|-------|-----------|
+| [2026-04-06-state-of-project.md](2026-04-06-state-of-project.md) | 6 abr 2026 | Análisis de adopción, estrategia de canal, priorización de features |
+| [2026-04-12-state-of-project.md](2026-04-12-state-of-project.md) | 12 abr 2026 | Validación orgánica confirmada — 6 citas agendadas en producción |
+
+### Estrategia y pricing (cronológico)
+
+| Documento | Fecha | Contenido |
+|-----------|-------|-----------|
+| [2026-04-06-pricing-strategy.md](2026-04-06-pricing-strategy.md) | 6 abr 2026 | Break-even, tier único $50/mes, perfil del cliente objetivo |
+
+### Documentos de referencia
+
+| Documento | Contenido |
+|-----------|-----------|
+| [Plan_Estrategico_2026.md](Plan_Estrategico_2026.md) | Visión del producto, mercado cubano, user flows, roadmap general |
+| [Planificacion_Febrero_2026.md](Planificacion_Febrero_2026.md) | Decisiones de arquitectura de plataforma (web mgmt + web chat + PWA) |
+| [GUIA_COMERCIAL_VENTAS.md](GUIA_COMERCIAL_VENTAS.md) | Elevator pitch, análisis de dolor del cliente, argumentario de ventas |
+| [Guia_Visual_Lab406.md](Guia_Visual_Lab406.md) | Identidad visual: colores, tipografías del proyecto |
+| [FASE5_RESUMEN_EJECUTIVO.md](FASE5_RESUMEN_EJECUTIVO.md) | Resumen de Fase 5 (multi-empleados + integración chatbot) |
+| [pruebas-prelanzamiento/](pruebas-prelanzamiento/) | Feedback de clientes piloto durante fase de pruebas |
