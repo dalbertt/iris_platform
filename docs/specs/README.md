@@ -1,0 +1,45 @@
+# Feature Specifications
+
+Technical specs for features to be implemented. Each spec describes the what, why, and how at a level sufficient for implementation.
+
+## Naming Convention
+
+```
+NNNN-feature-name.md
+```
+
+- `NNNN`: Sequential number (0001, 0002, ...)
+- `feature-name`: Kebab-case, concise English name
+- Content language: Spanish (matching team and market context)
+
+## Document Structure
+
+Each spec follows this template:
+
+```
+# NNNN — Feature Title
+## Contexto
+## Cambios requeridos
+### Backend (Model / Schema / Service / API)
+### Frontend (Template / JS)
+## Flujo
+## Notas
+```
+
+Specs should be concise and implementation-oriented. No boilerplate, no edge cases that won't happen in practice.
+
+## Lifecycle
+
+- **Pendiente** — spec escrito, no implementado
+- **En progreso** — implementación en curso
+- **Completado** — implementado y desplegado; agregar `**Estado:** Completado — DD de mes de YYYY` al inicio del spec
+
+## Index
+
+| Spec | Feature | Estado |
+|------|---------|--------|
+| [0001](0001-post-booking-message.md) | Mensaje post-agendamiento configurable | Pendiente |
+| [0002](0002-notification-permission-modal.md) | Modal personalizado de permisos de notificación | Pendiente |
+| [0003](0003-og-meta-tags.md) | OG meta tags para preview en WhatsApp | Pendiente |
+| [0004](0004-platform-admin-dashboard.md) | Dashboard de Platform Admin | Pendiente |
+| [0005](0005-notification-badge-icon.md) | Ícono monocromo para notificaciones Android | Completado |

@@ -5,10 +5,11 @@
 1. **No code changes without approval**: Before implementing any code change, present the plan (what files change, what the changes are, why). Wait for explicit confirmation before modifying the codebase.
 2. **Pattern-first development**: Before implementing anything new, search and analyze existing implementations of technically similar features in the codebase. Follow the same structure, naming conventions, and patterns. Do not invent new patterns when one already exists.
 3. **English codebase**: Variable names, function names, comments, and user-facing strings are in English. Follow this convention.
+4. **Documentation convention**: Before creating any new document inside `docs/`, read the README of the corresponding subdirectory (e.g. `docs/specs/README.md`, `docs/executive/README.md`) to follow naming conventions, format, and update the index.
 
 ## Project Overview
 
-Multi-tenant SaaS platform for AI-powered business assistants. Each business gets a conversational AI assistant that can take real actions: book appointments (functional) and take product orders (planned). Two main channels: Telegram bots and a Chat Web App, both sharing the same RAG pipeline.
+Multi-tenant SaaS platform for AI-powered business assistants. Each business gets a conversational AI assistant that can take real actions: book appointments (functional) and take product orders (planned). The sole customer-facing channel is the **Chat Web App** (at `/chat/{business_slug}` and integrated in the public catalog). Telegram was the original channel but has been deprecated — market validation showed it did not work for the target audience.
 
 **Business types supported**: Services (appointments), Products (orders), Mixed (both).
 
@@ -40,7 +41,7 @@ alembic/versions/  → Database migrations
 ### Multi-tenancy
 Each `Business` has isolated ChromaDB collections, separate bot tokens, and independent catalogs. Pattern: `chroma_db/business_{id}/`, collection names: `products_{id}`, `services_{id}`, `knowledge_{id}`.
 
-### Conversation Pipeline (both Telegram and Web Chat)
+### Conversation Pipeline (Chat Web App)
 ```
 User message → IntentAnalyzer (GPT-4o-mini, ~200ms)
   → RetrievalStrategy (doc_types + k based on intent)
@@ -48,6 +49,8 @@ User message → IntentAnalyzer (GPT-4o-mini, ~200ms)
   → UnifiedConversationWithTools (GPT-4o-mini + OpenAI Tools loop)
   → Response sent to user
 ```
+
+> **Note**: Telegram bot code still exists in the codebase (`app/services/telegram_service.py`, `app/api/endpoints/telegram_webhook.py`, etc.) but is no longer maintained. Do not extend or fix Telegram-specific code. New features are implemented for the web chat pipeline only.
 
 ### OpenAI Tools (deterministic actions via LLM)
 The LLM has access to tools for real actions. Currently implemented for appointments:
@@ -71,9 +74,7 @@ Conversation context stored with 24h TTL. Key pattern: `conversation_context:{ch
 4. **ChromaDB sync**: CRUD on products/services/knowledge → always sync to vector DB via service layer.
 5. **Logging**: `_logger = logging.getLogger(__name__)` everywhere.
 6. **Config**: `app/config.py` uses simple `os.getenv()`, not Pydantic BaseSettings.
-7. **Bot modes**: Webhooks (production, `USE_WEBHOOKS=true`) or long polling (dev). Never mix.
-8. **Telegram webhooks**: Always return HTTP 200 regardless of processing result.
-9. **CSS is mobile-first**: All stylesheets for both PWAs (admin panel and customer-facing catalog/chat) must follow the mobile-first approach. Define base styles for mobile, then use `@media (min-width: ...)` breakpoints to progressively enhance for larger screens. Never use `max-width` media queries as the primary responsive strategy.
+7. **CSS is mobile-first**: All stylesheets for both PWAs (admin panel and customer-facing catalog/chat) must follow the mobile-first approach. Define base styles for mobile, then use `@media (min-width: ...)` breakpoints to progressively enhance for larger screens. Never use `max-width` media queries as the primary responsive strategy.
 
 ## What's Functional vs Planned
 
@@ -81,11 +82,12 @@ Conversation context stored with 24h TTL. Key pattern: `conversation_context:{ch
 - Full appointment booking via conversational AI (intent → tools → DB)
 - Employee/schedule/slot management
 - RAG pipeline (services, employees, knowledge documents, products in ChromaDB)
-- Chat Web App at `/chat/{business_slug}` (same pipeline as Telegram)
+- Chat Web App at `/chat/{business_slug}`
 - Admin panel with auth, dashboard, services, employees, appointments, knowledge
 - Voice messages (Whisper transcription → normal pipeline)
 - Business branding (logo, colors)
-- Manager notifications on new appointments
+- Manager notifications on new appointments (push + Telegram message)
+- Organic end-user adoption confirmed in production (April 2026)
 
 ### Exists partially (models/API, but not in conversational flow):
 - Product model with variants, attributes, tags (in DB + ChromaDB)
@@ -103,3 +105,5 @@ Conversation context stored with 24h TTL. Key pattern: `conversation_context:{ch
 ## Strategic Context
 
 See `docs/executive/Plan_Estrategico_2026.md` for product vision, user flows, and development roadmap. Key point: the platform serves Cuban businesses blocked from WhatsApp Business API. The assistant's value is executing real actions (booking, ordering), not just answering questions.
+
+For current project status and business decisions, refer to the latest date-stamped document in `docs/executive/` (see `docs/executive/README.md`).
