@@ -316,6 +316,55 @@
     {% endif %}
 
     <!-- ══════════════════════════════════════════
+         NOTIFICATION PERMISSION MODAL
+    ══════════════════════════════════════════ -->
+    <div id="notification-modal" class="notification-modal" style="display:none">
+        <div class="notification-modal-overlay" id="notifModalOverlay"></div>
+        <div class="notification-modal-card">
+            <!-- State: ask for permission (default) -->
+            <div id="notifStateAsk">
+                {% if business.logo_small_url %}
+                <img src="{{ business.logo_small_url }}" alt="{{ business_name }}" class="notif-modal-logo">
+                {% endif %}
+                <div class="notif-modal-bell"><i class="fas fa-bell"></i></div>
+                <h3 class="notif-modal-title">Recibe avisos de {{ business_name }}</h3>
+                <ul class="notif-modal-benefits">
+                    <li>🔔 Confirmaciones y cambios de estado de tus citas</li>
+                    <li>📅 Turnos disponibles en la semana</li>
+                    <li>🎁 Ofertas y novedades del negocio</li>
+                </ul>
+                <p class="notif-modal-note">Solo recibirás avisos relevantes de este negocio</p>
+                <button class="notif-modal-btn-primary" id="notifBtnActivate">Activar avisos</button>
+                <button class="notif-modal-btn-secondary" id="notifBtnDismiss">Ahora no</button>
+                <label class="notif-modal-checkbox">
+                    <input type="checkbox" id="notifDontAskCheck"> No volver a preguntar
+                </label>
+            </div>
+            <!-- State: permission blocked (denied) -->
+            <div id="notifStateDenied" style="display:none">
+                <div class="notif-modal-bell notif-modal-bell--denied"><i class="fas fa-bell-slash"></i></div>
+                <h3 class="notif-modal-title">Avisos bloqueados</h3>
+                <p class="notif-modal-denied-text">Para recibir avisos de <strong>{{ business_name }}</strong>, actívalos desde la configuración de tu navegador:</p>
+                <ol class="notif-modal-steps">
+                    <li>Toca el icono del candado <i class="fas fa-lock"></i> en la barra de dirección</li>
+                    <li>Ve a <strong>Permisos del sitio</strong></li>
+                    <li>Cambia <strong>Notificaciones</strong> a <em>Permitir</em></li>
+                </ol>
+                <h3 class="notif-modal-title">Estos son los beneficios que recibirás:</h3>
+                <ul class="notif-modal-benefits">
+                    <li>🔔 Confirmaciones y cambios de estado de tus citas</li>
+                    <li>📅 Turnos disponibles en la semana</li>
+                    <li>🎁 Ofertas y novedades del negocio</li>
+                </ul>
+                <button class="notif-modal-btn-secondary" id="notifBtnDismissDenied">Entendido</button>
+                <label class="notif-modal-checkbox">
+                    <input type="checkbox" id="notifDontAskDeniedCheck"> No volver a mostrar
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
          FOOTER
     ══════════════════════════════════════════ -->
     <footer class="catalog-footer">
@@ -408,9 +457,8 @@
                     return arr;
                 };
 
-                // Request permission and subscribe
-                const permission = await Notification.requestPermission();
-                if (permission !== 'granted') return;
+                // Permission must already be granted before calling this function
+                if (Notification.permission !== 'granted') return;
 
                 subscription = await reg.pushManager.subscribe({
                     userVisibleOnly: true,
@@ -437,12 +485,6 @@
             console.warn('[Catalog] Push setup failed:', err);
         }
     }
-
-    // Request push after user has interacted (not on first load)
-    // Triggered when user opens the chat for the first time
-    window.addEventListener('catalog-chat-opened', () => {
-        setupCustomerPush();
-    });
     </script>
 </body>
 </html>

@@ -4,9 +4,8 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
-| 1 | [0002](docs/specs/0002-notification-permission-modal.md) | Modal personalizado de permisos de notificación | ~1 día |
-| 2 | [0003](docs/specs/0003-og-meta-tags.md) | OG meta tags para preview en WhatsApp | ~30 min |
-| 3 | [0004](docs/specs/0004-platform-admin-dashboard.md) | Dashboard de Platform Admin (visor de chats) | ~2 días |
+| 1 | [0003](docs/specs/0003-og-meta-tags.md) | OG meta tags para preview en WhatsApp | ~30 min |
+| 2 | [0004](docs/specs/0004-platform-admin-dashboard.md) | Dashboard de Platform Admin (visor de chats) | ~2 días |
 
 ## Operaciones pendientes
 
@@ -20,6 +19,7 @@ Cambios implementados localmente que aún no están en el servidor:
 - `app/static/service-worker.js` — badge ícono monocromo Android ([spec 0005](docs/specs/0005-notification-badge-icon.md))
 - `app/static/img/Lab406_icono_96_badge.png` — nuevo asset
 - Cambios de spec 0001 (post-agendamiento, número de cuenta copiable)
+- Cambios de spec [0002](docs/specs/0002-notification-permission-modal.md) — modal personalizado de permisos de notificación
 
 ```bash
 # Desde el VPS
