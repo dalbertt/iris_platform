@@ -126,10 +126,109 @@
     // ==================== INTERFAZ DE USUARIO ====================
     
     /**
-     * Agrega mensajes del bot progresivamente si están separados por ---MSG-BREAK---
+     * Agrega una burbuja con valor copiable (número de cuenta, etc.)
      */
-    function addBotMessagesProgressively(content, timestamp = new Date()) {
-        // Detectar si hay múltiples mensajes separados
+    function addCopyableMessageToUI(text, copyableValue, timestamp = new Date()) {
+        if (!elements.messagesArea) return;
+
+        const messageWrapper = document.createElement('div');
+        messageWrapper.className = 'message-wrapper bot-message';
+
+        const messageBubble = document.createElement('div');
+        messageBubble.className = 'message-bubble';
+
+        const messageContent = document.createElement('div');
+        messageContent.className = 'message-content';
+
+        const messageParagraph = document.createElement('p');
+        messageParagraph.innerHTML = nl2br(escapeHtml(text));
+        messageContent.appendChild(messageParagraph);
+
+        // Contenedor del valor copiable
+        const copyableContainer = document.createElement('div');
+        copyableContainer.className = 'copyable-value-container';
+
+        const valueSpan = document.createElement('span');
+        valueSpan.className = 'copyable-value';
+        valueSpan.textContent = copyableValue;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'copy-btn';
+        copyBtn.title = 'Copiar';
+        copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i>';
+        copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(copyableValue).then(() => {
+                copyBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
+                copyBtn.classList.add('copied');
+                setTimeout(() => {
+                    copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i>';
+                    copyBtn.classList.remove('copied');
+                }, 2000);
+            }).catch(() => {
+                // Fallback para entornos sin clipboard API
+                const textArea = document.createElement('textarea');
+                textArea.value = copyableValue;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                copyBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
+                setTimeout(() => { copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i>'; }, 2000);
+            });
+        });
+
+        copyableContainer.appendChild(valueSpan);
+        copyableContainer.appendChild(copyBtn);
+        messageContent.appendChild(copyableContainer);
+
+        const messageTime = document.createElement('div');
+        messageTime.className = 'message-time';
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = formatTime(timestamp);
+        messageTime.appendChild(timeSpan);
+
+        messageBubble.appendChild(messageContent);
+        messageBubble.appendChild(messageTime);
+        messageWrapper.appendChild(messageBubble);
+        elements.messagesArea.appendChild(messageWrapper);
+
+        setTimeout(() => scrollToBottom(true), 100);
+
+        state.messageHistory.push({
+            content: `${text}\n${copyableValue}`,
+            isBot: true,
+            timestamp: timestamp.toISOString()
+        });
+    }
+
+    /**
+     * Agrega mensajes del bot progresivamente si están separados por ---MSG-BREAK---
+     * o si la respuesta contiene una lista estructurada de mensajes tipados.
+     */
+    function addBotMessagesProgressively(content, timestamp = new Date(), structuredMessages = null) {
+        // Si hay mensajes estructurados (lista de dicts con type, content, copyable_value)
+        if (structuredMessages && structuredMessages.length > 0) {
+            let cumulativeDelay = 0;
+            structuredMessages.forEach((msg, index) => {
+                const delay = index === 0 ? 0 : Math.round((msg.delay_seconds || 0.9) * 1000);
+                cumulativeDelay += delay;
+                setTimeout(() => {
+                    if (msg.type === 'copyable') {
+                        addCopyableMessageToUI(msg.content || '', msg.copyable_value || '', timestamp);
+                    } else {
+                        addMessageToUI(msg.content || '', true, timestamp);
+                    }
+                    if (index === structuredMessages.length - 1) {
+                        hideTypingIndicator();
+                    }
+                }, cumulativeDelay);
+            });
+            return;
+        }
+
+        // Fallback: dividir por separador de texto plano
         const separator = '\n\n---MSG-BREAK---\n\n';
         
         if (!content.includes(separator)) {
@@ -355,7 +454,7 @@
             await new Promise(resolve => setTimeout(resolve, config.typingDelay));
 
             // Agregar respuesta del bot (con soporte para múltiples mensajes)
-            addBotMessagesProgressively(response.response, new Date(response.timestamp));
+            addBotMessagesProgressively(response.response, new Date(response.timestamp), response.messages || null);
 
         } catch (error) {
             console.error('[Chat] Error al procesar mensaje:', error);
@@ -489,16 +588,27 @@
                     
                     // Restaurar mensajes del historial
                     const separator = '\n\n---MSG-BREAK---\n\n';
+                    const copyablePattern = /^([\s\S]*)\[COPY:([^\]]+)\]$/;
                     data.messages.forEach(msg => {
                         const isBot = msg.role === 'assistant';
                         if (isBot && msg.content.includes(separator)) {
-                            // Si el mensaje del bot tiene múltiples partes, renderizar progresivamente
+                            // Si el mensaje del bot tiene múltiples partes, renderizar cada una
                             const messageParts = msg.content.split(separator).map(part => part.trim()).filter(part => part);
                             messageParts.forEach(part => {
-                                addMessageToUI(part, isBot, new Date(msg.timestamp));
+                                const copyMatch = part.match(copyablePattern);
+                                if (copyMatch) {
+                                    addCopyableMessageToUI(copyMatch[1].trim(), copyMatch[2], new Date(msg.timestamp));
+                                } else {
+                                    addMessageToUI(part, isBot, new Date(msg.timestamp));
+                                }
                             });
                         } else {
-                            addMessageToUI(msg.content, isBot, new Date(msg.timestamp));
+                            const copyMatch = msg.content.match(copyablePattern);
+                            if (isBot && copyMatch) {
+                                addCopyableMessageToUI(copyMatch[1].trim(), copyMatch[2], new Date(msg.timestamp));
+                            } else {
+                                addMessageToUI(msg.content, isBot, new Date(msg.timestamp));
+                            }
                         }
                     });
                 }

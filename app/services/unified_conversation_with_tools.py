@@ -196,7 +196,7 @@ class UnifiedConversationWithTools:
                 business_id=business_id,
                 db=db
             )
-            _logger.info(f"System Prompt {system_prompt}")
+            # _logger.info(f"System Prompt {system_prompt}")
             # Construir mensajes para OpenAI
             messages = [
                 {"role": "system", "content": system_prompt},
@@ -298,20 +298,31 @@ class UnifiedConversationWithTools:
                         
                         # Ejecutar el tool
                         tool_result_json = tools_service.execute_tool(tool_name, tool_args)
-                        
-                        # Registrar ejecución
+                        tool_result = json.loads(tool_result_json)
+
+                        # Registrar ejecución (con resultado completo para inyección posterior)
                         tools_executed.append({
                             "tool_name": tool_name,
                             "arguments": tool_args,
-                            "result": json.loads(tool_result_json),
+                            "result": tool_result,
                             "iteration": iteration
                         })
-                        
-                        # Agregar resultado al contexto
+
+                        # Para create_appointment: excluir post_booking_message y
+                        # payment_account_number del contexto que ve el LLM, para que
+                        # no los repita en su respuesta (se inyectan como burbujas separadas)
+                        if tool_name == "create_appointment":
+                            llm_result = {k: v for k, v in tool_result.items()
+                                          if k not in ("post_booking_message", "payment_account_number")}
+                            llm_content = json.dumps(llm_result, ensure_ascii=False, default=str)
+                        else:
+                            llm_content = tool_result_json
+
+                        # Agregar resultado al contexto del LLM
                         messages.append({
                             "role": "tool",
                             "tool_call_id": tool_call.id,
-                            "content": tool_result_json
+                            "content": llm_content
                         })
                     
                     # Continuar el loop para que el modelo procese los resultados
@@ -324,7 +335,29 @@ class UnifiedConversationWithTools:
                 
                 # Dividir respuesta por ---BREAK--- para mensajes conversacionales
                 split_messages = self._split_conversational_messages(final_response)
-                
+
+                # Inyectar mensajes post-agendamiento si create_appointment tuvo éxito
+                last_appointment = next(
+                    (t for t in reversed(tools_executed)
+                     if t["tool_name"] == "create_appointment" and t["result"].get("success")),
+                    None
+                )
+                if last_appointment:
+                    result = last_appointment["result"]
+                    if result.get("post_booking_message"):
+                        split_messages.append({
+                            "content": result["post_booking_message"],
+                            "type": "text",
+                            "delay_seconds": 1.0
+                        })
+                    if result.get("payment_account_number"):
+                        split_messages.append({
+                            "content": "💳 Número de cuenta para transferencia:",
+                            "copyable_value": result["payment_account_number"],
+                            "type": "copyable",
+                            "delay_seconds": 0.8
+                        })
+
                 return {
                     "customer_analysis": customer_analysis,
                     "messages": split_messages,  # Ahora puede contener múltiples mensajes
@@ -508,8 +541,8 @@ class UnifiedConversationWithTools:
             tools_section = """Tienes acceso a 3 herramientas para consultar/agendar citas:
 
 1. check_availability: Verifica si un horario específico está libre
-   - Úsala SIEMPRE antes de confirmar una cita
-   - Si retorna available=false, NO confirmes la cita
+   - Úsala SIEMPRE antes de agendar una cita
+   - Si retorna available=false, NO agendes la cita
 
 2. get_available_slots: Obtiene TODOS los horarios disponibles para una fecha
    - Úsala cuando check_availability retorne false
@@ -520,7 +553,7 @@ class UnifiedConversationWithTools:
    - SOLO úsala si el cliente confirmó explícitamente ("sí", "dale", "perfecto")
 
 REGLA CRÍTICA:
-NUNCA confirmes una cita sin ejecutar check_availability primero.
+NUNCA agendes una cita sin ejecutar check_availability primero.
 NO inventes disponibilidad. Usa los datos REALES de las herramientas."""
         elif is_products:
             tools_section = """Tienes acceso a 2 herramientas para gestionar pedidos:
@@ -565,7 +598,7 @@ PARA PEDIDOS:
    - Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
 
 REGLA CRÍTICA:
-NUNCA confirmes citas sin check_availability. NUNCA inventes precios sin search_products.
+NUNCA agendes citas sin check_availability. NUNCA inventes precios sin search_products.
 Identifica primero si el cliente quiere una CITA o un PEDIDO y usa las herramientas correspondientes."""
 
         policies_note = (
@@ -836,7 +869,7 @@ Vedado (500 CUP), Playa (600 CUP), Centro Habana (400 CUP). ¿Te interesa alguno
 ✅ Después de check_availability (disponible):
 "¡Perfecto! Ese horario está disponible con María.
 ---BREAK---
-Para confirmar la cita necesito tu nombre completo y número de teléfono. ¿Me los compartes?"
+Para agendar la cita necesito tu nombre completo y número de teléfono. ¿Me los compartes?"
 
 ✅ Después de get_available_slots (muchos resultados):
 "Dale, déjame revisar toda la disponibilidad de la semana...
@@ -858,8 +891,8 @@ Encontré estas opciones en el catálogo:
 ---BREAK---
 ¿Te interesa alguno? Puedo darte más información sobre precios y disponibilidad."
 
-✅ Después de create_appointment (confirmación exitosa):
-"¡Listo! Tu cita está confirmada.
+✅ Después de create_appointment (agendamiento exitoso):
+"¡Listo! Tu cita está agendada y queda pendiente de confirmación por el negocio.
 ---BREAK---
 Resumen:
 📅 [Fecha y hora]
@@ -868,7 +901,12 @@ Resumen:
 📱 [Tu teléfono]
 
 ---BREAK---
-Te esperamos! Si necesitas cambiar algo, solo avísame."
+Te avisaremos cuando sea confirmada. Si necesitas cambiar algo, solo avísame."
+
+REGLA CRÍTICA sobre citas:
+• Después de create_appointment, la cita está PENDIENTE (no confirmada)
+• NUNCA uses las palabras "confirmada" o "confirmado" al hablar del estado de la cita
+• Usa siempre: "agendada", "registrada", "pendiente de confirmación por el negocio"
 
 REGLAS IMPORTANTES:
 • NO uses ---BREAK--- en respuestas cortas (1-2 líneas) - es innecesario

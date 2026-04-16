@@ -1,5 +1,7 @@
 # 0001 — Mensaje post-agendamiento configurable
 
+**Estado:** Completado — 16 de abril de 2026
+
 ## Contexto
 
 Actualmente cuando se crea una cita, el sistema envía un mensaje que dice **"CITA CONFIRMADA"** tanto al cliente como al manager. En realidad la cita queda en estado `PENDIENTE` — el negocio la confirma manualmente después de recibir un adelanto por transferencia bancaria. Esto confunde a los clientes.
