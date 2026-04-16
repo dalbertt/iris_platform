@@ -69,6 +69,10 @@ class Business(Base):
     default_currency = Column(Enum(Currency), nullable=False, default=Currency.USD)  # Moneda preferida para mostrar totales
     exchange_rate_cup_per_usd = Column(Numeric(10, 2), nullable=False, default=120.00)  # Tasa de cambio CUP/USD
     exchange_rate_updated_at = Column(DateTime(timezone=True), server_default=func.now())  # Timestamp última actualización de tasa
+
+    # Configuración de citas
+    post_booking_message = Column(Text, nullable=True)  # Mensaje adicional post-agendamiento (instrucciones de pago, etc.)
+    payment_account_number = Column(String(50), nullable=True)  # Número de cuenta para pagos (Transfermóvil/EnZona)
     
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now())

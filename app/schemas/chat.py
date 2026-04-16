@@ -4,7 +4,7 @@ Validación de datos para endpoints del chat web
 """
 
 from datetime import datetime
-from typing import Optional, List
+from typing import Any, Dict, Optional, List
 from pydantic import BaseModel, Field, validator
 from enum import Enum
 
@@ -44,6 +44,7 @@ class ChatMessageResponse(BaseModel):
     timestamp: datetime = Field(..., description="Timestamp de la respuesta")
     message_id: str = Field(..., description="ID único del mensaje")
     conversation_ended: bool = Field(default=False, description="Indica si la conversación ha terminado")
+    messages: Optional[List[Dict[str, Any]]] = Field(None, description="Lista estructurada de mensajes (para renderizado tipado en el frontend)")
 
 
 class ChatHistoryResponse(BaseModel):

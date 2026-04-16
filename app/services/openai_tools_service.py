@@ -46,8 +46,8 @@ CUÁNDO USAR:
 - Cliente menciona fecha/hora específica: "quiero cita el martes a las 3pm"
 - Cliente pregunta si un horario está libre: "¿está disponible mañana a las 10?"
 
-IMPORTANTE: SIEMPRE usa esta herramienta ANTES de confirmar cualquier cita.
-NO confirmes citas basándote en "razonamiento", usa los datos reales de esta herramienta.""",
+IMPORTANTE: SIEMPRE usa esta herramienta ANTES de agendar cualquier cita.
+NO registres citas basándote en "razonamiento", usa los datos reales de esta herramienta.""",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -120,12 +120,12 @@ Esta herramienta retorna la lista completa de horarios libres con el profesional
         "type": "function",
         "function": {
             "name": "create_appointment",
-            "description": """Crea una cita confirmada en el sistema.
+            "description": """Registra una cita en el sistema (queda en estado PENDIENTE — el negocio la confirmará o cancelará manualmente).
 
 REGLAS CRÍTICAS:
 1. SOLO usa esta herramienta DESPUÉS de:
    - check_availability retornó available=true
-   - El cliente confirmó EXPLÍCITAMENTE (ej: "sí", "dale", "perfecto", "confirma")
+   - El cliente confirmó EXPLÍCITAMENTE que quiere agendar (ej: "sí", "dale", "perfecto")
    
 2. NO uses esta herramienta si:
    - El cliente solo pregunta ("¿puedo?", "¿hay espacio?")
@@ -134,7 +134,8 @@ REGLAS CRÍTICAS:
 
 3. Si falta información (nombre/teléfono), PREGUNTA antes de ejecutar.
 
-Esta herramienta crea el registro en la base de datos y es IRREVERSIBLE.""",
+Esta herramienta crea el registro en la base de datos y es IRREVERSIBLE.
+IMPORTANTE: La cita queda PENDIENTE. NO le digas al cliente que está "confirmada" — dile que está "agendada" y que el negocio la confirmará.""",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -698,7 +699,7 @@ class OpenAIToolsService:
         employee_name: Optional[str] = None
     ) -> Dict:
         """
-        Crea una cita confirmada en el sistema
+        Registra una cita en el sistema (estado: pendiente de confirmación por el negocio)
         
         IMPORTANTE: Esta herramienta hace un INSERT real en la base de datos.
         Solo debe ejecutarse cuando:
@@ -808,12 +809,15 @@ class OpenAIToolsService:
             
             # 7. Generar código de confirmación
             confirmation_code = f"CONF-{appointment.id:06d}"
+
+            # 8. Leer campos de post-agendamiento del negocio
+            business = self.db.query(Business).filter(Business.id == self.business_id).first()
             
             return {
                 "success": True,
                 "appointment_id": appointment.id,
                 "confirmation_code": confirmation_code,
-                "message": f"¡Cita confirmada! Código: {confirmation_code}",
+                "message": f"¡Cita agendada! Código: {confirmation_code}",
                 "details": {
                     "client_name": client_name,
                     "service": service.name,
@@ -821,8 +825,10 @@ class OpenAIToolsService:
                     "time": time,
                     "employee": verification.get("employee", "Asignado automáticamente"),
                     "duration_minutes": service.duration_minutes,
-                    "status": "confirmed"
-                }
+                    "status": "pending"
+                },
+                "post_booking_message": business.post_booking_message if business else None,
+                "payment_account_number": business.payment_account_number if business else None,
             }
             
         except ValueError as e:

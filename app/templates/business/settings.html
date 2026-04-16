@@ -801,6 +801,35 @@ input:focus + .toggle-slider {
                             >{{ business.welcome_message or '¡Bienvenido! ¿En qué puedo ayudarte?' }}</textarea>
                             <span class="form-hint">Este mensaje se mostrará cuando un usuario inicie una conversación con tu bot.</span>
                         </div>
+
+                        <div class="form-group">
+                            <label for="post_booking_message">
+                                Mensaje Post-Agendamiento
+                            </label>
+                            <textarea 
+                                id="post_booking_message" 
+                                name="post_booking_message" 
+                                class="form-control"
+                                rows="3"
+                                placeholder="Ej: Tu cita está pendiente de confirmación. Realiza una transferencia del 50% del valor del servicio para asegurar tu turno."
+                            >{{ business.post_booking_message or '' }}</textarea>
+                            <span class="form-hint">Mensaje adicional enviado al cliente tras agendar una cita. Úsalo para instrucciones de pago u otros pasos requeridos. Déjalo vacío si no aplica.</span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="payment_account_number">
+                                Número de Cuenta para Pagos
+                            </label>
+                            <input 
+                                type="text" 
+                                id="payment_account_number" 
+                                name="payment_account_number" 
+                                class="form-control"
+                                placeholder="Ej: 9225 1234 5678 9012"
+                                value="{{ business.payment_account_number or '' }}"
+                            >
+                            <span class="form-hint">Se mostrará como burbuja copiable después del mensaje post-agendamiento. El cliente puede copiarlo con un clic para pegar en Transfermóvil/EnZona.</span>
+                        </div>
                     </div>
 
                     <div class="actions-container">
@@ -1166,10 +1195,14 @@ document.getElementById('formChatbot').addEventListener('submit', async (e) => {
     
     const formData = new FormData(e.target);
     const welcomeMsg = formData.get('welcome_message');
+    const postBookingMsg = formData.get('post_booking_message');
+    const paymentAccount = formData.get('payment_account_number');
     
     const data = {
         chatbot_enabled: document.getElementById('chatbot_enabled').checked,
         welcome_message: welcomeMsg && welcomeMsg.trim() !== '' ? welcomeMsg : '¡Bienvenido! ¿En qué puedo ayudarte?',
+        post_booking_message: postBookingMsg && postBookingMsg.trim() !== '' ? postBookingMsg.trim() : null,
+        payment_account_number: paymentAccount && paymentAccount.trim() !== '' ? paymentAccount.trim() : null,
     };
     
     await submitForm('formChatbot', '/api/v1/businesses/{{ business_id }}', data);

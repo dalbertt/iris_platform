@@ -59,6 +59,9 @@ class BusinessUpdate(BaseModel):
     # Currency configuration
     default_currency: Optional[Currency] = None
     exchange_rate_cup_per_usd: Optional[Decimal] = Field(None, gt=0, description="Tasa de cambio CUP/USD")
+    # Appointment configuration
+    post_booking_message: Optional[str] = None
+    payment_account_number: Optional[str] = None
     
     class Config:
         use_enum_values = True
@@ -96,6 +99,9 @@ class BusinessInDB(BaseModel):
     default_currency: Currency
     exchange_rate_cup_per_usd: Decimal
     exchange_rate_updated_at: Optional[datetime] = None
+    # Appointment configuration
+    post_booking_message: Optional[str] = None
+    payment_account_number: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     

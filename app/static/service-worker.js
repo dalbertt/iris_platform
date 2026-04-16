@@ -7,7 +7,7 @@
  * No offline caching - not needed for MVP.
  */
 
-const SW_VERSION = "1.1.0";
+const SW_VERSION = "1.2.0";
 
 // ============================================================================
 // Install / Activate (minimal - no caching)

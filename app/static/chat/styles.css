@@ -257,6 +257,56 @@ body {
     margin-top: var(--spacing-xs);
 }
 
+/* ===== COPYABLE VALUE ===== */
+.copyable-value-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    background-color: rgba(0, 0, 0, 0.06);
+    border-radius: 8px;
+    /* border-left: 3px solid var(--primary-color, #5c6bc0); */
+}
+
+.copyable-value {
+    flex: 1;
+    font-family: monospace;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--text-primary);
+    word-break: break-all;
+}
+
+.copy-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 18px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: background-color 0.2s;
+    line-height: 1;
+    color: var(--text-secondary, #666);
+}
+
+.copy-btn i {
+    color: inherit;
+}
+
+.copy-btn.copied {
+    color: var(--success-color, #4caf50);
+}
+
+.copy-btn:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+.copy-btn.copied {
+    cursor: default;
+}
+
 /* ===== INPUT ÁREA ===== */
 .chat-input-container {
     position: fixed;

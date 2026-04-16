@@ -309,8 +309,14 @@ async def send_chat_message(
             }]
         
         # Combinar mensajes múltiples con separador visual
+        # Aplicar markdown stripping a cada mensaje (el frontend usa msg.content directamente)
+        for msg in messages_to_send:
+            if isinstance(msg, dict) and msg.get("content"):
+                msg["content"] = markdown_to_plain_text(msg["content"])
+
         message_contents = [
-            msg.get("content", "")
+            # Para mensajes copiables, embeber el valor con marcador para persistencia en historial
+            f"{msg['content']}[COPY:{msg['copyable_value']}]" if msg.get("type") == "copyable" and msg.get("copyable_value") else msg.get("content", "")
             for msg in messages_to_send
             if isinstance(msg, dict) and msg.get("content")
         ]
@@ -365,7 +371,8 @@ async def send_chat_message(
             response=plain_response,
             timestamp=havana_time,
             message_id=message_id,
-            conversation_ended=False
+            conversation_ended=False,
+            messages=messages_to_send
         )
         
     except HTTPException:
