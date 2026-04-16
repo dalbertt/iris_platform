@@ -87,7 +87,7 @@ class IntentAnalyzer:
             # Construir prompt de análisis
             prompt = self._build_analysis_prompt(user_message, context_formatted)
             
-            _logger.info(f"[IntentAnalyzer] Analizando mensaje: '{user_message[:50]}...'")
+            _logger.info(f"[IntentAnalyzer] [User] Analizando mensaje: '{user_message}'")
             
             # Llamada al LLM
             response = await self.llm.ainvoke([HumanMessage(content=prompt)])

@@ -313,6 +313,7 @@ async def send_chat_message(
         for msg in messages_to_send:
             if isinstance(msg, dict) and msg.get("content"):
                 msg["content"] = markdown_to_plain_text(msg["content"])
+                _logger.info(f"[WebChat] [Assistant] Mensaje procesado: {msg['content']}")
 
         message_contents = [
             # Para mensajes copiables, embeber el valor con marcador para persistencia en historial
