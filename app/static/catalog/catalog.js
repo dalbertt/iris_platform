@@ -299,6 +299,74 @@
 
 
     // ══════════════════════════════════════════
+    // NOTIFICATION PERMISSION MODAL
+    // ══════════════════════════════════════════
+
+    /**
+     * Shows a custom modal before the native browser permission prompt.
+     * Handles all three Notification.permission states: granted, default, denied.
+     */
+    function setupNotificationModal() {
+        if (!('Notification' in window)) return;
+
+        const dismissKey = `notif_dismissed_${config.businessId}`;
+        const modal = document.getElementById('notification-modal');
+        if (!modal) return;
+
+        const permission = Notification.permission;
+
+        // Already granted: subscribe silently, no modal needed
+        if (permission === 'granted') {
+            if (typeof window.setupCustomerPush === 'function') {
+                window.setupCustomerPush();
+            }
+            return;
+        }
+
+        // User previously chose "don't ask again"
+        if (localStorage.getItem(dismissKey)) return;
+
+        const overlay = document.getElementById('notifModalOverlay');
+
+        if (permission === 'denied') {
+            // Show instructions to unblock
+            document.getElementById('notifStateAsk').style.display = 'none';
+            document.getElementById('notifStateDenied').style.display = 'block';
+            setTimeout(() => { modal.style.display = 'flex'; }, 2500);
+
+            document.getElementById('notifBtnDismissDenied').addEventListener('click', () => {
+                if (document.getElementById('notifDontAskDeniedCheck').checked) {
+                    localStorage.setItem(dismissKey, '1');
+                }
+                modal.style.display = 'none';
+            });
+            if (overlay) overlay.addEventListener('click', () => { modal.style.display = 'none'; });
+            return;
+        }
+
+        // Default: show ask modal after a short delay
+        setTimeout(() => { modal.style.display = 'flex'; }, 2500);
+
+        document.getElementById('notifBtnActivate').addEventListener('click', async () => {
+            modal.style.display = 'none';
+            const result = await Notification.requestPermission();
+            if (result === 'granted' && typeof window.setupCustomerPush === 'function') {
+                window.setupCustomerPush();
+            }
+        });
+
+        document.getElementById('notifBtnDismiss').addEventListener('click', () => {
+            if (document.getElementById('notifDontAskCheck').checked) {
+                localStorage.setItem(dismissKey, '1');
+            }
+            modal.style.display = 'none';
+        });
+
+        if (overlay) overlay.addEventListener('click', () => { modal.style.display = 'none'; });
+    }
+
+
+    // ══════════════════════════════════════════
     // INICIALIZACIÓN
     // ══════════════════════════════════════════
 
@@ -308,6 +376,7 @@
         setupFilters();
         setupChatPanel();
         setupCardActions();
+        setupNotificationModal();
 
         // Aplicar filtro inicial (mostrar todo)
         applyFilter('all', 'all');

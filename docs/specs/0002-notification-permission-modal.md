@@ -1,5 +1,7 @@
 # 0002 — Modal personalizado de permisos de notificación
 
+**Estado**: Completado - 16 de abril de 2026
+
 ## Contexto
 
 Actualmente el permiso de notificaciones se solicita con el prompt nativo del navegador ("Este sitio quiere enviarte notificaciones") cuando el usuario abre el chat por primera vez. La mayoría de usuarios bloquean este prompt por instinto — parece spam. Una vez bloqueado, el navegador no vuelve a preguntar.
