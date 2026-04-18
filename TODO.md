@@ -4,7 +4,7 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
-| 1 | [0003](docs/specs/0003-og-meta-tags.md) | OG meta tags para preview en WhatsApp | ~30 min |
+| 1 | [0006](docs/specs/0006-simplified-business-assets.md) | Simplificación de assets + auto-generación + OG tags | ~3 horas |
 | 2 | [0004](docs/specs/0004-platform-admin-dashboard.md) | Dashboard de Platform Admin (visor de chats) | ~2 días |
 
 ## Operaciones pendientes
@@ -15,6 +15,8 @@
 ## Pendiente de deploy a producción
 
 Cambios implementados localmente que aún no están en el servidor:
+
+-
 
 ```bash
 # Desde el VPS
