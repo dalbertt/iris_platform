@@ -22,6 +22,14 @@ Title_With_Underscores.md
 |-----------|-------|-----------|
 | [2026-04-06-state-of-project.md](2026-04-06-state-of-project.md) | 6 abr 2026 | Análisis de adopción, estrategia de canal, priorización de features |
 | [2026-04-12-state-of-project.md](2026-04-12-state-of-project.md) | 12 abr 2026 | Validación orgánica confirmada — 6 citas agendadas en producción |
+| [2026-04-19-state-of-project.md](2026-04-19-state-of-project.md) | 19 abr 2026 | Caso cliente RosmeLash — contexto y propuesta de valor |
+
+### Propuestas comerciales (cronológico)
+
+| Documento | Fecha | Contenido |
+|-----------|-------|-----------|
+| [2026-04-19-propuesta-rosmelash.md](2026-04-19-propuesta-rosmelash.md) | 19 abr 2026 | Análisis interno: integración RosmeLash a Iris Platform |
+| [2026-04-19-propuesta-formal-rosmelash.md](2026-04-19-propuesta-formal-rosmelash.md) | 19 abr 2026 | Propuesta formal para RosmeLash — Fase 1 inventario, $15/mes |
 
 ### Estrategia y pricing (cronológico)
 
@@ -35,7 +43,6 @@ Title_With_Underscores.md
 |-----------|-----------|
 | [Plan_Estrategico_2026.md](Plan_Estrategico_2026.md) | Visión del producto, mercado cubano, user flows, roadmap general |
 | [Planificacion_Febrero_2026.md](Planificacion_Febrero_2026.md) | Decisiones de arquitectura de plataforma (web mgmt + web chat + PWA) |
-| [GUIA_COMERCIAL_VENTAS.md](GUIA_COMERCIAL_VENTAS.md) | Elevator pitch, análisis de dolor del cliente, argumentario de ventas |
 | [Guia_Visual_Lab406.md](Guia_Visual_Lab406.md) | Identidad visual: colores, tipografías del proyecto |
 | [FASE5_RESUMEN_EJECUTIVO.md](FASE5_RESUMEN_EJECUTIVO.md) | Resumen de Fase 5 (multi-empleados + integración chatbot) |
 | [pruebas-prelanzamiento/](pruebas-prelanzamiento/) | Feedback de clientes piloto durante fase de pruebas |
