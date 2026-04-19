@@ -44,3 +44,4 @@ Specs should be concise and implementation-oriented. No boilerplate, no edge cas
 | [0004](0004-platform-admin-dashboard.md) | Dashboard de Platform Admin | Pendiente |
 | [0005](0005-notification-badge-icon.md) | Ícono monocromo para notificaciones Android | Completado |
 | [0006](0006-simplified-business-assets.md) | Simplificación de assets + auto-generación + OG tags | Completado |
+| [0007](0007-inventory-management.md) | Gestión de inventario (stock tracking) | Pendiente |
