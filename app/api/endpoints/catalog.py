@@ -54,11 +54,20 @@ async def catalog_manifest(
     if not business:
         raise HTTPException(status_code=404, detail="Not found")
 
-    icon_url = (
-        business.logo_small_url
-        or business.logo_url
-        or "/static/img/Lab406_icono_192.png"
-    )
+    icon_url = business.logo_url or "/static/img/Lab406_icono_192.png"
+
+    # Derivar URLs de variantes desde el logo_url (naming convention: logo_main_{id}.png)
+    base = f"/uploads/business_{business.id}"
+    logo_filename = icon_url.rsplit("/", 1)[-1] if "/" in icon_url else icon_url
+    # Formato generado: logo_main_{unique_id}.png → variantes: logo_pwa192_{id}.png, logo_pwa512_{id}.png
+    unique_id = logo_filename.replace("logo_main_", "").replace(".png", "") if logo_filename.startswith("logo_main_") else None
+
+    if unique_id:
+        icon_192 = f"{base}/logo_pwa192_{unique_id}.png"
+        icon_512 = f"{base}/logo_pwa512_{unique_id}.png"
+    else:
+        icon_192 = icon_url
+        icon_512 = icon_url
 
     manifest = {
         "name": business.name,
@@ -72,24 +81,9 @@ async def catalog_manifest(
         "theme_color": "#25D366",
         "lang": "es",
         "icons": [
-            {
-                "src": icon_url,
-                "sizes": "192x192",
-                "type": "image/png",
-                "purpose": "any"
-            },
-            {
-                "src": icon_url,
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "any"
-            },
-            {
-                "src": icon_url,
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "maskable"
-            }
+            {"src": icon_192, "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": icon_512, "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": icon_512, "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
         "categories": ["shopping", "business"]
     }
@@ -180,6 +174,14 @@ async def public_catalog(
                     service_categories.append(cat)
                     seen.add(cat)
 
+        # OG image: cover (banner) del negocio, fallback a imagen por defecto de la plataforma
+        # El logo se omite como fallback porque no tiene las proporciones correctas (1200x630)
+        og_image_url = business.banner_image_url
+        if og_image_url and not og_image_url.startswith("http"):
+            og_image_url = str(request.base_url).rstrip("/") + og_image_url
+        if not og_image_url:
+            og_image_url = str(request.base_url).rstrip("/") + "/static/img/og-default-cover.png"
+
         context = {
             "request": request,
             "business": business,
@@ -193,6 +195,7 @@ async def public_catalog(
             "product_categories": sorted(product_categories),
             "service_categories": sorted(service_categories),
             "chatbot_enabled": business.chatbot_enabled,
+            "og_image_url": og_image_url,
         }
 
         _logger.info(

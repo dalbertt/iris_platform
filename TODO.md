@@ -4,7 +4,6 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
-| 1 | [0006](docs/specs/0006-simplified-business-assets.md) | Simplificación de assets + auto-generación + OG tags | ~3 horas |
 | 2 | [0004](docs/specs/0004-platform-admin-dashboard.md) | Dashboard de Platform Admin (visor de chats) | ~2 días |
 
 ## Operaciones pendientes

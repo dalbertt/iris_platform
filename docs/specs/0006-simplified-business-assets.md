@@ -1,5 +1,7 @@
 # 0006 — Simplificación de assets de negocio + auto-generación
 
+**Estado**: Completado - 18 de abril de 2026
+
 ## Contexto
 
 Actualmente el sistema de branding requiere que el dueño del negocio suba 4 imágenes por separado: logo (512×512), logo pequeño (64×64), banner (1920×400) y favicon (32×32). En la práctica, los negocios solo suben el logo principal y dejan el resto vacío. Esto causa que favicons, PWA icons y notificaciones push usen fallbacks genéricos de Lab406.
@@ -187,7 +189,7 @@ En `public_catalog()`, agregar `og_image_url` al contexto:
 ```python
 og_image_url = business.banner_image_url  # ahora es la imagen de portada 1200×630
 if not og_image_url:
-    og_image_url = business.logo_url  # fallback al logo
+    og_image_url = "/static/img/og-default-cover.png"  # fallback al cover de Iris
 if og_image_url and not og_image_url.startswith("http"):
     og_image_url = str(request.base_url).rstrip("/") + og_image_url
 ```

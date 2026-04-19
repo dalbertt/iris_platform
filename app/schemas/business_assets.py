@@ -11,7 +11,7 @@ class AssetUploadResponse(BaseModel):
     """Respuesta tras subir un asset exitosamente"""
     success: bool
     message: str
-    asset_type: Literal["logo", "logo_small", "banner", "favicon"]
+    asset_type: Literal["logo", "logo_small", "cover", "favicon"]
     url: str
     thumbnail_url: Optional[str] = None
     file_size: int  # bytes
