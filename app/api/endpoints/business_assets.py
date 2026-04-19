@@ -3,11 +3,9 @@ Endpoints para gestión de assets de negocio (logos, banners, etc.)
 Fase 3: Sistema de Imágenes - UI Redesign
 
 Endpoints:
-- POST /businesses/{business_id}/assets/logo - Subir logo principal
-- POST /businesses/{business_id}/assets/logo-small - Subir logo pequeño
-- POST /businesses/{business_id}/assets/banner - Subir banner
-- POST /businesses/{business_id}/assets/favicon - Subir favicon
-- DELETE /businesses/{business_id}/assets/{asset_type} - Eliminar asset
+- POST /businesses/{business_id}/assets/logo - Subir logo (genera variantes automáticamente)
+- POST /businesses/{business_id}/assets/cover - Subir imagen de portada (≥1200x630)
+- DELETE /businesses/{business_id}/assets/{asset_type} - Eliminar asset (logo, cover)
 - GET /businesses/{business_id}/assets - Obtener todos los assets
 - PATCH /businesses/{business_id}/branding - Actualizar colores de marca
 """
@@ -53,149 +51,75 @@ async def upload_logo(
     db: Session = Depends(get_database)
 ):
     """
-    Subir logo principal del negocio (512x512px recomendado)
-    
-    - **file**: Archivo de imagen (JPG, PNG, WebP, GIF)
-    - Tamaño máximo: 5MB
-    - Se redimensiona automáticamente si es muy grande
-    - Se genera thumbnail de 128x128px
+    Subir logo del negocio (cuadrado, ≤10MB).
+
+    Genera automáticamente todas las variantes: favicon, PWA icons (192, 512),
+    Apple touch icon (180), logo pequeño (128) y favicon .ico multi-resolución.
     """
     business = _get_business_or_404(db, business_id)
-    
-    # Eliminar logo anterior si existe
+
+    # Eliminar variantes del logo anterior si existen
     if business.logo_url:
         try:
-            AssetStorageService.delete_asset(business_id, business.logo_url)
+            AssetStorageService.delete_logo_variants(business_id, business.logo_url)
         except Exception as e:
-            _logger.warning(f"No se pudo eliminar logo anterior: {str(e)}")
-    
-    # Guardar nuevo logo
-    result = await AssetStorageService.save_asset(business_id, file, "logo")
-    
-    # Actualizar base de datos
-    business.logo_url = result["url"]
+            _logger.warning(f"No se pudieron eliminar variantes de logo anterior: {str(e)}")
+
+    # Generar logo y todas sus variantes
+    urls = await AssetStorageService.generate_logo_with_variants(business_id, file)
+
+    # Actualizar campos derivados en la base de datos
+    business.logo_url = urls["logo"]
+    business.logo_small_url = urls["small"]
+    business.favicon_url = urls["favicon"]
     db.commit()
-    
+
     return AssetUploadResponse(
         success=True,
-        message="Logo subido exitosamente",
+        message="Logo subido exitosamente. Variantes generadas automáticamente.",
         asset_type="logo",
-        url=result["url"],
-        thumbnail_url=result["thumbnail_url"],
-        file_size=result["file_size"],
-        dimensions=result["dimensions"]
+        url=urls["logo"],
+        thumbnail_url=urls["small"],
+        file_size=0,
+        dimensions={"width": 512, "height": 512}
     )
 
 
 @router.post(
-    "/{business_id}/assets/logo-small",
+    "/{business_id}/assets/cover",
     response_model=AssetUploadResponse,
     status_code=status.HTTP_201_CREATED
 )
-async def upload_logo_small(
+async def upload_cover(
     business_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_database)
 ):
     """
-    Subir logo pequeño del negocio (64x64px recomendado)
-    Para uso en favicon y espacios reducidos
+    Subir imagen de portada del negocio (mínimo 1200x630px, horizontal).
+
+    Se usa como header del catálogo público y como og:image en redes sociales / WhatsApp.
     """
     business = _get_business_or_404(db, business_id)
-    
-    if business.logo_small_url:
-        try:
-            AssetStorageService.delete_asset(business_id, business.logo_small_url)
-        except Exception as e:
-            _logger.warning(f"No se pudo eliminar logo pequeño anterior: {str(e)}")
-    
-    result = await AssetStorageService.save_asset(business_id, file, "logo_small")
-    
-    business.logo_small_url = result["url"]
-    db.commit()
-    
-    return AssetUploadResponse(
-        success=True,
-        message="Logo pequeño subido exitosamente",
-        asset_type="logo_small",
-        url=result["url"],
-        thumbnail_url=result["thumbnail_url"],
-        file_size=result["file_size"],
-        dimensions=result["dimensions"]
-    )
 
-
-@router.post(
-    "/{business_id}/assets/banner",
-    response_model=AssetUploadResponse,
-    status_code=status.HTTP_201_CREATED
-)
-async def upload_banner(
-    business_id: int,
-    file: UploadFile = File(...),
-    db: Session = Depends(get_database)
-):
-    """
-    Subir banner del negocio (1920x400px recomendado)
-    Para headers de páginas principales
-    """
-    business = _get_business_or_404(db, business_id)
-    
+    # Eliminar portada anterior si existe
     if business.banner_image_url:
         try:
             AssetStorageService.delete_asset(business_id, business.banner_image_url)
         except Exception as e:
-            _logger.warning(f"No se pudo eliminar banner anterior: {str(e)}")
-    
-    result = await AssetStorageService.save_asset(business_id, file, "banner")
-    
+            _logger.warning(f"No se pudo eliminar portada anterior: {str(e)}")
+
+    result = await AssetStorageService.save_cover(business_id, file)
+
     business.banner_image_url = result["url"]
     db.commit()
-    
+
     return AssetUploadResponse(
         success=True,
-        message="Banner subido exitosamente",
-        asset_type="banner",
+        message="Imagen de portada subida exitosamente",
+        asset_type="cover",
         url=result["url"],
-        thumbnail_url=result["thumbnail_url"],
-        file_size=result["file_size"],
-        dimensions=result["dimensions"]
-    )
-
-
-@router.post(
-    "/{business_id}/assets/favicon",
-    response_model=AssetUploadResponse,
-    status_code=status.HTTP_201_CREATED
-)
-async def upload_favicon(
-    business_id: int,
-    file: UploadFile = File(...),
-    db: Session = Depends(get_database)
-):
-    """
-    Subir favicon del negocio (32x32px recomendado)
-    Para icono en pestaña del navegador
-    """
-    business = _get_business_or_404(db, business_id)
-    
-    if business.favicon_url:
-        try:
-            AssetStorageService.delete_asset(business_id, business.favicon_url)
-        except Exception as e:
-            _logger.warning(f"No se pudo eliminar favicon anterior: {str(e)}")
-    
-    result = await AssetStorageService.save_asset(business_id, file, "favicon")
-    
-    business.favicon_url = result["url"]
-    db.commit()
-    
-    return AssetUploadResponse(
-        success=True,
-        message="Favicon subido exitosamente",
-        asset_type="favicon",
-        url=result["url"],
-        thumbnail_url=result["thumbnail_url"],
+        thumbnail_url=None,
         file_size=result["file_size"],
         dimensions=result["dimensions"]
     )
@@ -207,40 +131,41 @@ async def upload_favicon(
 )
 async def delete_asset(
     business_id: int,
-    asset_type: Literal["logo", "logo_small", "banner", "favicon"],
+    asset_type: Literal["logo", "cover"],
     db: Session = Depends(get_database)
 ):
     """
-    Eliminar un asset del negocio
-    
-    - **asset_type**: Tipo de asset a eliminar (logo, logo_small, banner, favicon)
+    Eliminar un asset del negocio.
+
+    - **logo**: Elimina el logo y todas sus variantes generadas automáticamente.
+    - **cover**: Elimina la imagen de portada.
     """
     business = _get_business_or_404(db, business_id)
-    
-    # Mapear tipo de asset a campo del modelo
-    field_map = {
-        "logo": "logo_url",
-        "logo_small": "logo_small_url",
-        "banner": "banner_image_url",
-        "favicon": "favicon_url"
-    }
-    
-    field_name = field_map[asset_type]
-    asset_url = getattr(business, field_name)
-    
-    if not asset_url:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"El negocio no tiene {asset_type} configurado"
-        )
-    
-    # Eliminar archivo
-    AssetStorageService.delete_asset(business_id, asset_url)
-    
-    # Actualizar base de datos
-    setattr(business, field_name, None)
+
+    if asset_type == "logo":
+        asset_url = business.logo_url
+        if not asset_url:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="El negocio no tiene logo configurado"
+            )
+        AssetStorageService.delete_logo_variants(business_id, asset_url)
+        business.logo_url = None
+        business.logo_small_url = None
+        business.favicon_url = None
+
+    elif asset_type == "cover":
+        asset_url = business.banner_image_url
+        if not asset_url:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="El negocio no tiene imagen de portada configurada"
+            )
+        AssetStorageService.delete_asset(business_id, asset_url)
+        business.banner_image_url = None
+
     db.commit()
-    
+
     return AssetDeleteResponse(
         success=True,
         message=f"{asset_type} eliminado exitosamente",

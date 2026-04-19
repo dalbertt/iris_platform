@@ -11,9 +11,9 @@
     
     <!-- Favicon del negocio o Lab406 por defecto -->
     {% if business.favicon_url %}
-    <link rel="icon" type="image/x-icon" href="{{ business.favicon_url }}">
-    {% elif business.logo_small_url %}
-    <link rel="icon" type="image/x-icon" href="{{ business.logo_small_url }}">
+    <link rel="icon" type="image/png" href="{{ business.favicon_url }}">
+    {% elif business.logo_url %}
+    <link rel="icon" type="image/png" href="{{ business.logo_url }}">
     {% else %}
     <link rel="icon" type="image/x-icon" href="/static/images/favicon.ico">
     {% endif %}

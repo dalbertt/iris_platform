@@ -161,6 +161,7 @@ uploads/**/*.jpeg
 uploads/**/*.png
 uploads/**/*.webp
 uploads/**/*.gif
+uploads/**/*.ico
 
 # Los .gitkeep y .gitignore sí se suben para mantener estructura
 # (manejados por negación en cada subcarpeta)

@@ -265,8 +265,8 @@
                         </div>
                     {% endif %}
                     <div class="asset-info">
-                        <div class="asset-title">Logo Principal</div>
-                        <div class="asset-specs">512x512px recomendado</div>
+                        <div class="asset-title">Logo del negocio</div>
+                        <div class="asset-specs">Cuadrado, mínimo 512x512px. Se generarán automáticamente las versiones para favicon, PWA y notificaciones.</div>
                     </div>
                     <div class="asset-actions">
                         <input type="file" id="logo-input" accept="image/*" style="display: none;">
@@ -282,81 +282,27 @@
                     </div>
                 </div>
 
-                <!-- Logo Pequeño -->
-                <div class="asset-upload-card {% if business.logo_small_url %}has-image{% endif %}" id="logo-small-card">
-                    {% if business.logo_small_url %}
-                        <img src="{{ business.logo_small_url }}" alt="Logo pequeño" class="asset-preview" id="logo-small-preview">
-                    {% else %}
-                        <div class="asset-placeholder">
-                            <i data-lucide="image"></i>
-                        </div>
-                    {% endif %}
-                    <div class="asset-info">
-                        <div class="asset-title">Logo Pequeño</div>
-                        <div class="asset-specs">64x64px para favicon</div>
-                    </div>
-                    <div class="asset-actions">
-                        <input type="file" id="logo-small-input" accept="image/*" style="display: none;">
-                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('logo-small-input').click()">
-                            <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
-                            Subir
-                        </button>
-                        {% if business.logo_small_url %}
-                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('logo_small')">
-                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
-                        </button>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- Banner -->
-                <div class="asset-upload-card {% if business.banner_image_url %}has-image{% endif %}" id="banner-card">
+                <!-- Imagen de portada -->
+                <div class="asset-upload-card {% if business.banner_image_url %}has-image{% endif %}" id="cover-card">
                     {% if business.banner_image_url %}
-                        <img src="{{ business.banner_image_url }}" alt="Banner" class="asset-preview" id="banner-preview">
+                        <img src="{{ business.banner_image_url }}" alt="Imagen de portada" class="asset-preview" id="cover-preview">
                     {% else %}
                         <div class="asset-placeholder">
                             <i data-lucide="image"></i>
                         </div>
                     {% endif %}
                     <div class="asset-info">
-                        <div class="asset-title">Banner</div>
-                        <div class="asset-specs">1920x400px para headers</div>
+                        <div class="asset-title">Imagen de portada</div>
+                        <div class="asset-specs">Mínimo 1200x630px, horizontal. Se usará como header del catálogo y preview en WhatsApp.</div>
                     </div>
                     <div class="asset-actions">
-                        <input type="file" id="banner-input" accept="image/*" style="display: none;">
-                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('banner-input').click()">
+                        <input type="file" id="cover-input" accept="image/*" style="display: none;">
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('cover-input').click()">
                             <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
                             Subir
                         </button>
                         {% if business.banner_image_url %}
-                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('banner')">
-                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
-                        </button>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- Favicon -->
-                <div class="asset-upload-card {% if business.favicon_url %}has-image{% endif %}" id="favicon-card">
-                    {% if business.favicon_url %}
-                        <img src="{{ business.favicon_url }}" alt="Favicon" class="asset-preview" id="favicon-preview">
-                    {% else %}
-                        <div class="asset-placeholder">
-                            <i data-lucide="image"></i>
-                        </div>
-                    {% endif %}
-                    <div class="asset-info">
-                        <div class="asset-title">Favicon</div>
-                        <div class="asset-specs">32x32px para navegador</div>
-                    </div>
-                    <div class="asset-actions">
-                        <input type="file" id="favicon-input" accept="image/*" style="display: none;">
-                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('favicon-input').click()">
-                            <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
-                            Subir
-                        </button>
-                        {% if business.favicon_url %}
-                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('favicon')">
+                        <button class="btn btn-danger btn-sm" onclick="deleteAsset('cover')">
                             <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
                         </button>
                         {% endif %}
@@ -482,68 +428,32 @@
 const businessId = {{ business.id }};
 
 // Setup de inputs de archivos
-['logo', 'logo-small', 'banner', 'favicon'].forEach(type => {
+['logo', 'cover'].forEach(type => {
     const input = document.getElementById(`${type}-input`);
     if (input) {
         input.addEventListener('change', (e) => uploadAsset(type, e.target.files[0]));
     }
 });
 
-// ════════════════════════════════════════════════════════════════
-// 🔇 COMENTADO: Color pickers (no integrado con CSS variables)
-// Descomentar cuando se implemente integración real en Fase 3
-// ════════════════════════════════════════════════════════════════
-/*
-// Sincronizar color pickers con inputs de texto
-['primary', 'secondary', 'accent'].forEach(color => {
-    const picker = document.getElementById(`${color}-picker`);
-    const input = document.getElementById(`${color}-input`);
-    const preview = document.getElementById(`${color}-preview`);
-    
-    picker.addEventListener('input', (e) => {
-        input.value = e.target.value.toUpperCase();
-        preview.style.backgroundColor = e.target.value;
-    });
-    
-    input.addEventListener('input', (e) => {
-        const value = e.target.value;
-        if (/^#[0-9A-Fa-f]{6}$/.test(value)) {
-            picker.value = value;
-            preview.style.backgroundColor = value;
-        }
-    });
-    
-    input.addEventListener('click', () => picker.click());
-});
-*/
-
 // Upload de assets
 async function uploadAsset(type, file) {
     if (!file) return;
-    
-    const typeMap = {
-        'logo': 'logo',
-        'logo-small': 'logo-small',
-        'banner': 'banner',
-        'favicon': 'favicon'
-    };
-    
+
     const formData = new FormData();
     formData.append('file', file);
-    
+
     showLoading();
-    
+
     try {
-        const response = await fetch(`/api/v1/businesses/${businessId}/assets/${typeMap[type]}`, {
+        const response = await fetch(`/api/v1/businesses/${businessId}/assets/${type}`, {
             method: 'POST',
             body: formData
         });
-        
+
         const data = await response.json();
-        
+
         if (response.ok) {
             showToast('Asset subido exitosamente', 'success');
-            // Actualizar preview
             updateAssetPreview(type, data.url);
         } else {
             showToast(data.detail || 'Error subiendo asset', 'error');
@@ -559,27 +469,19 @@ async function uploadAsset(type, file) {
 // Eliminar asset
 async function deleteAsset(type) {
     if (!confirm('¿Eliminar este asset?')) return;
-    
-    const typeMap = {
-        'logo': 'logo',
-        'logo_small': 'logo_small',
-        'banner': 'banner',
-        'favicon': 'favicon'
-    };
-    
+
     showLoading();
-    
+
     try {
-        const response = await fetch(`/api/v1/businesses/${businessId}/assets/${typeMap[type]}`, {
+        const response = await fetch(`/api/v1/businesses/${businessId}/assets/${type}`, {
             method: 'DELETE'
         });
-        
+
         const data = await response.json();
-        
+
         if (response.ok) {
             showToast('Asset eliminado exitosamente', 'success');
-            // Remover preview
-            updateAssetPreview(type.replace('_', '-'), null);
+            updateAssetPreview(type, null);
         } else {
             showToast(data.detail || 'Error eliminando asset', 'error');
         }

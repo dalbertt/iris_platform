@@ -9,15 +9,32 @@
 
     <title>{{ business_name }}</title>
 
+    <!-- Open Graph / WhatsApp / Social -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ business_name }}">
+    <meta property="og:description" content="{{ business_description or 'Ver catálogo y agendar citas' }}">
+    <meta property="og:url" content="{{ request.url }}">
+    <meta property="og:image" content="{{ og_image_url }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:site_name" content="Iris">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ business_name }}">
+    <meta name="twitter:description" content="{{ business_description or 'Ver catálogo y agendar citas' }}">
+    <meta name="twitter:image" content="{{ og_image_url }}">
+
     <!-- PWA Manifest dinámico por negocio -->
     <link rel="manifest" href="/{{ business_slug }}/manifest.json">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <link rel="apple-touch-icon" href="{{ business.logo_small_url or business.logo_url or '/static/img/Lab406_icono_192.png' }}">
+    <link rel="apple-touch-icon" href="{{ business.logo_url or '/static/img/Lab406_icono_192.png' }}">
 
     {% if business.favicon_url %}
-    <link rel="icon" type="image/x-icon" href="{{ business.favicon_url }}">
-    {% elif business.logo_small_url %}
-    <link rel="icon" type="image/x-icon" href="{{ business.logo_small_url }}">
+    <link rel="icon" type="image/png" href="{{ business.favicon_url }}">
+    {% elif business.logo_url %}
+    <link rel="icon" type="image/png" href="{{ business.logo_url }}">
     {% else %}
     <link rel="icon" type="image/x-icon" href="/static/images/favicon.ico">
     {% endif %}
@@ -55,9 +72,9 @@
          HEADER DEL NEGOCIO
     ══════════════════════════════════════════ -->
     <header class="catalog-header">
-        {% if business.banner_image_url %}
+        {# {% if business.banner_image_url %}
         <div class="header-banner" style="background-image: url('{{ business.banner_image_url }}')"></div>
-        {% endif %}
+        {% endif %} #}
         <div class="header-content">
             <div class="business-identity">
                 {% if business.logo_url %}
