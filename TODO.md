@@ -4,7 +4,9 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
-| 2 | [0004](docs/specs/0004-platform-admin-dashboard.md) | Dashboard de Platform Admin (visor de chats) | ~2 días |
+| 1 | [0004](docs/specs/0004-platform-admin-dashboard.md) | Dashboard de Platform Admin (visor de chats) | ~2 días |
+| 2 | [0007](docs/specs/0007-inventory-management.md) | Gestión de inventario | ~2 días |
+| 3 | [0008](docs/specs/0008-inventory-conversational.md) | Integración de inventario al pipeline conversacional | ~2 días |
 
 ## Operaciones pendientes
 
