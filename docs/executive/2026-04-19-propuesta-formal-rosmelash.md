@@ -30,6 +30,7 @@ Un sistema web accesible desde celular o computadora donde puedes:
   - Devolución: cuando un cliente devuelve un producto
 - **Alertas visuales** cuando un producto tiene pocas unidades o se agota
 - **Cambio automático de estado**: si un producto llega a 0 unidades, se marca como agotado automáticamente; cuando repones stock, vuelve a estar activo
+- **Precios de costo y de venta**: puedes registrar el precio al que compras cada producto y el precio al que lo vendes, para tener un mejor control de tu margen de ganancia
 
 ### Ejemplo de uso diario
 
