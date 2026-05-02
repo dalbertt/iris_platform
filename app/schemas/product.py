@@ -88,7 +88,7 @@ class ProductResponse(ProductBase):
 
 class StockAdjustment(BaseModel):
     move_type: StockMoveType
-    quantity:  int = Field(..., gt=0, description="Cantidad absoluta (siempre positivo; el tipo determina si es entrada o salida)")
+    quantity:  int = Field(..., ge=0, description="Para CORRECTION: conteo físico real (el sistema calcula la diferencia). Para el resto: cantidad absoluta positiva.")
     unit_cost: Optional[Decimal] = Field(None, description="Costo unitario del lote, solo para INCOMING")
     reason:    Optional[str] = None
 

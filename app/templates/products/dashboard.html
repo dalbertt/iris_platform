@@ -1318,6 +1318,18 @@ function onAdjustTypeChange() {
     const type = document.getElementById('adjust-move-type').value;
     const costGroup = document.getElementById('adjust-unit-cost-group');
     costGroup.style.display = type === 'INCOMING' ? '' : 'none';
+
+    const qtyLabel = document.querySelector('label[for="adjust-quantity"]');
+    const qtyHelp = document.querySelector('#adjust-quantity + small.form-help');
+    if (type === 'CORRECTION') {
+        qtyLabel.textContent = 'Cantidad en mano *';
+        qtyHelp.textContent = 'Conteo físico real';
+        document.getElementById('adjust-quantity').min = 0;
+    } else {
+        qtyLabel.textContent = 'Cantidad *';
+        qtyHelp.textContent = 'Siempre positivo';
+        document.getElementById('adjust-quantity').min = 1;
+    }
 }
 
 document.getElementById('stock-adjust-form').addEventListener('submit', async function(e) {
