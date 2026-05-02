@@ -1,5 +1,7 @@
 # 0007 — Gestión de inventario: panel admin (Fase 1)
 
+**Estado:** Completado — 02 de mayo de 2026
+
 ## Contexto
 
 RosmeLash (cliente existente, $35/mes por Manychat) necesita un sistema simple de gestión de inventario para su marca de productos de belleza. La plataforma ya tiene los campos `stock_quantity` y `track_inventory` en el modelo `Product`, pero están deshabilitados en los schemas de la API y no hay UI ni lógica de negocio para gestionarlos.
@@ -327,8 +329,8 @@ Admin ve tabla de productos → Columna "Costo" muestra $3.00
 
 ## Ajustes a la Implementación
 
-- Se debe manejar correctamente el tipo de movimiento `CORRECTION` pues actualmente siempre suma al inventario. Valorar si para este caso es mejor que la cantidad ingresada sea la cantidad a mano o contada en el inventario, y el sistema calcule la diferencia para registrar el movimiento con la cantidad y el signo correcto.
+-[x] Se debe manejar correctamente el tipo de movimiento `CORRECTION` pues actualmente siempre suma al inventario. Valorar si para este caso es mejor que la cantidad ingresada sea la cantidad a mano o contada en el inventario, y el sistema calcule la diferencia para registrar el movimiento con la cantidad y el signo correcto.
 
-- La vista del historial de movimientos debe pasarse a una nueva página dedicada dado que esta sección puede crecer mucho con el tiempo y no es óptimo cargarla como modal. En esta nueva página se pueden agregar filtros por fecha, tipo de movimiento, etc. para facilitar la navegación.
+-[x] La vista del historial de movimientos debe pasarse a una nueva página dedicada dado que esta sección puede crecer mucho con el tiempo y no es óptimo cargarla como modal. En esta nueva página se pueden agregar filtros por fecha, tipo de movimiento, etc. para facilitar la navegación. → Especificado en [0009](0009-inventory-movements-page.md)
 
-- La vista mobile (card) debe mejorarse para mostrar la imagen del producto, nombre, precio y stock, quitando información no relevante. 
+-[x] La vista mobile (card) debe mejorarse para mostrar la imagen del producto, nombre, precio y stock, quitando información no relevante. 
