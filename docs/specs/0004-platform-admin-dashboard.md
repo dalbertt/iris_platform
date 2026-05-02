@@ -1,5 +1,7 @@
 # 0004 — Dashboard de Platform Admin
 
+**Estado:** Completado — 02 de mayo de 2026
+
 ## Contexto
 
 Actualmente no existe visibilidad cross-business para el Platform Admin. Las 6 citas del negocio 2 se descubrieron por accidente. El Platform Admin necesita ver qué está pasando en todos los negocios sin tener que navegar a cada uno manualmente.

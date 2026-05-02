@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iris Platform Admin</title>
+
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', path='img/Lab406_icono_96.png') }}">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* ================================================================
+           Variables & Reset
+        ================================================================ */
+        :root {
+            --color-bg: #0f172a;
+            --color-surface: #1e293b;
+            --color-surface-hover: #273448;
+            --color-border: #334155;
+            --color-primary: #3b82f6;
+            --color-primary-dark: #2563eb;
+            --color-text: #f1f5f9;
+            --color-text-muted: #94a3b8;
+            --color-user-bubble: #1d4ed8;
+            --color-assistant-bubble: #1e293b;
+            --color-selected: #1e3a5f;
+            --color-selected-border: #3b82f6;
+            --font: 'Montserrat', sans-serif;
+            --radius: 0.5rem;
+            --sidebar-width: 220px;
+            --chat-panel-min: 340px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font);
+            background: var(--color-bg);
+            color: var(--color-text);
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ================================================================
+           Top bar
+        ================================================================ */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            background: var(--color-surface);
+            border-bottom: 1px solid var(--color-border);
+            flex-shrink: 0;
+        }
+
+        .topbar-title {
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+
+        .topbar-title span {
+            color: var(--color-primary);
+        }
+
+        .topbar-back {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            color: var(--color-text-muted);
+            text-decoration: none;
+            font-size: 0.8rem;
+            font-weight: 500;
+            transition: color 0.15s;
+        }
+
+        .topbar-back:hover { color: var(--color-text); }
+
+        /* ================================================================
+           Main layout — desktop (3-column), mobile (drill-down)
+        ================================================================ */
+        .layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ---- Businesses column ---- */
+        .col-businesses {
+            width: var(--sidebar-width);
+            flex-shrink: 0;
+            border-right: 1px solid var(--color-border);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .col-header {
+            padding: 0.75rem 1rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--color-text-muted);
+            border-bottom: 1px solid var(--color-border);
+            flex-shrink: 0;
+        }
+
+        .business-item {
+            padding: 0.7rem 1rem;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border-bottom: 1px solid var(--color-border);
+            transition: background 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .business-item:hover { background: var(--color-surface-hover); }
+
+        .business-item.active {
+            background: var(--color-selected);
+            border-left: 3px solid var(--color-selected-border);
+            color: #fff;
+        }
+
+        .business-item .badge {
+            margin-left: auto;
+            background: var(--color-primary);
+            color: #fff;
+            border-radius: 999px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 0.1rem 0.45rem;
+            min-width: 1.4rem;
+            text-align: center;
+        }
+
+        /* ---- Conversations column ---- */
+        .col-conversations {
+            width: 280px;
+            flex-shrink: 0;
+            border-right: 1px solid var(--color-border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .conversations-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .conversation-item {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--color-border);
+            transition: background 0.15s;
+        }
+
+        .conversation-item:hover { background: var(--color-surface-hover); }
+
+        .conversation-item.active {
+            background: var(--color-selected);
+            border-left: 3px solid var(--color-selected-border);
+        }
+
+        .conv-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.2rem;
+        }
+
+        .conv-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 160px;
+        }
+
+        .conv-count {
+            font-size: 0.7rem;
+            color: var(--color-text-muted);
+            flex-shrink: 0;
+        }
+
+        .conv-preview {
+            font-size: 0.75rem;
+            color: var(--color-text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .conv-time {
+            font-size: 0.65rem;
+            color: var(--color-text-muted);
+            margin-top: 0.2rem;
+        }
+
+        /* ---- Chat panel ---- */
+        .col-chat {
+            flex: 1;
+            min-width: var(--chat-panel-min);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--color-border);
+            font-size: 0.8rem;
+            font-weight: 600;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .message-row {
+            display: flex;
+            flex-direction: column;
+            max-width: 75%;
+        }
+
+        .message-row.user {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+
+        .message-row.assistant {
+            align-self: flex-start;
+            align-items: flex-start;
+        }
+
+        .message-bubble {
+            padding: 0.55rem 0.85rem;
+            border-radius: var(--radius);
+            font-size: 0.82rem;
+            line-height: 1.5;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+
+        .message-row.user .message-bubble {
+            background: var(--color-user-bubble);
+            color: #fff;
+            border-bottom-right-radius: 0.1rem;
+        }
+
+        .message-row.assistant .message-bubble {
+            background: var(--color-assistant-bubble);
+            border: 1px solid var(--color-border);
+            color: var(--color-text);
+            border-bottom-left-radius: 0.1rem;
+        }
+
+        .message-role-label {
+            font-size: 0.65rem;
+            color: var(--color-text-muted);
+            margin-bottom: 0.15rem;
+        }
+
+        .message-ts {
+            font-size: 0.62rem;
+            color: var(--color-text-muted);
+            margin-top: 0.15rem;
+        }
+
+        /* ---- Empty / loading states ---- */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            color: var(--color-text-muted);
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--color-border);
+            border-top-color: var(--color-primary);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ================================================================
+           Mobile: drill-down navigation
+        ================================================================ */
+        @media (max-width: 767px) {
+            .col-businesses,
+            .col-conversations,
+            .col-chat {
+                width: 100%;
+                position: absolute;
+                top: 0; left: 0; right: 0; bottom: 0;
+                transition: transform 0.25s ease;
+            }
+
+            .layout {
+                position: relative;
+                overflow: hidden;
+            }
+
+            /* Default: show businesses, hide rest */
+            .col-businesses  { transform: translateX(0); z-index: 1; position: relative; width: 100%; }
+            .col-conversations { transform: translateX(100%); z-index: 2; background: var(--color-bg); }
+            .col-chat          { transform: translateX(200%); z-index: 3; background: var(--color-bg); }
+
+            /* State classes toggled by JS */
+            .mobile-view-conversations .col-conversations { transform: translateX(0); }
+            .mobile-view-conversations .col-businesses    { transform: translateX(-100%); }
+            .mobile-view-chat .col-chat           { transform: translateX(0); }
+            .mobile-view-chat .col-conversations  { transform: translateX(-100%); }
+
+            .mobile-back-btn {
+                display: flex !important;
+            }
+        }
+
+        .mobile-back-btn {
+            display: none;
+            align-items: center;
+            gap: 0.3rem;
+            background: none;
+            border: none;
+            color: var(--color-text-muted);
+            cursor: pointer;
+            font-size: 0.8rem;
+            padding: 0;
+            margin-right: 0.75rem;
+        }
+
+        .mobile-back-btn:hover { color: var(--color-text); }
+    </style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+    <div class="topbar-title">Iris <span>Platform</span></div>
+    <a href="/webapp/dashboard" class="topbar-back">
+        <i data-lucide="arrow-left" style="width:14px;height:14px;"></i>
+        Selector
+    </a>
+</div>
+
+<!-- Layout -->
+<div class="layout" id="layout">
+
+    <!-- Column 1: Businesses -->
+    <div class="col-businesses" id="colBusinesses">
+        <div class="col-header">Negocios</div>
+        {% for biz in businesses %}
+        <div class="business-item" data-biz-id="{{ biz.id }}" data-biz-name="{{ biz.name | e }}" onclick="selectBusiness(this)">
+            <i data-lucide="store" style="width:14px;height:14px;flex-shrink:0;"></i>
+            <span>{{ biz.name }}</span>
+            <span class="badge" id="badge-{{ biz.id }}" style="display:none;"></span>
+        </div>
+        {% else %}
+        <div class="empty-state">No hay negocios activos.</div>
+        {% endfor %}
+    </div>
+
+    <!-- Column 2: Conversations -->
+    <div class="col-conversations" id="colConversations">
+        <div class="col-header" style="display:flex;align-items:center;gap:0.5rem;">
+            <button class="mobile-back-btn" onclick="mobileBack('businesses')">
+                <i data-lucide="chevron-left" style="width:14px;height:14px;"></i>
+                Negocios
+            </button>
+            <span id="convColTitle">Conversaciones</span>
+        </div>
+        <div class="conversations-list" id="conversationsList">
+            <div class="empty-state">
+                <i data-lucide="message-square" style="width:24px;height:24px;"></i>
+                Selecciona un negocio
+            </div>
+        </div>
+    </div>
+
+    <!-- Column 3: Chat viewer -->
+    <div class="col-chat" id="colChat">
+        <div class="chat-header" id="chatHeader">
+            <button class="mobile-back-btn" onclick="mobileBack('conversations')">
+                <i data-lucide="chevron-left" style="width:14px;height:14px;"></i>
+                Chats
+            </button>
+            <span id="chatHeaderTitle">Chat</span>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+            <div class="empty-state">
+                <i data-lucide="message-circle" style="width:32px;height:32px;"></i>
+                Selecciona una conversación para verla
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    let activeBizId = null;
+    let activeChatId = null;
+
+    // -----------------------------------------------------------------------
+    // Business selection
+    // -----------------------------------------------------------------------
+    async function selectBusiness(el) {
+        const bizId = el.dataset.bizId;
+        const bizName = el.dataset.bizName;
+
+        // Update active state
+        document.querySelectorAll('.business-item').forEach(e => e.classList.remove('active'));
+        el.classList.add('active');
+
+        activeBizId = bizId;
+        document.getElementById('convColTitle').textContent = bizName;
+
+        // Mobile: navigate to conversations view
+        document.getElementById('layout').classList.add('mobile-view-conversations');
+        document.getElementById('layout').classList.remove('mobile-view-chat');
+
+        // Load conversations
+        const listEl = document.getElementById('conversationsList');
+        listEl.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+
+        try {
+            const resp = await fetch(`/api/v1/platform/conversations?business_id=${encodeURIComponent(bizId)}`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const convs = await resp.json();
+
+            // Update badge
+            const badge = document.getElementById(`badge-${bizId}`);
+            if (badge) {
+                badge.textContent = convs.length;
+                badge.style.display = convs.length ? 'inline-block' : 'none';
+            }
+
+            if (convs.length === 0) {
+                listEl.innerHTML = '<div class="empty-state"><i data-lucide="inbox" style="width:24px;height:24px;"></i>Sin conversaciones activas</div>';
+                lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = convs.map(c => `
+                <div class="conversation-item" data-chat-id="${escapeAttr(c.chat_id)}" onclick="selectConversation('${escapeAttr(c.chat_id)}', '${escapeAttr(c.customer_name || c.session_id)}')">
+                    <div class="conv-meta">
+                        <span class="conv-name">${escapeHtml(c.customer_name || c.session_id)}</span>
+                        <span class="conv-count">${c.message_count} msgs</span>
+                    </div>
+                    <div class="conv-preview">${escapeHtml(c.preview || '—')}</div>
+                    <div class="conv-time">${formatTs(c.last_activity)}</div>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        } catch (err) {
+            listEl.innerHTML = `<div class="empty-state">Error cargando conversaciones</div>`;
+            console.error(err);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Conversation selection
+    // -----------------------------------------------------------------------
+    async function selectConversation(chatId, label) {
+        // Update active state
+        document.querySelectorAll('.conversation-item').forEach(el => el.classList.remove('active'));
+        const convEl = document.querySelector(`.conversation-item[data-chat-id="${chatId}"]`);
+        if (convEl) convEl.classList.add('active');
+
+        activeChatId = chatId;
+        document.getElementById('chatHeaderTitle').textContent = label;
+
+        // Mobile: navigate to chat view
+        document.getElementById('layout').classList.add('mobile-view-chat');
+
+        const messagesEl = document.getElementById('chatMessages');
+        messagesEl.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+
+        try {
+            const resp = await fetch(`/api/v1/platform/conversations/${encodeURIComponent(chatId)}`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            const messages = data.messages || [];
+
+            if (messages.length === 0) {
+                messagesEl.innerHTML = '<div class="empty-state">Sin mensajes</div>';
+                return;
+            }
+
+            messagesEl.innerHTML = messages.map(m => {
+                const role = m.role || 'user';
+                const ts = m.timestamp || m.ts || null;
+                return `
+                    <div class="message-row ${role}">
+                        <div class="message-role-label">${role === 'user' ? '👤 Usuario' : '🤖 Asistente'}</div>
+                        <div class="message-bubble">${escapeHtml(m.content || '')}</div>
+                        ${ts ? `<div class="message-ts">${formatTs(ts)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            // Scroll to bottom
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        } catch (err) {
+            messagesEl.innerHTML = '<div class="empty-state">Error cargando mensajes</div>';
+            console.error(err);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Mobile back navigation
+    // -----------------------------------------------------------------------
+    function mobileBack(to) {
+        const layout = document.getElementById('layout');
+        if (to === 'businesses') {
+            layout.classList.remove('mobile-view-conversations', 'mobile-view-chat');
+        } else if (to === 'conversations') {
+            layout.classList.remove('mobile-view-chat');
+            layout.classList.add('mobile-view-conversations');
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------------
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+        return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function formatTs(isoStr) {
+        if (!isoStr) return '';
+        try {
+            const num = Number(isoStr);
+            // Unix timestamps in seconds are > 1e9; JS Date expects milliseconds
+            const date = (!isNaN(num) && num > 1e9) ? new Date(num * 1000) : new Date(isoStr);
+            return date.toLocaleString('es-CU', {
+                timeZone: 'America/Havana',
+                day: '2-digit', month: '2-digit',
+                hour: '2-digit', minute: '2-digit'
+            });
+        } catch {
+            return String(isoStr);
+        }
+    }
+</script>
+</body>
+</html>
