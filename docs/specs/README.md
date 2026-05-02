@@ -44,5 +44,6 @@ Specs should be concise and implementation-oriented. No boilerplate, no edge cas
 | [0004](0004-platform-admin-dashboard.md) | Dashboard de Platform Admin | Completado |
 | [0005](0005-notification-badge-icon.md) | Ícono monocromo para notificaciones Android | Completado |
 | [0006](0006-simplified-business-assets.md) | Simplificación de assets + auto-generación + OG tags | Completado |
-| [0007](0007-inventory-management.md) | Gestión de inventario: panel admin (Fase 1) | En progreso |
+| [0007](0007-inventory-management.md) | Gestión de inventario: panel admin (Fase 1) | Completado |
 | [0008](0008-inventory-conversational.md) | Gestión de inventario: pipeline conversacional (Fase 2) | Pendiente |
+| [0009](0009-inventory-movements-page.md) | Módulo Inventario: página de movimientos con filtros URL | Pendiente |
