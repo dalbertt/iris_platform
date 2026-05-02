@@ -21,7 +21,7 @@ from app.api.endpoints import (
     telegram_bot, telegram_webhook, orders, health, webapp, 
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
     employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories,
-    delivery_zones, catalog, notifications, customer_notifications
+    delivery_zones, catalog, notifications, customer_notifications, platform_admin
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
@@ -93,6 +93,9 @@ app.include_router(metadata.router, prefix="/api/v1", tags=["metadata"])
 
 # 🆕 Router de categorías de servicios (catálogo plataforma)
 app.include_router(platform_service_categories.router, prefix="/api/v1")
+
+# Platform Admin dashboard (webapp + API routes)
+app.include_router(platform_admin.router, tags=["platform_admin"])
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(CURRENT_DIR, "static")

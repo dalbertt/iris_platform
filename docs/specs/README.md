@@ -41,8 +41,8 @@ Specs should be concise and implementation-oriented. No boilerplate, no edge cas
 | [0001](0001-post-booking-message.md) | Mensaje post-agendamiento configurable | Completado |
 | [0002](0002-notification-permission-modal.md) | Modal personalizado de permisos de notificación | Completado |
 | [0003](0003-og-meta-tags.md) | OG meta tags para preview en WhatsApp | Subsumido en 0006 |
-| [0004](0004-platform-admin-dashboard.md) | Dashboard de Platform Admin | Pendiente |
+| [0004](0004-platform-admin-dashboard.md) | Dashboard de Platform Admin | Completado |
 | [0005](0005-notification-badge-icon.md) | Ícono monocromo para notificaciones Android | Completado |
 | [0006](0006-simplified-business-assets.md) | Simplificación de assets + auto-generación + OG tags | Completado |
-| [0007](0007-inventory-management.md) | Gestión de inventario: panel admin (Fase 1) | Pendiente |
+| [0007](0007-inventory-management.md) | Gestión de inventario: panel admin (Fase 1) | En progreso |
 | [0008](0008-inventory-conversational.md) | Gestión de inventario: pipeline conversacional (Fase 2) | Pendiente |
