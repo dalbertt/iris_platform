@@ -109,7 +109,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-xs);
-    padding: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm);
     border-radius: var(--radius-md);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold);
@@ -178,50 +178,87 @@
     border-left-color: var(--color-primary);
 }
 
-.product-card-header {
+.product-card-main {
     display: flex;
-    justify-content: space-between;
+    gap: var(--space-md);
     align-items: flex-start;
     margin-bottom: var(--space-md);
+    cursor: pointer;
+    border-radius: var(--radius-md);
+    transition: background-color var(--transition-fast);
+    padding: var(--space-xs);
+    margin: calc(-1 * var(--space-xs)) calc(-1 * var(--space-xs)) var(--space-md);
 }
 
-.product-card-title {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-gray-900);
+.product-card-main:hover {
+    background-color: var(--color-gray-50);
+}
+
+.product-card-thumb {
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--color-gray-100);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.product-card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.product-card-thumb-placeholder {
+    color: var(--color-gray-400);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.product-card-thumb-placeholder i {
+    width: 32px;
+    height: 32px;
+}
+
+.product-card-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.product-card-name-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-xs);
     margin-bottom: var(--space-xs);
 }
 
-.product-card-description {
+.product-card-title {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-card-price {
     font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
-    margin-bottom: var(--space-md);
-}
-
-.product-card-details {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-sm);
-    margin-bottom: var(--space-md);
-}
-
-.product-card-detail {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
-}
-
-.product-card-detail i {
-    width: 16px;
-    height: 16px;
-    color: var(--color-gray-500);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-700);
+    margin-bottom: var(--space-xs);
 }
 
 .product-card-actions {
     display: flex;
     gap: var(--space-sm);
+    align-items: center;
 }
 
 /* Empty State */
@@ -356,11 +393,13 @@
     justify-content: flex-end;
 }
 
-#product-modal-overlay .modal {
+#product-modal-overlay .modal,
+#stock-adjust-modal-overlay .modal {
     max-height: 85vh;
 }
 
-#product-modal-overlay .modal-body {
+#product-modal-overlay .modal-body,
+#stock-adjust-modal-overlay .modal-body {
     max-height: calc(85vh - 250px); /* Restar header + footer (32px*2 padding cada uno + borders + contenido) */
     overflow-y: auto;
 }
@@ -628,7 +667,7 @@
 
 <!-- Modal de Ajuste de Stock -->
 <div id="stock-adjust-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeStockAdjustModal()">
-    <div class="modal" style="max-width: 480px;">
+    <div class="modal">
         <div class="modal-header">
             <h3 class="modal-title">
                 <i data-lucide="layers"></i>
@@ -965,7 +1004,7 @@ function renderTable() {
             <td>${getStockBadge(product)}</td>
             <td>
                 <span class="badge ${product.status}">
-                    ${getStatusName(product.status)}
+                    
                 </span>
             </td>
             <td>
@@ -1017,46 +1056,42 @@ function renderCards() {
     container.innerHTML = filteredProducts.map(product => `
         <div class="card product-card">
             <div class="card-body">
-                <div class="product-card-header">
-                    <div>
-                        <div class="product-card-title">${product.name}</div>
-                        ${product.description ? `<div class="product-card-description">${product.description}</div>` : ''}
+                <div class="product-card-main" onclick="editProduct(${product.id})">
+                    <div class="product-card-thumb">
+                        ${product.image_url
+                            ? `<img src="${product.image_url}" alt="${product.name}" loading="lazy">`
+                            : `<div class="product-card-thumb-placeholder"><i data-lucide="package"></i></div>`
+                        }
                     </div>
-                    <span class="badge ${product.status}">
-                        ${getStatusName(product.status)}
-                    </span>
+                    <div class="product-card-info">
+                        <div class="product-card-name-row">
+                            <div class="product-card-title">${product.name}</div>
+                            <span class="badge ${product.status}" style="flex-shrink:0;"></span>
+                        </div>
+                        <div class="product-card-price">${product.currency === 'USD' ? '$' + product.price : product.price + ' CUP'}</div>
+                        ${product.track_inventory ? `<div>${getStockBadge(product)}</div>` : ''}
+                    </div>
                 </div>
-                
-                <div class="product-card-details">
-                    <div class="product-card-detail">
-                        <i data-lucide="dollar-sign"></i>
-                        <span>${product.currency === 'USD' ? '$' + product.price : product.price + ' CUP'}</span>
-                    </div>
-                    <div class="product-card-detail">
-                        <i data-lucide="${product.is_featured ? 'star' : 'package'}"></i>
-                        <span>${product.is_featured ? 'Destacado' : 'Normal'}</span>
-                    </div>
-                    ${product.track_inventory ? `<div class="product-card-detail" style="grid-column: span 2;">${getStockBadge(product)}</div>` : ''}
-                </div>
-                
+
+                ${product.track_inventory ? `
                 <div class="product-card-actions">
-                    <button class="btn btn-primary btn-sm btn-full" onclick="editProduct(${product.id})">
-                        <i data-lucide="edit"></i>
-                        Editar
-                    </button>
-                    ${product.track_inventory ? `
                     <button class="btn btn-secondary btn-sm" onclick="openStockAdjustModal(${product.id})" title="Ajustar stock">
                         <i data-lucide="layers"></i>
                     </button>
                     <button class="btn btn-secondary btn-sm" onclick="openStockHistoryModal(${product.id})" title="Historial">
                         <i data-lucide="clock"></i>
                     </button>
-                    ` : ''}
-                    <button class="btn btn-danger btn-sm btn-full" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')">
+                    <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')" title="Eliminar">
                         <i data-lucide="trash-2"></i>
-                        Eliminar
                     </button>
                 </div>
+                ` : `
+                <div class="product-card-actions" style="justify-content:flex-end;">
+                    <button class="btn btn-danger btn-sm" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')" title="Eliminar">
+                        <i data-lucide="trash-2"></i>
+                    </button>
+                </div>
+                `}
             </div>
         </div>
     `).join('');
