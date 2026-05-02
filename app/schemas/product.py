@@ -10,6 +10,13 @@ class ProductStatus(str, Enum):
     INACTIVE = "INACTIVE"
     OUT_OF_STOCK = "OUT_OF_STOCK"
 
+class StockMoveType(str, Enum):
+    INITIAL    = "INITIAL"
+    INCOMING   = "INCOMING"
+    OUTGOING   = "OUTGOING"
+    RETURN     = "RETURN"
+    CORRECTION = "CORRECTION"
+
 class AttributeType(str, Enum):
     TEXT = "text"
     NUMBER = "number"
@@ -41,8 +48,9 @@ class ProductBase(BaseModel):
     variants: List[ProductVariant] = []
     tags: List[str] = []
     keywords: List[str] = []
-    # track_inventory: bool = False
-    # stock_quantity: int = 0
+    track_inventory: bool = False
+    stock_quantity: int = 0
+    cost_price: Optional[Decimal] = None
     is_featured: bool = False
     status: ProductStatus = ProductStatus.ACTIVE
 
@@ -60,8 +68,9 @@ class ProductUpdate(BaseModel):
     variants: Optional[List[ProductVariant]] = None
     tags: Optional[List[str]] = None
     keywords: Optional[List[str]] = None
-    # track_inventory: Optional[bool] = None
-    # stock_quantity: Optional[int] = None
+    track_inventory: Optional[bool] = None
+    stock_quantity: Optional[int] = None
+    cost_price: Optional[Decimal] = None
     is_featured: Optional[bool] = None
     status: Optional[ProductStatus] = None
 
@@ -70,6 +79,39 @@ class ProductResponse(ProductBase):
     business_id: int
     created_at: datetime
     updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ===== SCHEMAS DE INVENTARIO =====
+
+class StockAdjustment(BaseModel):
+    move_type: StockMoveType
+    quantity:  int = Field(..., gt=0, description="Cantidad absoluta (siempre positivo; el tipo determina si es entrada o salida)")
+    unit_cost: Optional[Decimal] = Field(None, description="Costo unitario del lote, solo para INCOMING")
+    reason:    Optional[str] = None
+
+
+class StockMoveLineResponse(BaseModel):
+    id:         int
+    product_id: int
+    quantity:   int
+    qty_before: int
+    qty_after:  int
+    unit_cost:  Optional[Decimal]
+
+    class Config:
+        from_attributes = True
+
+
+class StockMoveResponse(BaseModel):
+    id:         int
+    move_type:  StockMoveType
+    reason:     Optional[str]
+    created_by: Optional[int]
+    created_at: datetime
+    lines:      list[StockMoveLineResponse]
 
     class Config:
         from_attributes = True

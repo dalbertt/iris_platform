@@ -324,3 +324,11 @@ Admin ve tabla de productos → Columna "Costo" muestra $3.00
 - La estructura `StockMove` (cabecera) + `StockMoveLine` (detalle) sigue el patrón de Odoo simplificado. En Fase 1 cada move tiene siempre una línea; en el futuro se pueden registrar entradas de múltiples productos en un solo `StockMove` sin cambios de esquema.
 - El usuario del asistente (`assistant@<slug>`) se crea en el proceso de onboarding del negocio. Su implementación se define en el spec del onboarding; en esta fase solo se reserva el campo `created_by` para recibirlo.
 - **No está en alcance**: descuento automático desde pedidos conversacionales, validación de stock en `order_service.py`. Eso va en [0008](0008-inventory-conversational.md).
+
+## Ajustes a la Implementación
+
+- Se debe manejar correctamente el tipo de movimiento `CORRECTION` pues actualmente siempre suma al inventario. Valorar si para este caso es mejor que la cantidad ingresada sea la cantidad a mano o contada en el inventario, y el sistema calcule la diferencia para registrar el movimiento con la cantidad y el signo correcto.
+
+- La vista del historial de movimientos debe pasarse a una nueva página dedicada dado que esta sección puede crecer mucho con el tiempo y no es óptimo cargarla como modal. En esta nueva página se pueden agregar filtros por fecha, tipo de movimiento, etc. para facilitar la navegación.
+
+- La vista mobile (card) debe mejorarse para mostrar la imagen del producto, nombre, precio y stock, quitando información no relevante. 
