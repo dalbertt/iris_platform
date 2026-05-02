@@ -104,13 +104,22 @@ def adjust_stock(
     product = get_product(db, product_id)
     qty_before = product.stock_quantity
 
-    delta = -adjustment.quantity if adjustment.move_type == "OUTGOING" else adjustment.quantity
+    _logger.info(f"Solicitando ajuste de stock de tipo: {adjustment.move_type}, tipo value: {adjustment.move_type.value} para producto {product_id} (antes {qty_before}, ajuste {adjustment.quantity})")
+    _logger.info(f"Valores de StockMoveType Enum: {StockMoveType.CORRECTION}, value: {StockMoveType.CORRECTION.value} ")
 
-    qty_after = qty_before + delta
-    if qty_after < 0:
-        raise ValueError(
-            f"Stock insuficiente: disponible {qty_before}, solicitado {adjustment.quantity}"
-        )
+    if adjustment.move_type.value == StockMoveType.CORRECTION.value:
+        # La cantidad representa el conteo físico real; el sistema calcula la diferencia
+        qty_after = adjustment.quantity
+        delta = qty_after - qty_before
+        _logger.info(f"Stock CORRECTION para producto {product_id}: antes {qty_before}, después {qty_after} (delta {delta})")
+    else:
+        delta = -adjustment.quantity if adjustment.move_type.value == StockMoveType.OUTGOING.value else adjustment.quantity
+        qty_after = qty_before + delta
+        _logger.info(f"Stock {adjustment.move_type.value} para producto {product_id}: antes {qty_before}, ajuste {delta}, después {qty_after}")
+        if qty_after < 0:
+            raise ValueError(
+                f"Stock insuficiente: disponible {qty_before}, solicitado {adjustment.quantity}"
+            )
 
     move = StockMove(
         business_id=product.business_id,
@@ -123,7 +132,7 @@ def adjust_stock(
         quantity=delta,
         qty_before=qty_before,
         qty_after=qty_after,
-        unit_cost=adjustment.unit_cost if adjustment.move_type == "INCOMING" else None,
+        unit_cost=adjustment.unit_cost if adjustment.move_type.value == StockMoveType.INCOMING.value else None,
     )
     move.lines.append(line)
 
