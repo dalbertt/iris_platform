@@ -13,6 +13,7 @@
 .stat-card.active { border-left-color: var(--color-success); }
 .stat-card.featured { border-left-color: var(--color-warning); }
 .stat-card.OUT_OF_STOCK { border-left-color: var(--color-error); }
+.stat-card.low-stock { border-left-color: var(--color-warning); }
 
 .filter-grid {
     display: grid;
@@ -128,6 +129,28 @@
 .badge.OUT_OF_STOCK {
     background: var(--color-error);
     color: var(--color-white);
+}
+
+/* Stock Badge */
+.stock-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+}
+
+.stock-badge.high { background: var(--color-success); color: var(--color-white); }
+.stock-badge.low  { background: var(--color-warning); color: var(--color-white); }
+.stock-badge.zero { background: var(--color-error);   color: var(--color-white); }
+.stock-badge.none { color: var(--color-gray-400); }
+
+/* Margin hint */
+.margin-hint {
+    font-size: var(--font-size-xs);
+    color: var(--color-gray-500);
+    margin-top: var(--space-xs);
 }
 
 /* Price */
@@ -529,6 +552,15 @@
                 </div>
                 <div class="stat-number" id="OUT_OF_STOCK-products">-</div>
             </div>
+            <div class="stat-card low-stock">
+                <div class="stat-header">
+                    <div class="stat-icon">
+                        <i data-lucide="alert-triangle"></i>
+                    </div>
+                    <div class="stat-label">Stock Bajo (≤5)</div>
+                </div>
+                <div class="stat-number" id="low-stock-products">-</div>
+            </div>
         </div>
 
         <div class="module-section">
@@ -572,8 +604,9 @@
                             <th>Producto</th>
                             <th class="hide-tablet">Descripción</th>
                             <th>Precio</th>
+                            <th>Stock</th>
                             <th>Estado</th>
-                            <th style="width: 280px;">Acciones</th>
+                            <th style="width: 320px;">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="products-table-body">
@@ -592,6 +625,81 @@
 
 <!-- Alert Container -->
 <div id="alert-container" class="alert-container"></div>
+
+<!-- Modal de Ajuste de Stock -->
+<div id="stock-adjust-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeStockAdjustModal()">
+    <div class="modal" style="max-width: 480px;">
+        <div class="modal-header">
+            <h3 class="modal-title">
+                <i data-lucide="layers"></i>
+                Ajustar Stock
+            </h3>
+            <button class="modal-close" onclick="closeStockAdjustModal()" aria-label="Cerrar">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <form id="stock-adjust-form">
+            <div class="modal-body">
+                <input type="hidden" id="adjust-product-id">
+                <div class="form-group">
+                    <label>Producto</label>
+                    <div id="adjust-product-name" style="font-weight: var(--font-weight-semibold); color: var(--color-gray-900);"></div>
+                    <div style="margin-top: var(--space-xs); font-size: var(--font-size-sm); color: var(--color-gray-600);">Stock actual: <strong id="adjust-current-stock">-</strong></div>
+                </div>
+                <div class="form-group">
+                    <label for="adjust-move-type">Tipo de movimiento *</label>
+                    <select id="adjust-move-type" class="form-input" onchange="onAdjustTypeChange()">
+                        <option value="INCOMING">Entrada (compra / reposición)</option>
+                        <option value="OUTGOING">Salida (venta manual)</option>
+                        <option value="RETURN">Devolución de cliente</option>
+                        <option value="CORRECTION">Corrección de inventario</option>
+                    </select>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="adjust-quantity">Cantidad *</label>
+                        <input type="number" id="adjust-quantity" class="form-input" min="1" required>
+                        <small class="form-help">Siempre positivo</small>
+                    </div>
+                    <div class="form-group" id="adjust-unit-cost-group">
+                        <label for="adjust-unit-cost">Costo unitario</label>
+                        <input type="number" id="adjust-unit-cost" class="form-input" min="0" step="0.01" placeholder="0.00">
+                        <small class="form-help">Solo para entradas</small>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="adjust-reason">Razón (opcional)</label>
+                    <input type="text" id="adjust-reason" class="form-input" maxlength="500" placeholder="Ej: Compra mayo 2026">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeStockAdjustModal()">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="adjust-submit-btn">
+                    <i data-lucide="save"></i>
+                    <span id="adjust-submit-text">Registrar</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de Historial de Stock -->
+<div id="stock-history-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeStockHistoryModal()">
+    <div class="modal" style="max-width: 700px;">
+        <div class="modal-header">
+            <h3 class="modal-title">
+                <i data-lucide="clock"></i>
+                Historial de Stock — <span id="history-product-name"></span>
+            </h3>
+            <button class="modal-close" onclick="closeStockHistoryModal()" aria-label="Cerrar">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="stock-history-body" style="padding: 0;">
+            <div class="loading-container"><i data-lucide="loader" style="animation: spin 1s linear infinite;"></i><p>Cargando historial...</p></div>
+        </div>
+    </div>
+</div>
 
 <!-- Modal para Crear/Editar Producto -->
 <div id="product-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeProductModal()">
@@ -655,6 +763,39 @@
                     </div>
                 </div>
 
+                <!-- Inventario -->
+                <div class="product-form-section">
+                    <div class="product-form-section-title">Inventario</div>
+
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="product-cost-price">Precio de Costo</label>
+                            <input type="number" id="product-cost-price" name="cost_price" class="form-input" min="0" step="0.01" placeholder="0.00">
+                            <small class="form-help">Opcional. Permite calcular margen.</small>
+                            <div id="margin-hint" class="margin-hint" style="display:none;"></div>
+                        </div>
+                        <div></div>
+                    </div>
+
+                    <div class="checkbox-group" style="margin-bottom: var(--space-md);">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="track-inventory" name="track_inventory" onchange="onTrackInventoryChange()">
+                            <span>
+                                <strong>Controlar inventario</strong>
+                                <small>Activa seguimiento de stock</small>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div id="stock-quantity-group" style="display: none;">
+                        <div class="form-group">
+                            <label for="product-stock-quantity">Cantidad en stock</label>
+                            <input type="number" id="product-stock-quantity" name="stock_quantity" class="form-input" min="0" value="0">
+                            <small class="form-help" id="stock-quantity-hint">Cantidad inicial. Genera un movimiento INITIAL al crear.</small>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Configuración Adicional -->
                 <div class="product-form-section" style="margin-bottom: 0;">
                     <div class="product-form-section-title">Configuración</div>
@@ -698,6 +839,7 @@
 const businessId = {{ business.id }};
 let allProducts = [];
 let filteredProducts = [];
+let currentAdjustProductId = null;
 
 // ===== INICIALIZACIÓN =====
 document.addEventListener('DOMContentLoaded', function() {
@@ -726,6 +868,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
     }
+
+    // Margin hint listeners
+    document.getElementById('product-price').addEventListener('input', updateMarginHint);
+    document.getElementById('product-cost-price').addEventListener('input', updateMarginHint);
 });
 
 // ===== CARGAR PRODUCTOS =====
@@ -762,11 +908,13 @@ function updateStats() {
     const active = allProducts.filter(p => p.status === 'ACTIVE').length;
     const featured = allProducts.filter(p => p.is_featured).length;
     const outOfStock = allProducts.filter(p => p.status === 'OUT_OF_STOCK').length;
+    const lowStock = allProducts.filter(p => p.track_inventory && p.stock_quantity > 0 && p.stock_quantity <= 5).length;
     
     document.getElementById('total-products').textContent = total;
     document.getElementById('active-products').textContent = active;
     document.getElementById('featured-products').textContent = featured;
     document.getElementById('OUT_OF_STOCK-products').textContent = outOfStock;
+    document.getElementById('low-stock-products').textContent = lowStock;
 }
 
 // ===== RENDERIZAR PRODUCTOS =====
@@ -811,8 +959,10 @@ function renderTable() {
                 <div class="product-description-cell">${product.description || 'Sin descripción'}</div>
             </td>
             <td>
-                <span class="price-cell">${product.currency === 'USD' ? '$' + product.price : product.price + ' CUP'}</span>
+                <div class="price-cell">${product.currency === 'USD' ? '$' + product.price : product.price + ' CUP'}</div>
+                ${product.cost_price ? `<div class="margin-hint">Costo: ${product.currency === 'USD' ? '$' : ''}${product.cost_price}${product.currency === 'CUP' ? ' CUP' : ''} · Margen: ${calcMargin(product.price, product.cost_price)}%</div>` : ''}
             </td>
+            <td>${getStockBadge(product)}</td>
             <td>
                 <span class="badge ${product.status}">
                     ${getStatusName(product.status)}
@@ -824,6 +974,14 @@ function renderTable() {
                         <i data-lucide="edit"></i>
                         Editar
                     </button>
+                    ${product.track_inventory ? `
+                    <button class="btn btn-secondary btn-sm" onclick="openStockAdjustModal(${product.id})" title="Ajustar stock">
+                        <i data-lucide="layers"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="openStockHistoryModal(${product.id})" title="Historial de stock">
+                        <i data-lucide="clock"></i>
+                    </button>
+                    ` : ''}
                     <button class="btn btn-danger btn-sm" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')">
                         <i data-lucide="trash-2"></i>
                         Eliminar
@@ -878,6 +1036,7 @@ function renderCards() {
                         <i data-lucide="${product.is_featured ? 'star' : 'package'}"></i>
                         <span>${product.is_featured ? 'Destacado' : 'Normal'}</span>
                     </div>
+                    ${product.track_inventory ? `<div class="product-card-detail" style="grid-column: span 2;">${getStockBadge(product)}</div>` : ''}
                 </div>
                 
                 <div class="product-card-actions">
@@ -885,6 +1044,14 @@ function renderCards() {
                         <i data-lucide="edit"></i>
                         Editar
                     </button>
+                    ${product.track_inventory ? `
+                    <button class="btn btn-secondary btn-sm" onclick="openStockAdjustModal(${product.id})" title="Ajustar stock">
+                        <i data-lucide="layers"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="openStockHistoryModal(${product.id})" title="Historial">
+                        <i data-lucide="clock"></i>
+                    </button>
+                    ` : ''}
                     <button class="btn btn-danger btn-sm btn-full" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')">
                         <i data-lucide="trash-2"></i>
                         Eliminar
@@ -923,6 +1090,14 @@ function openCreateModal() {
     // Limpiar preview de imagen
     document.getElementById('image-preview-container').style.display = 'none';
     document.getElementById('current-image-url').value = '';
+
+    // Reset inventory fields
+    document.getElementById('track-inventory').checked = false;
+    document.getElementById('product-cost-price').value = '';
+    document.getElementById('product-stock-quantity').value = '0';
+    document.getElementById('stock-quantity-hint').textContent = 'Cantidad inicial. Genera un movimiento INITIAL al crear.';
+    onTrackInventoryChange();
+    updateMarginHint();
     
     document.getElementById('product-modal-overlay').classList.add('is-open');
     
@@ -947,6 +1122,14 @@ function editProduct(productId) {
     document.getElementById('product-keywords').value = product.keywords ? product.keywords.join(', ') : '';
     document.getElementById('product-tags').value = product.tags ? product.tags.join(', ') : '';
     document.getElementById('is-featured').checked = product.is_featured;
+    document.getElementById('track-inventory').checked = product.track_inventory || false;
+    document.getElementById('product-cost-price').value = product.cost_price || '';
+    document.getElementById('product-stock-quantity').value = product.stock_quantity || 0;
+
+    // En edición ocultar hint de stock inicial
+    document.getElementById('stock-quantity-hint').textContent = 'Cantidad en stock actual (solo informativo al editar).';
+    onTrackInventoryChange();
+    updateMarginHint();
     
     // Mostrar imagen actual si existe
     const imagePreview = document.getElementById('image-preview');
@@ -986,6 +1169,8 @@ document.getElementById('product-form').addEventListener('submit', async functio
     const imageFile = formData.get('image');
     const currentImageUrl = formData.get('current_image_url');
     
+    const costPriceRaw = formData.get('cost_price');
+    const stockQuantityRaw = formData.get('stock_quantity');
     const data = {
         name: formData.get('name'),
         price: formData.get('price'),
@@ -995,6 +1180,9 @@ document.getElementById('product-form').addEventListener('submit', async functio
         keywords: formData.get('keywords') ? formData.get('keywords').split(',').map(k => k.trim()).filter(k => k) : [],
         tags: formData.get('tags') ? formData.get('tags').split(',').map(t => t.trim()).filter(t => t) : [],
         is_featured: formData.has('is_featured'),
+        track_inventory: formData.has('track_inventory'),
+        stock_quantity: stockQuantityRaw ? parseInt(stockQuantityRaw) : 0,
+        cost_price: costPriceRaw && costPriceRaw.trim() !== '' ? parseFloat(costPriceRaw) : null,
         attributes: {},
         variants: []
     };
@@ -1102,6 +1290,171 @@ async function deleteProduct(productId, productName) {
         }
     } catch (error) {
         showAlert('Error de conexión: ' + error.message, 'error');
+    }
+}
+
+// ===== STOCK ADJUST MODAL =====
+function openStockAdjustModal(productId) {
+    const product = allProducts.find(p => p.id === productId);
+    if (!product) return;
+    currentAdjustProductId = productId;
+    document.getElementById('adjust-product-id').value = productId;
+    document.getElementById('adjust-product-name').textContent = product.name;
+    document.getElementById('adjust-current-stock').textContent = product.stock_quantity;
+    document.getElementById('adjust-move-type').value = 'INCOMING';
+    document.getElementById('adjust-quantity').value = '';
+    document.getElementById('adjust-unit-cost').value = '';
+    document.getElementById('adjust-reason').value = '';
+    onAdjustTypeChange();
+    document.getElementById('stock-adjust-modal-overlay').classList.add('is-open');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function closeStockAdjustModal() {
+    document.getElementById('stock-adjust-modal-overlay').classList.remove('is-open');
+}
+
+function onAdjustTypeChange() {
+    const type = document.getElementById('adjust-move-type').value;
+    const costGroup = document.getElementById('adjust-unit-cost-group');
+    costGroup.style.display = type === 'INCOMING' ? '' : 'none';
+}
+
+document.getElementById('stock-adjust-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const productId = document.getElementById('adjust-product-id').value;
+    const moveType = document.getElementById('adjust-move-type').value;
+    const quantity = parseInt(document.getElementById('adjust-quantity').value);
+    const unitCostRaw = document.getElementById('adjust-unit-cost').value;
+    const reason = document.getElementById('adjust-reason').value.trim();
+
+    const body = {
+        move_type: moveType,
+        quantity: quantity,
+        unit_cost: unitCostRaw && moveType === 'INCOMING' ? parseFloat(unitCostRaw) : null,
+        reason: reason || null,
+    };
+
+    try {
+        document.getElementById('adjust-submit-btn').disabled = true;
+        document.getElementById('adjust-submit-text').textContent = 'Guardando...';
+
+        const response = await fetch(`/api/v1/products/${productId}/stock/adjust`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+            showAlert(result.detail || 'Error al ajustar stock', 'error');
+            return;
+        }
+
+        showAlert('Stock ajustado exitosamente', 'success');
+        closeStockAdjustModal();
+        loadProducts();
+    } catch (error) {
+        showAlert('Error de conexión: ' + error.message, 'error');
+    } finally {
+        document.getElementById('adjust-submit-btn').disabled = false;
+        document.getElementById('adjust-submit-text').textContent = 'Registrar';
+    }
+});
+
+// ===== STOCK HISTORY MODAL =====
+async function openStockHistoryModal(productId) {
+    const product = allProducts.find(p => p.id === productId);
+    if (!product) return;
+    document.getElementById('history-product-name').textContent = product.name;
+    document.getElementById('stock-history-modal-overlay').classList.add('is-open');
+    document.getElementById('stock-history-body').innerHTML = '<div class="loading-container"><p>Cargando...</p></div>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    try {
+        const response = await fetch(`/api/v1/products/${productId}/stock/history`);
+        if (!response.ok) throw new Error('Error cargando historial');
+        const moves = await response.json();
+        renderStockHistory(moves);
+    } catch (error) {
+        document.getElementById('stock-history-body').innerHTML = `<div class="loading-container" style="color: var(--color-error);">Error: ${error.message}</div>`;
+    }
+}
+
+function closeStockHistoryModal() {
+    document.getElementById('stock-history-modal-overlay').classList.remove('is-open');
+}
+
+function renderStockHistory(moves) {
+    if (!moves.length) {
+        document.getElementById('stock-history-body').innerHTML = '<div class="loading-container">Sin movimientos registrados.</div>';
+        return;
+    }
+    const moveTypeLabels = {
+        INITIAL: 'Carga inicial', INCOMING: 'Entrada', OUTGOING: 'Salida',
+        RETURN: 'Devolución', CORRECTION: 'Corrección'
+    };
+    const rows = moves.map(move => {
+        const line = move.lines[0] || {};
+        const sign = line.quantity > 0 ? '+' : '';
+        return `<tr>
+            <td style="padding: var(--space-sm) var(--space-md); font-size: var(--font-size-sm);">${new Date(move.created_at).toLocaleString('es', {dateStyle:'short', timeStyle:'short'})}</td>
+            <td style="padding: var(--space-sm) var(--space-md); font-size: var(--font-size-sm);">${moveTypeLabels[move.move_type] || move.move_type}</td>
+            <td style="padding: var(--space-sm) var(--space-md); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); color: ${line.quantity >= 0 ? 'var(--color-success)' : 'var(--color-error)'}">${sign}${line.quantity}</td>
+            <td style="padding: var(--space-sm) var(--space-md); font-size: var(--font-size-sm);">${line.qty_before} → ${line.qty_after}</td>
+            <td style="padding: var(--space-sm) var(--space-md); font-size: var(--font-size-sm);">${line.unit_cost ? '$' + line.unit_cost : '—'}</td>
+            <td style="padding: var(--space-sm) var(--space-md); font-size: var(--font-size-sm); color: var(--color-gray-600);">${move.reason || '—'}</td>
+        </tr>`;
+    }).join('');
+    document.getElementById('stock-history-body').innerHTML = `
+        <div style="overflow-x: auto;">
+        <table style="width:100%; border-collapse: collapse;">
+            <thead style="background: var(--color-gray-50); border-bottom: 2px solid var(--color-gray-200);">
+                <tr>
+                    <th style="padding: var(--space-sm) var(--space-md); text-align:left; font-size: var(--font-size-sm);">Fecha</th>
+                    <th style="padding: var(--space-sm) var(--space-md); text-align:left; font-size: var(--font-size-sm);">Tipo</th>
+                    <th style="padding: var(--space-sm) var(--space-md); text-align:left; font-size: var(--font-size-sm);">Cantidad</th>
+                    <th style="padding: var(--space-sm) var(--space-md); text-align:left; font-size: var(--font-size-sm);">Antes → Después</th>
+                    <th style="padding: var(--space-sm) var(--space-md); text-align:left; font-size: var(--font-size-sm);">Costo unit.</th>
+                    <th style="padding: var(--space-sm) var(--space-md); text-align:left; font-size: var(--font-size-sm);">Razón</th>
+                </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+        </table>
+        </div>
+    `;
+}
+
+// ===== HELPERS DE INVENTARIO =====
+function getStockBadge(product) {
+    if (!product.track_inventory) return '<span class="stock-badge none">—</span>';
+    const qty = product.stock_quantity;
+    if (qty === 0) return '<span class="stock-badge zero">Agotado</span>';
+    if (qty <= 5) return `<span class="stock-badge low">${qty} ud.</span>`;
+    return `<span class="stock-badge high">${qty} ud.</span>`;
+}
+
+function calcMargin(price, cost) {
+    const p = parseFloat(price), c = parseFloat(cost);
+    if (!p || !c || c >= p) return '—';
+    return Math.round(((p - c) / p) * 100);
+}
+
+function onTrackInventoryChange() {
+    const checked = document.getElementById('track-inventory').checked;
+    document.getElementById('stock-quantity-group').style.display = checked ? '' : 'none';
+}
+
+function updateMarginHint() {
+    const price = parseFloat(document.getElementById('product-price').value);
+    const cost  = parseFloat(document.getElementById('product-cost-price').value);
+    const hint  = document.getElementById('margin-hint');
+    if (price && cost && cost < price) {
+        const margin = Math.round(((price - cost) / price) * 100);
+        hint.textContent = `Margen estimado: ${margin}%`;
+        hint.style.display = '';
+    } else {
+        hint.style.display = 'none';
     }
 }
 

@@ -1,5 +1,5 @@
 from .business import Business
-from .product import Product, ProductCategory
+from .product import Product, ProductCategory, StockMove, StockMoveLine, StockMoveType
 from .service import Service
 from .service_category import ServiceCategory
 from .business_schedule import BusinessSchedule
@@ -23,7 +23,8 @@ from .push_subscription import PushSubscription
 from .customer_push_subscription import CustomerPushSubscription
 
 __all__ = [
-    "Business", "Product", "ProductCategory", "Service", "ServiceCategory",
+    "Business", "Product", "ProductCategory", "StockMove", "StockMoveLine", "StockMoveType",
+    "Service", "ServiceCategory",
     "BusinessSchedule", "BusinessRole", "Order", "DeliveryZone", "KnowledgeDocument", 
     "Appointment", "AppointmentStatus", "ServiceSchedule", "Invitation", "Customer",
     # Sistema de empleados

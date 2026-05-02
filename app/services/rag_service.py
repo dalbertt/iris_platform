@@ -151,6 +151,12 @@ class RAGService:
         if product.keywords:
             doc_sections.append(f"Palabras clave: {', '.join(product.keywords)}")
 
+        if product.track_inventory:
+            if product.stock_quantity > 0:
+                doc_sections.append(f"Disponibilidad: {product.stock_quantity} unidades en stock")
+            else:
+                doc_sections.append("Disponibilidad: Agotado")
+
         return "\n".join(doc_sections)
 
     def _create_business_document(self, business: Business, db_session=None) -> str:

@@ -11,6 +11,13 @@ class ProductStatus(enum.Enum):
     INACTIVE = "INACTIVE"
     OUT_OF_STOCK = "OUT_OF_STOCK"
 
+class StockMoveType(enum.Enum):
+    INITIAL    = "INITIAL"     # Carga inicial al activar inventario del producto
+    INCOMING   = "INCOMING"    # Entrada: compra a proveedor, reposición
+    OUTGOING   = "OUTGOING"    # Salida: venta (manual por admin/empleado o automática por asistente)
+    RETURN     = "RETURN"      # Devolución de cliente
+    CORRECTION = "CORRECTION"  # Corrección de conteo (inventario físico)
+
 class ProductCategory(Base):
     __tablename__ = "product_categories"
     
@@ -46,6 +53,7 @@ class Product(Base):
     # Inventario
     stock_quantity = Column(Integer, default=0)
     track_inventory = Column(Boolean, default=False)
+    cost_price = Column(Numeric(10, 2))   # precio de costo (nullable, opcional)
     
     # Categorización
     category_id = Column(Integer, ForeignKey("product_categories.id"))
@@ -74,6 +82,37 @@ class Product(Base):
     # Relaciones
     business = relationship("Business", back_populates="products")
     category = relationship("ProductCategory", back_populates="products")
+    stock_move_lines = relationship("StockMoveLine", back_populates="product", order_by="StockMoveLine.id.desc()")
     
     def __repr__(self):
         return f"<Product(id={self.id}, name='{self.name}', price={self.price})>"
+
+
+class StockMove(Base):
+    __tablename__ = "stock_moves"
+
+    id          = Column(Integer, primary_key=True, index=True)
+    business_id = Column(Integer, ForeignKey("businesses.id"), nullable=False)
+    move_type   = Column(Enum(StockMoveType), nullable=False)
+    reason      = Column(String(500))
+    created_by  = Column(Integer, ForeignKey("business_users.id"), nullable=True)  # null = sistema
+    created_at  = Column(DateTime(timezone=True), server_default=func.now())
+
+    business = relationship("Business")
+    creator  = relationship("BusinessUser", foreign_keys=[created_by])
+    lines    = relationship("StockMoveLine", back_populates="move", cascade="all, delete-orphan")
+
+
+class StockMoveLine(Base):
+    __tablename__ = "stock_move_lines"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    move_id    = Column(Integer, ForeignKey("stock_moves.id", ondelete="CASCADE"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    quantity   = Column(Integer, nullable=False)  # con signo: positivo = entrada, negativo = salida
+    qty_before = Column(Integer, nullable=False)
+    qty_after  = Column(Integer, nullable=False)
+    unit_cost  = Column(Numeric(10, 2))           # costo unitario del lote (solo para INCOMING)
+
+    move    = relationship("StockMove", back_populates="lines")
+    product = relationship("Product", back_populates="stock_move_lines")
