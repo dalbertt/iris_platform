@@ -262,6 +262,12 @@
                 <i data-lucide="package"></i>
                 <span>Productos</span>
             </a>
+            {% if business.business_type and business.business_type.value in ['PRODUCTS', 'MIXED'] %}
+            <a href="/webapp/inventory/movements?business_id={{ business.id }}" class="sidebar-nav-item {% if 'inventory' in request.url.path %}active{% endif %}">
+                <i data-lucide="package-check"></i>
+                <span>Inventario</span>
+            </a>
+            {% endif %}
             <a href="/webapp/appointments/dashboard/{{ business.id }}" class="sidebar-nav-item">
                 <i data-lucide="calendar"></i>
                 <span>Citas</span>

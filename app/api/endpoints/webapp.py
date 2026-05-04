@@ -279,6 +279,55 @@ async def get_products_webapp(
         raise HTTPException(status_code=500, detail="Error interno del servidor")
 
 
+@router.get("/webapp/inventory/movements", response_class=HTMLResponse)
+async def get_inventory_movements(
+    request: Request,
+    product_id: Optional[int] = None,
+    auth_data: tuple[BusinessUser, int] = Depends(BusinessAccessDep.admin_access_with_redirect()),
+    db: Session = Depends(get_database),
+):
+    """
+    Sirve la página de movimientos de inventario (requiere acceso ADMIN).
+    """
+    user, business_id = auth_data
+    logger.info(f"Usuario {user.email} accediendo a movimientos de inventario del negocio ID: {business_id}")
+
+    try:
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            business = type('Business', (), {
+                'name': 'Mi Negocio',
+                'description': 'Movimientos de inventario',
+                'id': business_id
+            })()
+
+        initial_product_id = None
+        initial_product_name = None
+
+        if product_id is not None:
+            product = (
+                db.query(Product)
+                .filter(Product.id == product_id, Product.business_id == business_id)
+                .first()
+            )
+            if product:
+                initial_product_id = product.id
+                initial_product_name = product.name
+
+        return templates.TemplateResponse("inventory/movements.html", {
+            "request": request,
+            "business": business,
+            "business_id": business_id,
+            "user": user,
+            "initial_product_id": initial_product_id,
+            "initial_product_name": initial_product_name,
+        })
+
+    except Exception as e:
+        logger.error(f"Error sirviendo webapp de inventario: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
 @router.get("/webapp/delivery-zones", response_class=HTMLResponse)
 async def get_delivery_zones_webapp(
     request: Request,

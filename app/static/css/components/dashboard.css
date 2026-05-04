@@ -16,7 +16,8 @@
 /* ===== STATS GRID ===== */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* grid-template-columns: repeat(4, 1fr); */
+    grid-template-columns: 1fr;
     gap: var(--space-md);
     margin-bottom: var(--space-xl);
 }
@@ -371,8 +372,14 @@
     border-width: 6px;
 }
 
-@media (max-width: 767px) {
-    .dashboard-container {
-        padding: 0 var(--space-md) var(--space-xl);
+@media (min-width: 768px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
     }
 }

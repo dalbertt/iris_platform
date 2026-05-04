@@ -102,6 +102,10 @@ class StockMove(Base):
     creator  = relationship("BusinessUser", foreign_keys=[created_by])
     lines    = relationship("StockMoveLine", back_populates="move", cascade="all, delete-orphan")
 
+    @property
+    def creator_name(self):
+        return self.creator.name if self.creator else None
+
 
 class StockMoveLine(Base):
     __tablename__ = "stock_move_lines"
@@ -116,3 +120,11 @@ class StockMoveLine(Base):
 
     move    = relationship("StockMove", back_populates="lines")
     product = relationship("Product", back_populates="stock_move_lines")
+
+    @property
+    def product_name(self):
+        return self.product.name if self.product else None
+
+    @property
+    def product_image_url(self):
+        return self.product.image_url if self.product else None
