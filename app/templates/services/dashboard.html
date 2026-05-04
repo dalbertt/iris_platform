@@ -399,19 +399,10 @@
 
 /* Responsive Behavior */
 @media (min-width: 768px) {
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
     
     .filter-grid {
         grid-template-columns: 1fr 1fr auto;
         align-items: end;
-    }
-}
-
-@media (min-width: 1024px) {
-    .stats-grid {
-        grid-template-columns: repeat(4, 1fr);
     }
 }
 
@@ -445,11 +436,6 @@
 
     .dashboard-container {
         padding: 0 var(--space-md) var(--space-3xl);
-    }
-    
-    .stats-grid {
-        grid-template-columns: 1fr;
-        gap: var(--space-md);
     }
     
     .section-header {

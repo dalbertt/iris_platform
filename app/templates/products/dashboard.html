@@ -452,19 +452,10 @@
 
 /* Responsive Behavior */
 @media (min-width: 768px) {
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
     
     .filter-grid {
         grid-template-columns: 1fr auto;
         align-items: end;
-    }
-}
-
-@media (min-width: 1024px) {
-    .stats-grid {
-        grid-template-columns: repeat(4, 1fr);
     }
 }
 
@@ -498,11 +489,6 @@
 
     .dashboard-container {
         padding: 0 var(--space-md) var(--space-3xl);
-    }
-    
-    .stats-grid {
-        grid-template-columns: 1fr;
-        gap: var(--space-md);
     }
     
     .section-header {
@@ -1017,7 +1003,7 @@ function renderTable() {
                     <button class="btn btn-secondary btn-sm" onclick="openStockAdjustModal(${product.id})" title="Ajustar stock">
                         <i data-lucide="layers"></i>
                     </button>
-                    <button class="btn btn-secondary btn-sm" onclick="openStockHistoryModal(${product.id})" title="Historial de stock">
+                    <button class="btn btn-secondary btn-sm" onclick="viewStockHistory(${product.id})" title="Historial de stock">
                         <i data-lucide="clock"></i>
                     </button>
                     ` : ''}
@@ -1078,7 +1064,7 @@ function renderCards() {
                     <button class="btn btn-secondary btn-sm" onclick="openStockAdjustModal(${product.id})" title="Ajustar stock">
                         <i data-lucide="layers"></i>
                     </button>
-                    <button class="btn btn-secondary btn-sm" onclick="openStockHistoryModal(${product.id})" title="Historial">
+                    <button class="btn btn-secondary btn-sm" onclick="viewStockHistory(${product.id})" title="Historial">
                         <i data-lucide="clock"></i>
                     </button>
                     <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')" title="Eliminar">
@@ -1411,21 +1397,11 @@ document.getElementById('stock-adjust-form').addEventListener('submit', async fu
 
 // ===== STOCK HISTORY MODAL =====
 async function openStockHistoryModal(productId) {
-    const product = allProducts.find(p => p.id === productId);
-    if (!product) return;
-    document.getElementById('history-product-name').textContent = product.name;
-    document.getElementById('stock-history-modal-overlay').classList.add('is-open');
-    document.getElementById('stock-history-body').innerHTML = '<div class="loading-container"><p>Cargando...</p></div>';
-    if (typeof lucide !== 'undefined') lucide.createIcons();
+    viewStockHistory(productId);
+}
 
-    try {
-        const response = await fetch(`/api/v1/products/${productId}/stock/history`);
-        if (!response.ok) throw new Error('Error cargando historial');
-        const moves = await response.json();
-        renderStockHistory(moves);
-    } catch (error) {
-        document.getElementById('stock-history-body').innerHTML = `<div class="loading-container" style="color: var(--color-error);">Error: ${error.message}</div>`;
-    }
+function viewStockHistory(productId) {
+    window.location.href = `/webapp/inventory/movements?business_id=${businessId}&product_id=${productId}`;
 }
 
 function closeStockHistoryModal() {
@@ -1470,6 +1446,27 @@ function renderStockHistory(moves) {
         </table>
         </div>
     `;
+}
+
+/*
+ * Historial en modal mantenido por compatibilidad, pero ya no se usa como flujo principal.
+ */
+async function legacyOpenStockHistoryModal(productId) {
+    const product = allProducts.find(p => p.id === productId);
+    if (!product) return;
+    document.getElementById('history-product-name').textContent = product.name;
+    document.getElementById('stock-history-modal-overlay').classList.add('is-open');
+    document.getElementById('stock-history-body').innerHTML = '<div class="loading-container"><p>Cargando...</p></div>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    try {
+        const response = await fetch(`/api/v1/products/${productId}/stock/history`);
+        if (!response.ok) throw new Error('Error cargando historial');
+        const moves = await response.json();
+        renderStockHistory(moves);
+    } catch (error) {
+        document.getElementById('stock-history-body').innerHTML = `<div class="loading-container" style="color: var(--color-error);">Error: ${error.message}</div>`;
+    }
 }
 
 // ===== HELPERS DE INVENTARIO =====

@@ -386,11 +386,6 @@
 }
 
 /* ===== RESPONSIVE ===== */
-@media (max-width: 1400px) {
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
 
 @media (max-width: 1023px) {
     .main-grid {
@@ -412,11 +407,6 @@
 }
 
 @media (max-width: 767px) {
-    
-    .stats-grid {
-        grid-template-columns: 1fr;
-        gap: var(--space-md);
-    }
     
     .section-header {
         flex-direction: column;
