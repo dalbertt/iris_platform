@@ -1,0 +1,696 @@
+{% extends "base.html" %}
+
+{% block title %}{{ business.name }} - Movimientos de Inventario{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
+<style>
+.stat-card.incoming { border-left-color: var(--color-success); }
+.stat-card.outgoing { border-left-color: var(--color-error); }
+.stat-card.value { border-left-color: var(--color-info); }
+.stat-card.low-stock { border-left-color: var(--color-warning); }
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+}
+
+.filter-actions {
+    display: flex;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.movements-table-wrapper {
+    display: none;
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: auto;
+}
+
+.movements-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 980px;
+}
+
+.movements-table thead {
+    background: var(--color-gray-50);
+    border-bottom: 2px solid var(--color-gray-200);
+}
+
+.movements-table th {
+    padding: var(--space-md);
+    text-align: left;
+    font-size: var(--font-size-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-gray-700);
+}
+
+.movements-table td {
+    padding: var(--space-md);
+    border-top: 1px solid var(--color-gray-200);
+    color: var(--color-gray-900);
+    vertical-align: middle;
+}
+
+.movements-cards {
+    display: grid;
+    gap: var(--space-md);
+}
+
+.movement-card {
+    border-left: 4px solid var(--color-gray-300);
+}
+
+.movement-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+}
+
+.movement-product {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+}
+
+.movement-product-name {
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.product-thumb.placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-gray-100);
+    color: var(--color-gray-400);
+}
+
+.movement-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-sm);
+    font-size: var(--font-size-sm);
+}
+
+.movement-reason {
+    margin-top: var(--space-sm);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
+}
+
+.type-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: var(--font-weight-semibold);
+}
+
+.type-badge.INCOMING {
+    background: rgba(16, 185, 129, 0.12);
+    color: #065f46;
+}
+
+.type-badge.OUTGOING {
+    background: rgba(239, 68, 68, 0.12);
+    color: #991b1b;
+}
+
+.type-badge.RETURN {
+    background: rgba(59, 130, 246, 0.12);
+    color: #1e40af;
+}
+
+.type-badge.INITIAL {
+    background: rgba(107, 114, 128, 0.15);
+    color: #374151;
+}
+
+.type-badge.CORRECTION {
+    background: rgba(245, 158, 11, 0.16);
+    color: #92400e;
+}
+
+.qty-value {
+    font-weight: var(--font-weight-semibold);
+}
+
+.qty-positive { color: var(--color-success); }
+.qty-negative { color: var(--color-error); }
+
+.pagination-row {
+    margin-top: var(--space-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-md);
+}
+
+.empty-state {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: var(--space-2xl);
+    text-align: center;
+    color: var(--color-gray-600);
+}
+
+@media (min-width: 768px) {
+    .filter-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .filter-actions {
+        justify-content: flex-end;
+    }
+
+    .movements-table-wrapper {
+        display: block;
+    }
+
+    .movements-cards {
+        display: none;
+    }
+}
+</style>
+{% endblock %}
+
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<span>Inventario</span>
+<span class="separator" id="breadcrumb-product-separator" {% if not initial_product_name %}style="display: none;"{% endif %}>/</span>
+<span id="breadcrumb-product" {% if not initial_product_name %}style="display: none;"{% endif %}>{{ initial_product_name or '' }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="module-dashboard">
+    <div class="dashboard-container">
+        <div class="stats-grid">
+            <div class="stat-card incoming">
+                <div class="stat-header">
+                    <div class="stat-icon"><i data-lucide="arrow-down-circle"></i></div>
+                    <div class="stat-label">Entradas</div>
+                </div>
+                <div class="stat-number" id="incoming-units">0</div>
+            </div>
+            <div class="stat-card outgoing">
+                <div class="stat-header">
+                    <div class="stat-icon"><i data-lucide="arrow-up-circle"></i></div>
+                    <div class="stat-label">Salidas</div>
+                </div>
+                <div class="stat-number" id="outgoing-units">0</div>
+            </div>
+            <div class="stat-card value">
+                <div class="stat-header">
+                    <div class="stat-icon"><i data-lucide="badge-dollar-sign"></i></div>
+                    <div class="stat-label">Valor inventario</div>
+                </div>
+                <div class="stat-number" id="inventory-value">—</div>
+            </div>
+            <div class="stat-card low-stock">
+                <div class="stat-header">
+                    <div class="stat-icon"><i data-lucide="alert-triangle"></i></div>
+                    <div class="stat-label">Stock bajo</div>
+                </div>
+                <div class="stat-number" id="low-stock-count">0</div>
+            </div>
+        </div>
+
+        <div class="module-section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <i data-lucide="package-check"></i>
+                    Movimientos de Inventario
+                </h2>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="filter-product">Producto</label>
+                        <select id="filter-product" class="form-input">
+                            <option value="">Todos los productos</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="filter-type">Tipo de movimiento</label>
+                        <select id="filter-type" class="form-input">
+                            <option value="">Todos</option>
+                            <option value="INCOMING">Entrada</option>
+                            <option value="OUTGOING">Salida</option>
+                            <option value="RETURN">Devolución</option>
+                            <option value="INITIAL">Carga inicial</option>
+                            <option value="CORRECTION">Corrección</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="filter-date-from">Fecha desde</label>
+                        <input id="filter-date-from" type="date" class="form-input">
+                    </div>
+                    <div class="filter-group">
+                        <label for="filter-date-to">Fecha hasta</label>
+                        <input id="filter-date-to" type="date" class="form-input">
+                    </div>
+                </div>
+                <div class="filter-actions" style="margin-top: var(--space-md);">
+                    <button type="button" class="btn btn-secondary" id="clear-filters-btn">
+                        <i data-lucide="x-circle"></i>
+                        Limpiar filtros
+                    </button>
+                </div>
+            </div>
+
+            <div id="loading-container" class="loading-container" style="display:none;">
+                <i data-lucide="loader" style="animation: spin 1s linear infinite;"></i>
+                <p>Cargando movimientos...</p>
+            </div>
+
+            <div id="empty-state" class="empty-state" style="display:none;">
+                <p>No hay movimientos para los filtros seleccionados.</p>
+            </div>
+
+            <div class="movements-table-wrapper" id="movements-table-wrapper">
+                <table class="movements-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Producto</th>
+                            <th>Tipo</th>
+                            <th>Cantidad</th>
+                            <th>Stock antes → después</th>
+                            <th>Costo unitario</th>
+                            <th>Razón</th>
+                            <th>Usuario</th>
+                        </tr>
+                    </thead>
+                    <tbody id="movements-table-body"></tbody>
+                </table>
+            </div>
+
+            <div class="movements-cards" id="movements-cards"></div>
+
+            <div class="pagination-row" id="pagination-row" style="display:none;">
+                <button class="btn btn-secondary btn-sm" id="prev-page-btn">Anterior</button>
+                <span id="pagination-label">Página 1 de 1</span>
+                <button class="btn btn-secondary btn-sm" id="next-page-btn">Siguiente</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const businessId = {{ business.id }};
+const initialProductId = {{ initial_product_id if initial_product_id is not none else 'null' }};
+const initialProductName = {{ (initial_product_name or '') | tojson }};
+
+const TYPE_LABELS = {
+    INCOMING: 'Entrada',
+    OUTGOING: 'Salida',
+    RETURN: 'Devolución',
+    INITIAL: 'Carga inicial',
+    CORRECTION: 'Corrección'
+};
+
+let state = {
+    product_id: null,
+    move_type: '',
+    date_from: '',
+    date_to: '',
+    page: 1,
+    per_page: 50
+};
+
+let paginationState = {
+    total: 0,
+    pages: 0
+};
+
+function parseUrlState() {
+    const params = new URLSearchParams(window.location.search);
+    state.product_id = params.get('product_id') || null;
+    state.move_type = params.get('move_type') || '';
+    state.date_from = params.get('date_from') || '';
+    state.date_to = params.get('date_to') || '';
+    state.page = Math.max(parseInt(params.get('page') || '1', 10), 1);
+
+    if (!state.product_id && initialProductId) {
+        state.product_id = String(initialProductId);
+    }
+}
+
+function applyStateToFilters() {
+    document.getElementById('filter-product').value = state.product_id || '';
+    document.getElementById('filter-type').value = state.move_type;
+    document.getElementById('filter-date-from').value = state.date_from;
+    document.getElementById('filter-date-to').value = state.date_to;
+}
+
+function buildSearchParams(includePage = true) {
+    const params = new URLSearchParams();
+    params.set('business_id', String(businessId));
+
+    if (state.product_id) params.set('product_id', state.product_id);
+    if (state.move_type) params.set('move_type', state.move_type);
+    if (state.date_from) params.set('date_from', state.date_from);
+    if (state.date_to) params.set('date_to', state.date_to);
+    if (includePage) params.set('page', String(state.page));
+
+    return params;
+}
+
+function pushUrl() {
+    const params = buildSearchParams(true);
+    history.pushState({}, '', `/webapp/inventory/movements?${params.toString()}`);
+}
+
+function setLoading(isLoading) {
+    document.getElementById('loading-container').style.display = isLoading ? 'block' : 'none';
+}
+
+function formatDate(dateString) {
+    return new Date(dateString).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function formatQuantity(value) {
+    const qty = Number(value || 0);
+    const sign = qty > 0 ? '+' : '';
+    const cls = qty >= 0 ? 'qty-positive' : 'qty-negative';
+    return `<span class="qty-value ${cls}">${sign}${qty}</span>`;
+}
+
+function formatCost(value) {
+    if (value === null || value === undefined) {
+        return '—';
+    }
+    return Number(value).toFixed(2);
+}
+
+function getProductName(line) {
+    return line && line.product_name ? line.product_name : '—';
+}
+
+function updateBreadcrumb() {
+    const breadcrumb = document.getElementById('breadcrumb-product');
+    const separator = document.getElementById('breadcrumb-product-separator');
+
+    if (!state.product_id) {
+        breadcrumb.style.display = 'none';
+        separator.style.display = 'none';
+        breadcrumb.textContent = '';
+        return;
+    }
+
+    const productSelect = document.getElementById('filter-product');
+    const selectedOption = productSelect.options[productSelect.selectedIndex];
+    const productName = selectedOption && selectedOption.value
+        ? selectedOption.textContent
+        : initialProductName;
+
+    breadcrumb.textContent = productName || '';
+    breadcrumb.style.display = productName ? 'inline' : 'none';
+    separator.style.display = productName ? 'inline' : 'none';
+}
+
+function flattenRows(items) {
+    const rows = [];
+    for (const move of items) {
+        if (!move.lines || move.lines.length === 0) {
+            rows.push({ move, line: null });
+            continue;
+        }
+        for (const line of move.lines) {
+            rows.push({ move, line });
+        }
+    }
+    return rows;
+}
+
+function renderMovements(items) {
+    const rows = flattenRows(items);
+    const tbody = document.getElementById('movements-table-body');
+    const cards = document.getElementById('movements-cards');
+    const emptyState = document.getElementById('empty-state');
+
+    if (!rows.length) {
+        tbody.innerHTML = '';
+        cards.innerHTML = '';
+        emptyState.style.display = 'block';
+        return;
+    }
+
+    emptyState.style.display = 'none';
+
+    tbody.innerHTML = rows.map(({ move, line }) => {
+        const qtyBefore = line ? line.qty_before : '—';
+        const qtyAfter = line ? line.qty_after : '—';
+        const userName = move.creator_name || 'Sistema';
+        const typeLabel = TYPE_LABELS[move.move_type] || move.move_type;
+
+        return `
+            <tr>
+                <td>${formatDate(move.created_at)}</td>
+                <td>${getProductName(line)}</td>
+                <td><span class="type-badge ${move.move_type}">${typeLabel}</span></td>
+                <td>${line ? formatQuantity(line.quantity) : '—'}</td>
+                <td>${qtyBefore} → ${qtyAfter}</td>
+                <td>${line ? formatCost(line.unit_cost) : '—'}</td>
+                <td>${move.reason || '—'}</td>
+                <td>${userName}</td>
+            </tr>
+        `;
+    }).join('');
+
+    cards.innerHTML = rows.map(({ move, line }) => {
+        const userName = move.creator_name || 'Sistema';
+        const typeLabel = TYPE_LABELS[move.move_type] || move.move_type;
+        const thumb = line && line.product_image_url
+            ? `<img src="${line.product_image_url}" alt="${getProductName(line)}" class="product-thumb">`
+            : '<span class="product-thumb placeholder"><i data-lucide="image"></i></span>';
+
+        return `
+            <div class="card movement-card">
+                <div class="card-body">
+                    <div class="movement-card-header">
+                        <div class="movement-product">
+                            ${thumb}
+                            <div class="movement-product-name">${getProductName(line)}</div>
+                        </div>
+                        <span class="type-badge ${move.move_type}">${typeLabel}</span>
+                    </div>
+                    <div class="movement-meta">
+                        <div><strong>Cantidad:</strong> ${line ? formatQuantity(line.quantity) : '—'}</div>
+                        <div><strong>Fecha:</strong> ${formatDate(move.created_at)}</div>
+                        <div><strong>Stock:</strong> ${line ? `${line.qty_before} → ${line.qty_after}` : '—'}</div>
+                        <div><strong>Usuario:</strong> ${userName}</div>
+                    </div>
+                    <div class="movement-reason"><strong>Razón:</strong> ${move.reason || '—'}</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderSummary(summary) {
+    document.getElementById('incoming-units').textContent = summary.incoming_units || 0;
+    document.getElementById('outgoing-units').textContent = summary.outgoing_units || 0;
+    document.getElementById('low-stock-count').textContent = summary.low_stock_count || 0;
+
+    const valueEl = document.getElementById('inventory-value');
+    if (summary.inventory_value === null || summary.inventory_value === undefined) {
+        valueEl.textContent = '—';
+    } else {
+        valueEl.textContent = Number(summary.inventory_value).toFixed(2);
+    }
+}
+
+function renderPagination() {
+    const row = document.getElementById('pagination-row');
+    const prev = document.getElementById('prev-page-btn');
+    const next = document.getElementById('next-page-btn');
+    const label = document.getElementById('pagination-label');
+
+    if (!paginationState.pages || paginationState.pages <= 1) {
+        row.style.display = 'none';
+        return;
+    }
+
+    row.style.display = 'flex';
+    label.textContent = `Página ${state.page} de ${paginationState.pages}`;
+    prev.disabled = state.page <= 1;
+    next.disabled = state.page >= paginationState.pages;
+}
+
+async function loadProductsFilter() {
+    const select = document.getElementById('filter-product');
+
+    try {
+        const response = await fetch(`/api/v1/products/business/${businessId}`);
+        if (!response.ok) {
+            throw new Error('No se pudo cargar el listado de productos');
+        }
+
+        const products = await response.json();
+        const tracked = products.filter((product) => product.track_inventory);
+
+        select.innerHTML = '<option value="">Todos los productos</option>';
+
+        tracked.forEach((product) => {
+            const option = document.createElement('option');
+            option.value = String(product.id);
+            option.textContent = product.name;
+            select.appendChild(option);
+        });
+
+        if (state.product_id && !Array.from(select.options).some((option) => option.value === state.product_id) && initialProductName) {
+            const fallbackOption = document.createElement('option');
+            fallbackOption.value = state.product_id;
+            fallbackOption.textContent = initialProductName;
+            select.appendChild(fallbackOption);
+        }
+
+        select.value = state.product_id || '';
+    } catch (error) {
+        console.error('Error cargando productos para filtro:', error);
+    }
+}
+
+async function loadData() {
+    setLoading(true);
+
+    try {
+        const movementParams = buildSearchParams(true);
+        movementParams.set('per_page', String(state.per_page));
+
+        const summaryParams = buildSearchParams(false);
+
+        const [movementsResponse, summaryResponse] = await Promise.all([
+            fetch(`/api/v1/inventory/movements?${movementParams.toString()}`),
+            fetch(`/api/v1/inventory/summary?${summaryParams.toString()}`)
+        ]);
+
+        if (!movementsResponse.ok) {
+            throw new Error('No se pudo cargar el historial de movimientos');
+        }
+
+        if (!summaryResponse.ok) {
+            throw new Error('No se pudo cargar el resumen de inventario');
+        }
+
+        const movementsPayload = await movementsResponse.json();
+        const summaryPayload = await summaryResponse.json();
+
+        paginationState.total = movementsPayload.total || 0;
+        paginationState.pages = movementsPayload.pages || 0;
+
+        if (state.page > paginationState.pages && paginationState.pages > 0) {
+            state.page = paginationState.pages;
+            pushUrl();
+            await loadData();
+            return;
+        }
+
+        renderMovements(movementsPayload.items || []);
+        renderSummary(summaryPayload);
+        renderPagination();
+        updateBreadcrumb();
+
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    } catch (error) {
+        console.error(error);
+        document.getElementById('movements-table-body').innerHTML = '';
+        document.getElementById('movements-cards').innerHTML = '<div class="empty-state">Error cargando movimientos.</div>';
+    } finally {
+        setLoading(false);
+    }
+}
+
+function onFilterChange() {
+    state.product_id = document.getElementById('filter-product').value || null;
+    state.move_type = document.getElementById('filter-type').value || '';
+    state.date_from = document.getElementById('filter-date-from').value || '';
+    state.date_to = document.getElementById('filter-date-to').value || '';
+    state.page = 1;
+
+    pushUrl();
+    loadData();
+}
+
+function onClearFilters() {
+    state = {
+        product_id: null,
+        move_type: '',
+        date_from: '',
+        date_to: '',
+        page: 1,
+        per_page: 50
+    };
+
+    applyStateToFilters();
+    pushUrl();
+    loadData();
+}
+
+function onPageChange(delta) {
+    const nextPage = state.page + delta;
+    if (nextPage < 1 || (paginationState.pages > 0 && nextPage > paginationState.pages)) {
+        return;
+    }
+
+    state.page = nextPage;
+    pushUrl();
+    loadData();
+}
+
+window.addEventListener('popstate', () => {
+    parseUrlState();
+    applyStateToFilters();
+    loadProductsFilter().then(loadData);
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+    parseUrlState();
+    applyStateToFilters();
+
+    await loadProductsFilter();
+    applyStateToFilters();
+
+    document.getElementById('filter-product').addEventListener('change', onFilterChange);
+    document.getElementById('filter-type').addEventListener('change', onFilterChange);
+    document.getElementById('filter-date-from').addEventListener('change', onFilterChange);
+    document.getElementById('filter-date-to').addEventListener('change', onFilterChange);
+    document.getElementById('clear-filters-btn').addEventListener('click', onClearFilters);
+    document.getElementById('prev-page-btn').addEventListener('click', () => onPageChange(-1));
+    document.getElementById('next-page-btn').addEventListener('click', () => onPageChange(1));
+
+    await loadData();
+
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+});
+</script>
+{% endblock %}

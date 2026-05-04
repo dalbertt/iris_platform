@@ -4,8 +4,8 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
-| 1 | [0008](docs/specs/0008-inventory-conversational.md) | Integración de inventario al pipeline conversacional | ~2 días |
-| 2| [0009](docs/specs/0009-inventory-movements-page.md) | Módulo Inventario: página de movimientos con filtros URL | ~2 días |
+| 2 | [0008](docs/specs/0008-inventory-conversational.md) | Integración de inventario al pipeline conversacional | ~2 días |
+| 1 | [0009](docs/specs/0009-inventory-movements-page.md) | Módulo Inventario: página de movimientos con filtros URL | ~2 días |
 
 ## Operaciones pendientes
 

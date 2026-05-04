@@ -96,6 +96,8 @@ class StockAdjustment(BaseModel):
 class StockMoveLineResponse(BaseModel):
     id:         int
     product_id: int
+    product_name: Optional[str] = None
+    product_image_url: Optional[str] = None
     quantity:   int
     qty_before: int
     qty_after:  int
@@ -110,8 +112,27 @@ class StockMoveResponse(BaseModel):
     move_type:  StockMoveType
     reason:     Optional[str]
     created_by: Optional[int]
+    creator_name: Optional[str] = None
     created_at: datetime
     lines:      list[StockMoveLineResponse]
 
     class Config:
         from_attributes = True
+
+
+class MovementsPageResponse(BaseModel):
+    items: list[StockMoveResponse]
+    total: int
+    page: int
+    per_page: int
+    pages: int
+
+    class Config:
+        from_attributes = True
+
+
+class InventorySummary(BaseModel):
+    incoming_units: int
+    outgoing_units: int
+    inventory_value: Optional[Decimal]
+    low_stock_count: int
