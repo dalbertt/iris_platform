@@ -355,20 +355,10 @@
     .form-row-2 {
         grid-template-columns: repeat(2, 1fr);
     }
-
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
     
     .filter-grid {
         grid-template-columns: 1fr 1fr auto;
         align-items: end;
-    }
-}
-
-@media (min-width: 1024px) {
-    .stats-grid {
-        grid-template-columns: repeat(4, 1fr);
     }
 }
 
@@ -383,11 +373,6 @@
 
 @media (max-width: 767px) {
     /* Mobile: Mostrar cards, ocultar tabla */
-    
-    .stats-grid {
-        grid-template-columns: 1fr;
-        gap: var(--space-md);
-    }
 
     .section-header {
         flex-direction: column;
