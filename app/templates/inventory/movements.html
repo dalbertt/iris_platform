@@ -5,10 +5,78 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
 <style>
-.stat-card.incoming { border-left-color: var(--color-success); }
-.stat-card.outgoing { border-left-color: var(--color-error); }
-.stat-card.value { border-left-color: var(--color-info); }
-.stat-card.low-stock { border-left-color: var(--color-warning); }
+.filter-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.filter-badge {
+    display: none;
+    background: var(--color-primary);
+    color: #fff;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    padding: 1px 7px;
+    line-height: 1.4;
+    margin-left: 2px;
+}
+
+.filter-badge.visible {
+    display: inline-block;
+}
+
+.filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    align-items: center;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--color-gray-100);
+    border: 1px solid var(--color-gray-300);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-800);
+}
+
+.filter-chip-remove {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    color: var(--color-gray-500);
+    display: flex;
+    align-items: center;
+}
+
+.filter-chip-remove:hover {
+    color: var(--color-error);
+}
+
+.filter-panel {
+    display: none;
+    margin-top: var(--space-sm);
+}
+
+.filter-panel.open {
+    display: block;
+}
+
+.section-count {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-gray-500);
+    margin-left: var(--space-xs);
+}
 
 .filter-grid {
     display: grid;
@@ -177,6 +245,19 @@
 }
 
 @media (min-width: 768px) {
+    .filter-toggle-btn {
+        display: none;
+    }
+
+    .filter-chips {
+        display: none;
+    }
+
+    .filter-panel {
+        display: block !important;
+        margin-top: 0;
+    }
+
     .filter-grid {
         grid-template-columns: repeat(4, 1fr);
     }
@@ -207,78 +288,59 @@
 {% block content %}
 <div class="module-dashboard">
     <div class="dashboard-container">
-        <div class="stats-grid">
-            <div class="stat-card incoming">
-                <div class="stat-header">
-                    <div class="stat-icon"><i data-lucide="arrow-down-circle"></i></div>
-                    <div class="stat-label">Entradas</div>
-                </div>
-                <div class="stat-number" id="incoming-units">0</div>
-            </div>
-            <div class="stat-card outgoing">
-                <div class="stat-header">
-                    <div class="stat-icon"><i data-lucide="arrow-up-circle"></i></div>
-                    <div class="stat-label">Salidas</div>
-                </div>
-                <div class="stat-number" id="outgoing-units">0</div>
-            </div>
-            <div class="stat-card value">
-                <div class="stat-header">
-                    <div class="stat-icon"><i data-lucide="badge-dollar-sign"></i></div>
-                    <div class="stat-label">Valor inventario</div>
-                </div>
-                <div class="stat-number" id="inventory-value">—</div>
-            </div>
-            <div class="stat-card low-stock">
-                <div class="stat-header">
-                    <div class="stat-icon"><i data-lucide="alert-triangle"></i></div>
-                    <div class="stat-label">Stock bajo</div>
-                </div>
-                <div class="stat-number" id="low-stock-count">0</div>
-            </div>
-        </div>
-
         <div class="module-section">
             <div class="section-header">
                 <h2 class="section-title">
                     <i data-lucide="package-check"></i>
                     Movimientos de Inventario
+                    <span class="section-count" id="total-count-display"></span>
                 </h2>
             </div>
 
             <div class="filter-section">
-                <div class="filter-grid">
-                    <div class="filter-group">
-                        <label for="filter-product">Producto</label>
-                        <select id="filter-product" class="form-input">
-                            <option value="">Todos los productos</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label for="filter-type">Tipo de movimiento</label>
-                        <select id="filter-type" class="form-input">
-                            <option value="">Todos</option>
-                            <option value="INCOMING">Entrada</option>
-                            <option value="OUTGOING">Salida</option>
-                            <option value="RETURN">Devolución</option>
-                            <option value="INITIAL">Carga inicial</option>
-                            <option value="CORRECTION">Corrección</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label for="filter-date-from">Fecha desde</label>
-                        <input id="filter-date-from" type="date" class="form-input">
-                    </div>
-                    <div class="filter-group">
-                        <label for="filter-date-to">Fecha hasta</label>
-                        <input id="filter-date-to" type="date" class="form-input">
-                    </div>
-                </div>
-                <div class="filter-actions" style="margin-top: var(--space-md);">
-                    <button type="button" class="btn btn-secondary" id="clear-filters-btn">
-                        <i data-lucide="x-circle"></i>
-                        Limpiar filtros
+                <div class="filter-bar">
+                    <button type="button" class="btn btn-secondary filter-toggle-btn" id="filter-toggle-btn">
+                        <i data-lucide="sliders-horizontal"></i>
+                        Filtrar
+                        <span class="filter-badge" id="filter-badge"></span>
                     </button>
+                    <div class="filter-chips" id="filter-chips"></div>
+                </div>
+
+                <div class="filter-panel" id="filter-panel">
+                    <div class="filter-grid">
+                        <div class="filter-group">
+                            <label for="filter-product">Producto</label>
+                            <select id="filter-product" class="form-input">
+                                <option value="">Todos los productos</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-type">Tipo de movimiento</label>
+                            <select id="filter-type" class="form-input">
+                                <option value="">Todos</option>
+                                <option value="INCOMING">Entrada</option>
+                                <option value="OUTGOING">Salida</option>
+                                <option value="RETURN">Devolución</option>
+                                <option value="INITIAL">Carga inicial</option>
+                                <option value="CORRECTION">Corrección</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-date-from">Fecha desde</label>
+                            <input id="filter-date-from" type="date" class="form-input">
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-date-to">Fecha hasta</label>
+                            <input id="filter-date-to" type="date" class="form-input">
+                        </div>
+                    </div>
+                    <div class="filter-actions" style="margin-top: var(--space-md);">
+                        <button type="button" class="btn btn-secondary" id="clear-filters-btn">
+                            <i data-lucide="x-circle"></i>
+                            Limpiar filtros
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -512,19 +574,6 @@ function renderMovements(items) {
     }).join('');
 }
 
-function renderSummary(summary) {
-    document.getElementById('incoming-units').textContent = summary.incoming_units || 0;
-    document.getElementById('outgoing-units').textContent = summary.outgoing_units || 0;
-    document.getElementById('low-stock-count').textContent = summary.low_stock_count || 0;
-
-    const valueEl = document.getElementById('inventory-value');
-    if (summary.inventory_value === null || summary.inventory_value === undefined) {
-        valueEl.textContent = '—';
-    } else {
-        valueEl.textContent = Number(summary.inventory_value).toFixed(2);
-    }
-}
-
 function renderPagination() {
     const row = document.getElementById('pagination-row');
     const prev = document.getElementById('prev-page-btn');
@@ -583,26 +632,21 @@ async function loadData() {
         const movementParams = buildSearchParams(true);
         movementParams.set('per_page', String(state.per_page));
 
-        const summaryParams = buildSearchParams(false);
-
-        const [movementsResponse, summaryResponse] = await Promise.all([
-            fetch(`/api/v1/inventory/movements?${movementParams.toString()}`),
-            fetch(`/api/v1/inventory/summary?${summaryParams.toString()}`)
-        ]);
+        const movementsResponse = await fetch(`/api/v1/inventory/movements?${movementParams.toString()}`);
 
         if (!movementsResponse.ok) {
             throw new Error('No se pudo cargar el historial de movimientos');
         }
 
-        if (!summaryResponse.ok) {
-            throw new Error('No se pudo cargar el resumen de inventario');
-        }
-
         const movementsPayload = await movementsResponse.json();
-        const summaryPayload = await summaryResponse.json();
 
         paginationState.total = movementsPayload.total || 0;
         paginationState.pages = movementsPayload.pages || 0;
+
+        const totalCountEl = document.getElementById('total-count-display');
+        if (totalCountEl) {
+            totalCountEl.textContent = paginationState.total > 0 ? `· ${paginationState.total} registros` : '';
+        }
 
         if (state.page > paginationState.pages && paginationState.pages > 0) {
             state.page = paginationState.pages;
@@ -612,7 +656,6 @@ async function loadData() {
         }
 
         renderMovements(movementsPayload.items || []);
-        renderSummary(summaryPayload);
         renderPagination();
         updateBreadcrumb();
 
@@ -628,15 +671,97 @@ async function loadData() {
     }
 }
 
+function countActiveFilters() {
+    let count = 0;
+    if (state.product_id) count++;
+    if (state.move_type) count++;
+    if (state.date_from) count++;
+    if (state.date_to) count++;
+    return count;
+}
+
+function getProductLabel() {
+    const select = document.getElementById('filter-product');
+    const option = Array.from(select.options).find(o => o.value === state.product_id);
+    return option ? option.textContent : String(state.product_id);
+}
+
+function renderFilterChips() {
+    const container = document.getElementById('filter-chips');
+    if (!container) return;
+
+    const removeCallbacks = [];
+    const chipDefs = [];
+
+    if (state.product_id) {
+        chipDefs.push({ label: getProductLabel() });
+        removeCallbacks.push(() => {
+            state.product_id = null;
+            document.getElementById('filter-product').value = '';
+            applyFiltersChanged();
+        });
+    }
+    if (state.move_type) {
+        chipDefs.push({ label: TYPE_LABELS[state.move_type] || state.move_type });
+        removeCallbacks.push(() => {
+            state.move_type = '';
+            document.getElementById('filter-type').value = '';
+            applyFiltersChanged();
+        });
+    }
+    if (state.date_from) {
+        chipDefs.push({ label: `Desde: ${state.date_from}` });
+        removeCallbacks.push(() => {
+            state.date_from = '';
+            document.getElementById('filter-date-from').value = '';
+            applyFiltersChanged();
+        });
+    }
+    if (state.date_to) {
+        chipDefs.push({ label: `Hasta: ${state.date_to}` });
+        removeCallbacks.push(() => {
+            state.date_to = '';
+            document.getElementById('filter-date-to').value = '';
+            applyFiltersChanged();
+        });
+    }
+
+    window._chipRemoveCallbacks = removeCallbacks;
+
+    container.innerHTML = chipDefs.map((chip, i) => `
+        <span class="filter-chip">
+            ${chip.label}
+            <button type="button" class="filter-chip-remove" aria-label="Quitar filtro" onclick="window._chipRemoveCallbacks[${i}]()">
+                <i data-lucide="x" style="width:12px;height:12px;"></i>
+            </button>
+        </span>
+    `).join('');
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function updateFilterBadge() {
+    const count = countActiveFilters();
+    const badge = document.getElementById('filter-badge');
+    if (!badge) return;
+    badge.textContent = String(count);
+    badge.classList.toggle('visible', count > 0);
+}
+
+function applyFiltersChanged() {
+    state.page = 1;
+    updateFilterBadge();
+    renderFilterChips();
+    pushUrl();
+    loadData();
+}
+
 function onFilterChange() {
     state.product_id = document.getElementById('filter-product').value || null;
     state.move_type = document.getElementById('filter-type').value || '';
     state.date_from = document.getElementById('filter-date-from').value || '';
     state.date_to = document.getElementById('filter-date-to').value || '';
-    state.page = 1;
-
-    pushUrl();
-    loadData();
+    applyFiltersChanged();
 }
 
 function onClearFilters() {
@@ -650,6 +775,8 @@ function onClearFilters() {
     };
 
     applyStateToFilters();
+    updateFilterBadge();
+    renderFilterChips();
     pushUrl();
     loadData();
 }
@@ -668,6 +795,8 @@ function onPageChange(delta) {
 window.addEventListener('popstate', () => {
     parseUrlState();
     applyStateToFilters();
+    updateFilterBadge();
+    renderFilterChips();
     loadProductsFilter().then(loadData);
 });
 
@@ -678,6 +807,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadProductsFilter();
     applyStateToFilters();
 
+    updateFilterBadge();
+    renderFilterChips();
+
     document.getElementById('filter-product').addEventListener('change', onFilterChange);
     document.getElementById('filter-type').addEventListener('change', onFilterChange);
     document.getElementById('filter-date-from').addEventListener('change', onFilterChange);
@@ -685,6 +817,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('clear-filters-btn').addEventListener('click', onClearFilters);
     document.getElementById('prev-page-btn').addEventListener('click', () => onPageChange(-1));
     document.getElementById('next-page-btn').addEventListener('click', () => onPageChange(1));
+
+    document.getElementById('filter-toggle-btn').addEventListener('click', () => {
+        document.getElementById('filter-panel').classList.toggle('open');
+    });
 
     await loadData();
 
