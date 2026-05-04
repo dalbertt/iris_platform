@@ -1,5 +1,7 @@
 # 0009 — Módulo Inventario: página de movimientos
 
+**Estado:** Completado — 4 de mayo de 2026
+
 ## Contexto
 
 Implementado el sistema de movimientos de stock en [0007](0007-inventory-management.md), el historial de movimientos se expone como modal cargado desde el product dashboard. A medida que el volumen de movimientos crece, esa vista no escala. Este spec convierte el historial en una **página dedicada** dentro de un nuevo módulo **Inventario** a nivel de menú (paralelo a Productos, Servicios, Empleados).
