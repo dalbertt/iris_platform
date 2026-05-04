@@ -2,14 +2,13 @@
 .module-dashboard {
     min-height: 100vh;
     background: var(--color-gray-50);
-    padding-bottom: var(--space-3xl);
 }
 
 /* ===== MAIN CONTAINER ===== */
 .dashboard-container {
     max-width: 1400px;
     margin: 0 auto;
-    padding: 0 var(--space-lg) var(--space-3xl);
+    padding: 0 var(--space-lg);
     position: relative;
 }
 

@@ -9,82 +9,80 @@
 /* Grid de módulos flotantes */
 .modules-grid {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-lg);
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-md);
 }
 
 @media (min-width: 768px) {
-    .modules-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (min-width: 1024px) {
     .modules-grid {
         grid-template-columns: repeat(3, 1fr);
     }
 }
 
+@media (min-width: 1024px) {
+    .modules-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
 /* Estilos de módulos con iconos */
 .module-icon-wrapper {
-    width: 56px;
-    height: 56px;
-    margin: 0 auto var(--space-md);
+    width: 48px;
+    height: 48px;
+    margin: 0 auto var(--space-sm);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-gray-50);
     border-radius: var(--radius-lg);
-    color: var(--color-primary);
     transition: all var(--transition-base);
 }
 
+/* Colores únicos por módulo */
+.module-icon-wrapper.icon-services   { background: rgba(249,115,22,0.12);  color: #c2410c; }
+.module-icon-wrapper.icon-products   { background: rgba(139,92,246,0.12);  color: #6d28d9; }
+.module-icon-wrapper.icon-inventory  { background: rgba(16,185,129,0.12);  color: #065f46; }
+.module-icon-wrapper.icon-delivery   { background: rgba(59,130,246,0.12);  color: #1d4ed8; }
+.module-icon-wrapper.icon-employees  { background: rgba(236,72,153,0.12);  color: #9d174d; }
+.module-icon-wrapper.icon-calendar   { background: rgba(245,158,11,0.12);  color: #92400e; }
+.module-icon-wrapper.icon-knowledge  { background: rgba(20,184,166,0.12);  color: #0f766e; }
+.module-icon-wrapper.icon-settings   { background: rgba(107,114,128,0.12); color: #374151; }
+
 .card-interactive:hover .module-icon-wrapper {
-    background: var(--color-primary);
-    color: var(--color-white);
-    transform: scale(1.1);
+    filter: brightness(1.1);
+    transform: scale(1.08);
 }
 
 .module-title {
     text-align: center;
-    margin-bottom: var(--space-sm);
-    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-xs);
+    font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
     color: var(--color-gray-900);
 }
 
 .module-description {
     text-align: center;
-    color: var(--color-gray-600);
-    font-size: var(--font-size-sm);
+    color: var(--color-gray-500);
+    font-size: var(--font-size-xs);
     line-height: var(--line-height-relaxed);
+    display: none;
+}
+
+@media (min-width: 768px) {
+    .module-description {
+        display: block;
+    }
+    .module-title {
+        font-size: var(--font-size-base);
+    }
 }
 
 /* Footer discreto con powered by */
 .dashboard-footer {
     text-align: center;
-    margin-top: var(--space-3xl);
+    margin-top: var(--space-2xl);
     padding: var(--space-md);
     border-top: 1px solid var(--color-gray-200);
-    background: var(--color-white);
-}
-
-.footer-content {
-    max-width: 600px;
-    margin: 0 auto;
-}
-
-.footer-content h3 {
-    font-size: var(--font-size-xl);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-gray-900);
-    margin-bottom: var(--space-md);
-}
-
-.footer-content p {
-    color: var(--color-gray-600);
-    line-height: var(--line-height-relaxed);
-    margin-bottom: var(--space-lg);
 }
 
 .powered-by {
@@ -92,9 +90,8 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-xs);
-    color: var(--color-gray-500);
-    font-size: var(--font-size-sm);
-    margin-top: var(--space-md);
+    color: var(--color-gray-400);
+    font-size: var(--font-size-xs);
 }
 
 .powered-by-logo {
@@ -141,26 +138,17 @@
 /* Responsive adjustments */
 @media (max-width: 1023px) {
     .dashboard-container {
-        padding: 0 var(--space-md) var(--space-xl);
+        padding: 0 var(--space-md);
     }
 }
 
 @media (max-width: 767px) {
     .modules-grid {
-        gap: var(--space-md);
+        gap: var(--space-sm);
     }
-    
-    .module-icon-wrapper {
-        width: 48px;
-        height: 48px;
-    }
-    
-    .module-title {
-        font-size: var(--font-size-base);
-    }
-    
-    .auth-message {
-        margin-top: calc(var(--space-xl) * -1);
+
+    .card {
+        padding: var(--space-md);
     }
 }
 </style>
@@ -179,9 +167,9 @@
         <div class="modules-grid">
             <!-- Gestión de Servicios -->
             <a href="/webapp/services?business_id={{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="wrench" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-services">
+                        <i data-lucide="wrench" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Servicios</h3>
                     <p class="module-description">
@@ -192,9 +180,9 @@
 
             <!-- Gestión de Productos -->
             <a href="/webapp/products?business_id={{ business.id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="package" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-products">
+                        <i data-lucide="package" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Productos</h3>
                     <p class="module-description">
@@ -205,9 +193,9 @@
 
             <!-- Gestión de Inventario -->
             <a href="/webapp/inventory/movements?business_id={{ business.id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="package-check" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-inventory">
+                        <i data-lucide="package-check" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Inventario</h3>
                     <p class="module-description">
@@ -218,9 +206,9 @@
 
             <!-- Gestión de Zonas de Entregas -->
             <a href="/webapp/delivery-zones?business_id={{ business.id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="map-pin" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-delivery">
+                        <i data-lucide="map-pin" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Zonas de Entregas</h3>
                     <p class="module-description">
@@ -231,9 +219,9 @@
 
             <!-- Gestión de Empleados -->
             <a href="/webapp/employees/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="users" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-employees">
+                        <i data-lucide="users" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Empleados</h3>
                     <p class="module-description">
@@ -244,9 +232,9 @@
 
             <!-- Sistema de Citas -->
             <a href="/webapp/appointments/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="calendar" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-calendar">
+                        <i data-lucide="calendar" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Sistema de Citas</h3>
                     <p class="module-description">
@@ -257,9 +245,9 @@
 
             <!-- Base de Conocimiento -->
             <a href="/webapp/knowledge/dashboard/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="book-open" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-knowledge">
+                        <i data-lucide="book-open" style="width: 24px; height: 24px;"></i>
                     </div>
                     <h3 class="module-title">Base de Conocimiento</h3>
                     <p class="module-description">
@@ -270,13 +258,13 @@
 
             <!-- Configuración del Negocio -->
             <a href="/webapp/business/settings/{{ business_id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
-                <div class="card-body">
-                    <div class="module-icon-wrapper">
-                        <i data-lucide="settings" style="width: 28px; height: 28px;"></i>
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-settings">
+                        <i data-lucide="settings" style="width: 24px; height: 24px;"></i>
                     </div>
-                    <h3 class="module-title">Configuración del Negocio</h3>
+                    <h3 class="module-title">Configuración</h3>
                     <p class="module-description">
-                        Gestiona la información de tu negocio, configuración de Telegram, chatbot y notificaciones.
+                        Gestiona la información de tu negocio, chatbot y notificaciones.
                     </p>
                 </div>
             </a>
@@ -310,20 +298,13 @@
         </div>
         {% endif %}
 
-        <!-- Footer con ayuda y powered by -->
+        <!-- Footer con powered by -->
         <div class="dashboard-footer">
-            <div class="footer-content">
-                <h3>¿Necesitas ayuda?</h3>
-                <p>
-                    Esta plataforma te permite administrar todos los aspectos de tu negocio de servicios.
-                    Gestiona tus servicios, empleados, citas y más desde un solo lugar.
-                </p>
-                <div class="powered-by">
-                    <span>Desarrollado con</span>
-                    <i data-lucide="zap" style="width: 16px; height: 16px; color: var(--color-primary);"></i>
-                    <span>por</span>
-                    <span class="powered-by-logo">Lab406</span>
-                </div>
+            <div class="powered-by">
+                <span>Desarrollado con</span>
+                <i data-lucide="zap" style="width: 13px; height: 13px; color: var(--color-primary);"></i>
+                <span>por</span>
+                <span class="powered-by-logo">Lab406</span>
             </div>
         </div>
     </div>
