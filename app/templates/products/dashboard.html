@@ -9,11 +9,40 @@
 /* ===== ESTILOS ESPECÍFICOS PARA GESTIÓN DE PRODUCTOS ===== */
 /* Usando sistema de diseño Lab406 con variables CSS */
 
-.stat-card.total { border-left-color: var(--color-primary); }
-.stat-card.active { border-left-color: var(--color-success); }
-.stat-card.featured { border-left-color: var(--color-warning); }
-.stat-card.OUT_OF_STOCK { border-left-color: var(--color-error); }
-.stat-card.low-stock { border-left-color: var(--color-warning); }
+.section-count {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-gray-500);
+    margin-left: var(--space-xs);
+}
+
+.stock-alert-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+}
+
+.stock-alert-chip.out-of-stock {
+    background: rgba(239, 68, 68, 0.12);
+    color: #991b1b;
+}
+
+.stock-alert-chip.low-stock {
+    background: rgba(245, 158, 11, 0.14);
+    color: #92400e;
+}
+
+.section-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
 
 .filter-grid {
     display: grid;
@@ -170,33 +199,39 @@
 /* Product Cards - Mobile Only */
 .products-cards-container {
     display: none;
+    padding: var(--space-md);
+    gap: var(--space-sm);
+    flex-direction: column;
 }
 
+/* Estado → color del borde izquierdo */
 .product-card {
-    margin-bottom: var(--space-md);
-    border-left-width: 4px;
-    border-left-color: var(--color-primary);
+    border-left: 4px solid var(--color-primary);
+    padding: 0;
+    overflow: hidden;
 }
 
-.product-card-main {
+.product-card.status-ACTIVE      { border-left-color: var(--color-primary); }
+.product-card.status-INACTIVE     { border-left-color: var(--color-gray-400); background: var(--color-gray-50); }
+.product-card.status-OUT_OF_STOCK { border-left-color: var(--color-error); background: linear-gradient(to right, rgba(239,68,68,0.04) 0%, var(--color-white) 50%); }
+
+/* ── Zona 1: Identidad (imagen + nombre + precio) ── */
+.product-card-identity {
     display: flex;
     gap: var(--space-md);
-    align-items: flex-start;
-    margin-bottom: var(--space-md);
+    align-items: center;
+    padding: var(--space-md);
     cursor: pointer;
-    border-radius: var(--radius-md);
     transition: background-color var(--transition-fast);
-    padding: var(--space-xs);
-    margin: calc(-1 * var(--space-xs)) calc(-1 * var(--space-xs)) var(--space-md);
 }
 
-.product-card-main:hover {
+.product-card-identity:hover {
     background-color: var(--color-gray-50);
 }
 
 .product-card-thumb {
-    width: 72px;
-    height: 72px;
+    width: 64px;
+    height: 64px;
     flex-shrink: 0;
     border-radius: var(--radius-md);
     overflow: hidden;
@@ -204,6 +239,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    border: 1px solid var(--color-gray-200);
 }
 
 .product-card-thumb img {
@@ -222,8 +258,8 @@
 }
 
 .product-card-thumb-placeholder i {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
 }
 
 .product-card-info {
@@ -231,34 +267,108 @@
     min-width: 0;
 }
 
-.product-card-name-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-xs);
-    margin-bottom: var(--space-xs);
-}
-
 .product-card-title {
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-semibold);
     color: var(--color-gray-900);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: var(--line-height-tight);
+    word-break: break-word;
+    margin-bottom: 4px;
 }
 
 .product-card-price {
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-gray-700);
-    margin-bottom: var(--space-xs);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary-dark);
 }
 
+.product-card-edit-hint {
+    display: flex;
+    align-items: center;
+    color: var(--color-gray-400);
+    flex-shrink: 0;
+}
+
+/* ── Zona 2: Estado / Stock ── */
+.product-card-status-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-md);
+    background: var(--color-gray-50);
+    border-top: 1px solid var(--color-gray-100);
+    border-bottom: 1px solid var(--color-gray-100);
+}
+
+.product-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+}
+
+.product-status-pill.ACTIVE      { background: rgba(49,99,180,0.1);  color: var(--color-primary-dark); }
+.product-status-pill.INACTIVE     { background: var(--color-gray-200); color: var(--color-gray-600); }
+.product-status-pill.OUT_OF_STOCK { background: rgba(239,68,68,0.12); color: #991b1b; }
+
+.product-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.product-status-dot.ACTIVE      { background: var(--color-primary); }
+.product-status-dot.INACTIVE     { background: var(--color-gray-400); }
+.product-status-dot.OUT_OF_STOCK { background: var(--color-error); }
+
+/* ── Zona 3: Acciones ── */
 .product-card-actions {
     display: flex;
-    gap: var(--space-sm);
+    align-items: stretch;
+    border-top: 1px solid var(--color-gray-100);
+}
+
+.product-card-action-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: var(--space-sm) var(--space-xs);
+    background: none;
+    border: none;
+    border-right: 1px solid var(--color-gray-100);
+    cursor: pointer;
+    color: var(--color-gray-600);
+    font-size: 10px;
+    font-weight: var(--font-weight-medium);
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+    text-align: center;
+    line-height: 1;
+}
+
+.product-card-action-btn:last-child {
+    border-right: none;
+}
+
+.product-card-action-btn:hover {
+    background: var(--color-gray-50);
+    color: var(--color-primary);
+}
+
+.product-card-action-btn.danger:hover {
+    background: rgba(239,68,68,0.08);
+    color: var(--color-error);
+}
+
+.product-card-action-btn i {
+    width: 18px;
+    height: 18px;
 }
 
 /* Empty State */
@@ -400,8 +510,106 @@
 
 #product-modal-overlay .modal-body,
 #stock-adjust-modal-overlay .modal-body {
-    max-height: calc(85vh - 250px); /* Restar header + footer (32px*2 padding cada uno + borders + contenido) */
+    max-height: calc(85vh - 250px);
     overflow-y: auto;
+}
+
+/* Stock Adjust Modal — redesign */
+#stock-adjust-modal-overlay .modal-header {
+    background: var(--color-primary-dark);
+    border-bottom: none;
+    padding: var(--space-lg) var(--space-xl);
+}
+
+#stock-adjust-modal-overlay .modal-title {
+    color: #fff;
+    font-size: var(--font-size-xl);
+}
+
+#stock-adjust-modal-overlay .modal-close {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+#stock-adjust-modal-overlay .modal-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+}
+
+.adjust-context-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    padding: var(--space-md) var(--space-xl);
+    background: rgba(49, 99, 180, 0.06);
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.adjust-context-product {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-900);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.adjust-context-label {
+    font-size: var(--font-size-xs);
+    color: var(--color-gray-500);
+    margin-bottom: 2px;
+}
+
+.adjust-stock-badge {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: 2px;
+}
+
+.adjust-stock-number {
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+}
+
+.adjust-stock-number.stock-ok  { color: var(--color-success); }
+.adjust-stock-number.stock-low { color: #d97706; }
+.adjust-stock-number.stock-zero { color: var(--color-error); }
+
+.adjust-stock-unit {
+    font-size: var(--font-size-xs);
+    color: var(--color-gray-400);
+    text-align: right;
+}
+
+#stock-adjust-modal-overlay .modal-body {
+    padding: var(--space-lg) var(--space-xl);
+}
+
+#stock-adjust-modal-overlay .modal-footer {
+    padding: var(--space-md) var(--space-xl);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.btn-ghost {
+    background: none;
+    border: none;
+    color: var(--color-gray-500);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    transition: color var(--transition-fast);
+    align-self: center;
+}
+
+.btn-ghost:hover {
+    color: var(--color-gray-900);
 }
 
 .product-form-section {
@@ -474,7 +682,7 @@
     }
     
     .products-cards-container {
-        display: block;
+        display: flex;
     }
     
     .alert-container {
@@ -539,62 +747,17 @@
 <div class="module-dashboard">
     <!-- Contenido principal -->
     <div class="dashboard-container">
-        <!-- Stats Cards -->
-        <div class="stats-grid" id="stats-container">
-            <div class="stat-card total">
-                <div class="stat-header">
-                    <div class="stat-icon">
-                        <i data-lucide="package"></i>
-                    </div>
-                    <div class="stat-label">Total Productos</div>
-                </div>
-                <div class="stat-number" id="total-products">-</div>
-            </div>
-            <div class="stat-card active">
-                <div class="stat-header">
-                    <div class="stat-icon">
-                        <i data-lucide="check-circle"></i>
-                    </div>
-                    <div class="stat-label">Productos Activos</div>
-                </div>
-                <div class="stat-number" id="active-products">-</div>
-            </div>
-            <div class="stat-card featured">
-                <div class="stat-header">
-                    <div class="stat-icon">
-                        <i data-lucide="star"></i>
-                    </div>
-                    <div class="stat-label">Destacados</div>
-                </div>
-                <div class="stat-number" id="featured-products">-</div>
-            </div>
-            <div class="stat-card OUT_OF_STOCK">
-                <div class="stat-header">
-                    <div class="stat-icon">
-                        <i data-lucide="alert-circle"></i>
-                    </div>
-                    <div class="stat-label">Sin Stock</div>
-                </div>
-                <div class="stat-number" id="OUT_OF_STOCK-products">-</div>
-            </div>
-            <div class="stat-card low-stock">
-                <div class="stat-header">
-                    <div class="stat-icon">
-                        <i data-lucide="alert-triangle"></i>
-                    </div>
-                    <div class="stat-label">Stock Bajo (≤5)</div>
-                </div>
-                <div class="stat-number" id="low-stock-products">-</div>
-            </div>
-        </div>
-
         <div class="module-section">
             <!-- Header -->
             <div class="section-header">
-                <h2 class="section-title">
-                    <i data-lucide="list"></i>
-                    Productos
-                </h2>
+                <div style="display: flex; flex-direction: column; gap: var(--space-xs);">
+                    <h2 class="section-title">
+                        <i data-lucide="list"></i>
+                        Productos
+                        <span class="section-count" id="total-products-count"></span>
+                    </h2>
+                    <div class="section-alerts" id="stock-alerts"></div>
+                </div>
                 <button class="btn btn-primary" onclick="openCreateModal()">
                     <i data-lucide="plus-circle"></i>
                     Nuevo Producto
@@ -653,7 +816,7 @@
 
 <!-- Modal de Ajuste de Stock -->
 <div id="stock-adjust-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeStockAdjustModal()">
-    <div class="modal">
+    <div class="modal" style="max-width: 420px;">
         <div class="modal-header">
             <h3 class="modal-title">
                 <i data-lucide="layers"></i>
@@ -663,14 +826,20 @@
                 <i data-lucide="x"></i>
             </button>
         </div>
+        <div class="adjust-context-banner">
+            <div style="min-width: 0;">
+                <div class="adjust-context-label">Producto</div>
+                <div class="adjust-context-product" id="adjust-product-name"></div>
+            </div>
+            <div class="adjust-stock-badge">
+                <div class="adjust-context-label" style="text-align: right;">Stock actual</div>
+                <div class="adjust-stock-number" id="adjust-current-stock">-</div>
+                <div class="adjust-stock-unit">unidades</div>
+            </div>
+        </div>
         <form id="stock-adjust-form">
             <div class="modal-body">
                 <input type="hidden" id="adjust-product-id">
-                <div class="form-group">
-                    <label>Producto</label>
-                    <div id="adjust-product-name" style="font-weight: var(--font-weight-semibold); color: var(--color-gray-900);"></div>
-                    <div style="margin-top: var(--space-xs); font-size: var(--font-size-sm); color: var(--color-gray-600);">Stock actual: <strong id="adjust-current-stock">-</strong></div>
-                </div>
                 <div class="form-group">
                     <label for="adjust-move-type">Tipo de movimiento *</label>
                     <select id="adjust-move-type" class="form-input" onchange="onAdjustTypeChange()">
@@ -692,17 +861,17 @@
                         <small class="form-help">Solo para entradas</small>
                     </div>
                 </div>
-                <div class="form-group">
+                <div class="form-group" style="margin-bottom: 0;">
                     <label for="adjust-reason">Razón (opcional)</label>
                     <input type="text" id="adjust-reason" class="form-input" maxlength="500" placeholder="Ej: Compra mayo 2026">
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeStockAdjustModal()">Cancelar</button>
-                <button type="submit" class="btn btn-primary" id="adjust-submit-btn">
+                <button type="submit" class="btn btn-primary" id="adjust-submit-btn" style="width: 100%;">
                     <i data-lucide="save"></i>
-                    <span id="adjust-submit-text">Registrar</span>
+                    <span id="adjust-submit-text">Registrar movimiento</span>
                 </button>
+                <button type="button" class="btn-ghost" onclick="closeStockAdjustModal()">Cancelar</button>
             </div>
         </form>
     </div>
@@ -930,16 +1099,24 @@ async function loadProducts() {
 // ===== ACTUALIZAR ESTADÍSTICAS =====
 function updateStats() {
     const total = allProducts.length;
-    const active = allProducts.filter(p => p.status === 'ACTIVE').length;
-    const featured = allProducts.filter(p => p.is_featured).length;
     const outOfStock = allProducts.filter(p => p.status === 'OUT_OF_STOCK').length;
     const lowStock = allProducts.filter(p => p.track_inventory && p.stock_quantity > 0 && p.stock_quantity <= 5).length;
-    
-    document.getElementById('total-products').textContent = total;
-    document.getElementById('active-products').textContent = active;
-    document.getElementById('featured-products').textContent = featured;
-    document.getElementById('OUT_OF_STOCK-products').textContent = outOfStock;
-    document.getElementById('low-stock-products').textContent = lowStock;
+
+    const countEl = document.getElementById('total-products-count');
+    if (countEl) countEl.textContent = total > 0 ? `· ${total}` : '';
+
+    const alertsEl = document.getElementById('stock-alerts');
+    if (alertsEl) {
+        const chips = [];
+        if (outOfStock > 0) {
+            chips.push(`<span class="stock-alert-chip out-of-stock"><i data-lucide="alert-circle" style="width:13px;height:13px;"></i>${outOfStock} sin stock</span>`);
+        }
+        if (lowStock > 0) {
+            chips.push(`<span class="stock-alert-chip low-stock"><i data-lucide="alert-triangle" style="width:13px;height:13px;"></i>${lowStock} stock bajo</span>`);
+        }
+        alertsEl.innerHTML = chips.join('');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
 }
 
 // ===== RENDERIZAR PRODUCTOS =====
@@ -1039,48 +1216,63 @@ function renderCards() {
         return;
     }
     
-    container.innerHTML = filteredProducts.map(product => `
-        <div class="card product-card">
-            <div class="card-body">
-                <div class="product-card-main" onclick="editProduct(${product.id})">
-                    <div class="product-card-thumb">
-                        ${product.image_url
-                            ? `<img src="${product.image_url}" alt="${product.name}" loading="lazy">`
-                            : `<div class="product-card-thumb-placeholder"><i data-lucide="package"></i></div>`
-                        }
-                    </div>
-                    <div class="product-card-info">
-                        <div class="product-card-name-row">
-                            <div class="product-card-title">${product.name}</div>
-                            <span class="badge ${product.status}" style="flex-shrink:0;"></span>
-                        </div>
-                        <div class="product-card-price">${product.currency === 'USD' ? '$' + product.price : product.price + ' CUP'}</div>
-                        ${product.track_inventory ? `<div>${getStockBadge(product)}</div>` : ''}
-                    </div>
-                </div>
+    const STATUS_LABELS = { ACTIVE: 'Activo', INACTIVE: 'Inactivo', OUT_OF_STOCK: 'Agotado' };
 
-                ${product.track_inventory ? `
-                <div class="product-card-actions">
-                    <button class="btn btn-secondary btn-sm" onclick="openStockAdjustModal(${product.id})" title="Ajustar stock">
-                        <i data-lucide="layers"></i>
-                    </button>
-                    <button class="btn btn-secondary btn-sm" onclick="viewStockHistory(${product.id})" title="Historial">
-                        <i data-lucide="clock"></i>
-                    </button>
-                    <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')" title="Eliminar">
-                        <i data-lucide="trash-2"></i>
-                    </button>
+    container.innerHTML = filteredProducts.map(product => {
+        const priceDisplay = product.currency === 'USD' ? '$' + product.price : product.price + ' CUP';
+        const statusLabel = STATUS_LABELS[product.status] || product.status;
+        const thumbHtml = product.image_url
+            ? `<img src="${product.image_url}" alt="${product.name}" loading="lazy">`
+            : `<div class="product-card-thumb-placeholder"><i data-lucide="package"></i></div>`;
+
+        const inventoryActions = product.track_inventory ? `
+            <button class="product-card-action-btn" onclick="openStockAdjustModal(${product.id})">
+                <i data-lucide="layers"></i>
+                Stock
+            </button>
+            <button class="product-card-action-btn" onclick="viewStockHistory(${product.id})">
+                <i data-lucide="clock"></i>
+                Historial
+            </button>` : '';
+
+        return `
+        <div class="card product-card status-${product.status}">
+
+            <!-- Zona 1: Identidad -->
+            <div class="product-card-identity" onclick="editProduct(${product.id})">
+                <div class="product-card-thumb">${thumbHtml}</div>
+                <div class="product-card-info">
+                    <div class="product-card-title">${product.name}</div>
+                    <div class="product-card-price">${priceDisplay}</div>
                 </div>
-                ` : `
-                <div class="product-card-actions" style="justify-content:flex-end;">
-                    <button class="btn btn-danger btn-sm" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')" title="Eliminar">
-                        <i data-lucide="trash-2"></i>
-                    </button>
+                <div class="product-card-edit-hint">
+                    <i data-lucide="chevron-right" style="width:18px;height:18px;"></i>
                 </div>
-                `}
             </div>
-        </div>
-    `).join('');
+
+            <!-- Zona 2: Estado / Stock -->
+            <div class="product-card-status-row">
+                <span class="product-status-pill ${product.status}">
+                    <span class="product-status-dot ${product.status}"></span>
+                    ${statusLabel}
+                </span>
+                ${product.track_inventory ? getStockBadge(product) : ''}
+            </div>
+
+            <!-- Zona 3: Acciones -->
+            <div class="product-card-actions">
+                <button class="product-card-action-btn" onclick="editProduct(${product.id})">
+                    <i data-lucide="pencil"></i>
+                    Editar
+                </button>
+                ${inventoryActions}
+                <button class="product-card-action-btn danger" onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')")>
+                    <i data-lucide="trash-2"></i>
+                    Eliminar
+                </button>
+            </div>
+        </div>`;
+    }).join('');
     
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -1321,7 +1513,12 @@ function openStockAdjustModal(productId) {
     currentAdjustProductId = productId;
     document.getElementById('adjust-product-id').value = productId;
     document.getElementById('adjust-product-name').textContent = product.name;
-    document.getElementById('adjust-current-stock').textContent = product.stock_quantity;
+
+    const qty = product.stock_quantity || 0;
+    const stockEl = document.getElementById('adjust-current-stock');
+    stockEl.textContent = qty;
+    stockEl.className = 'adjust-stock-number ' + (qty === 0 ? 'stock-zero' : qty <= 5 ? 'stock-low' : 'stock-ok');
+
     document.getElementById('adjust-move-type').value = 'INCOMING';
     document.getElementById('adjust-quantity').value = '';
     document.getElementById('adjust-unit-cost').value = '';
