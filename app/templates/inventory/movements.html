@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "components/stock_adjust_modal.html" import stock_adjust_modal, stock_adjust_modal_styles %}
 
 {% block title %}{{ business.name }} - Movimientos de Inventario{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
+{{ stock_adjust_modal_styles() }}
 <style>
 .filter-bar {
     display: flex;
@@ -371,6 +373,8 @@
         display: none;
     }
 }
+
+
 </style>
 {% endblock %}
 
@@ -388,10 +392,13 @@
         <div class="module-section">
             <div class="section-header">
                 <h2 class="section-title">
-                    <i data-lucide="package-check"></i>
                     Movimientos de Inventario
                     <span class="section-count" id="total-count-display"></span>
                 </h2>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openStockAdjustModal()">
+                    <i data-lucide="plus"></i>
+                    Registrar Movimiento
+                </button>
             </div>
 
             <div class="filter-section">
@@ -946,6 +953,147 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
     }
+
+    // Stock adjust modal: populate product selector
+    await populateAdjustProductSelect();
+
+    document.getElementById('stock-adjust-form').addEventListener('submit', onStockAdjustSubmit);
 });
+</script>
+
+<!-- Modal de Ajuste de Stock -->
+{{ stock_adjust_modal(show_product_selector=True) }}
+
+<!-- Alert Container -->
+<div id="alert-container" class="alert-container" style="position:fixed;top:var(--space-lg);right:var(--space-lg);z-index:9999;max-width:400px;"></div>
+
+<script>
+// ===== STOCK ADJUST MODAL (movements page) =====
+
+let _adjustProducts = [];
+
+async function populateAdjustProductSelect() {
+    try {
+        const response = await fetch(`/api/v1/products/business/${businessId}`);
+        if (!response.ok) return;
+        const products = await response.json();
+        _adjustProducts = products.filter(p => p.track_inventory);
+
+        const select = document.getElementById('adjust-product-select');
+        select.innerHTML = '<option value="">Seleccionar producto...</option>';
+        _adjustProducts.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = String(p.id);
+            opt.textContent = p.name;
+            select.appendChild(opt);
+        });
+    } catch (e) {
+        console.error('Error cargando productos para modal:', e);
+    }
+}
+
+function openStockAdjustModal() {
+    document.getElementById('adjust-product-select').value = '';
+    document.getElementById('adjust-product-id').value = '';
+    document.getElementById('adjust-context-banner').style.display = 'none';
+    document.getElementById('adjust-move-type').value = 'INCOMING';
+    document.getElementById('adjust-quantity').value = '';
+    document.getElementById('adjust-unit-cost').value = '';
+    document.getElementById('adjust-reason').value = '';
+    onAdjustTypeChange();
+    document.getElementById('stock-adjust-modal-overlay').classList.add('is-open');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function closeStockAdjustModal() {
+    document.getElementById('stock-adjust-modal-overlay').classList.remove('is-open');
+}
+
+function onAdjustProductSelectChange() {
+    const select = document.getElementById('adjust-product-select');
+    const productId = select.value;
+    const banner = document.getElementById('adjust-context-banner');
+
+    if (!productId) {
+        document.getElementById('adjust-product-id').value = '';
+        return;
+    }
+
+    document.getElementById('adjust-product-id').value = productId;
+
+}
+
+function onAdjustTypeChange() {
+    const type = document.getElementById('adjust-move-type').value;
+    const costGroup = document.getElementById('adjust-unit-cost-group');
+    costGroup.style.display = type === 'INCOMING' ? '' : 'none';
+
+    const qtyLabel = document.querySelector('label[for="adjust-quantity"]');
+    const qtyHelp = document.querySelector('#adjust-quantity + small.form-help');
+    if (type === 'CORRECTION') {
+        qtyLabel.textContent = 'Cantidad en mano *';
+        qtyHelp.textContent = 'Conteo físico real';
+        document.getElementById('adjust-quantity').min = 0;
+    } else {
+        qtyLabel.textContent = 'Cantidad *';
+        qtyHelp.textContent = 'Siempre positivo';
+        document.getElementById('adjust-quantity').min = 1;
+    }
+}
+
+async function onStockAdjustSubmit(e) {
+    e.preventDefault();
+    const productId = document.getElementById('adjust-product-id').value;
+    if (!productId) {
+        showAdjustAlert('Selecciona un producto', 'error');
+        return;
+    }
+    const moveType = document.getElementById('adjust-move-type').value;
+    const quantity = parseInt(document.getElementById('adjust-quantity').value);
+    const unitCostRaw = document.getElementById('adjust-unit-cost').value;
+    const reason = document.getElementById('adjust-reason').value.trim();
+
+    const body = {
+        move_type: moveType,
+        quantity: quantity,
+        unit_cost: unitCostRaw && moveType === 'INCOMING' ? parseFloat(unitCostRaw) : null,
+        reason: reason || null,
+    };
+
+    try {
+        document.getElementById('adjust-submit-btn').disabled = true;
+        document.getElementById('adjust-submit-text').textContent = 'Guardando...';
+
+        const response = await fetch(`/api/v1/products/${productId}/stock/adjust`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+            showAdjustAlert(result.detail || 'Error al ajustar stock', 'error');
+            return;
+        }
+
+        showAdjustAlert('Stock ajustado exitosamente', 'success');
+        closeStockAdjustModal();
+        loadData();
+    } catch (error) {
+        showAdjustAlert('Error de conexión: ' + error.message, 'error');
+    } finally {
+        document.getElementById('adjust-submit-btn').disabled = false;
+        document.getElementById('adjust-submit-text').textContent = 'Registrar movimiento';
+    }
+}
+
+function showAdjustAlert(message, type) {
+    const container = document.getElementById('alert-container');
+    const alert = document.createElement('div');
+    alert.style.cssText = `padding:var(--space-md);border-radius:var(--radius-lg);margin-bottom:var(--space-sm);font-weight:var(--font-weight-medium);box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:var(--space-sm);background:${type === 'success' ? 'var(--color-success)' : 'var(--color-error)'};color:#fff;`;
+    alert.textContent = message;
+    container.appendChild(alert);
+    setTimeout(() => alert.remove(), 4000);
+}
 </script>
 {% endblock %}
