@@ -999,6 +999,7 @@ function openStockAdjustModal() {
     document.getElementById('adjust-move-type').value = 'INCOMING';
     document.getElementById('adjust-quantity').value = '';
     document.getElementById('adjust-unit-cost').value = '';
+    document.getElementById('adjust-unit-price').value = '';
     document.getElementById('adjust-reason').value = '';
     onAdjustTypeChange();
     document.getElementById('stock-adjust-modal-overlay').classList.add('is-open');
@@ -1027,6 +1028,8 @@ function onAdjustTypeChange() {
     const type = document.getElementById('adjust-move-type').value;
     const costGroup = document.getElementById('adjust-unit-cost-group');
     costGroup.style.display = type === 'INCOMING' ? '' : 'none';
+    const priceGroup = document.getElementById('adjust-unit-price-group');
+    priceGroup.style.display = type === 'OUTGOING' ? '' : 'none';
 
     const qtyLabel = document.querySelector('label[for="adjust-quantity"]');
     const qtyHelp = document.querySelector('#adjust-quantity + small.form-help');
@@ -1057,6 +1060,7 @@ async function onStockAdjustSubmit(e) {
         move_type: moveType,
         quantity: quantity,
         unit_cost: unitCostRaw && moveType === 'INCOMING' ? parseFloat(unitCostRaw) : null,
+        unit_price: (() => { const v = document.getElementById('adjust-unit-price').value; return v && moveType === 'OUTGOING' ? parseFloat(v) : null; })(),
         reason: reason || null,
     };
 

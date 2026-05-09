@@ -272,6 +272,10 @@
                 <i data-lucide="receipt"></i>
                 <span>Gastos</span>
             </a>
+            <a href="/webapp/cashflow?business_id={{ business.id }}" class="sidebar-nav-item {% if 'cashflow' in request.url.path %}active{% endif %}">
+                <i data-lucide="trending-up"></i>
+                <span>Flujo de Caja</span>
+            </a>
             <a href="/webapp/appointments/dashboard/{{ business.id }}" class="sidebar-nav-item">
                 <i data-lucide="calendar"></i>
                 <span>Citas</span>

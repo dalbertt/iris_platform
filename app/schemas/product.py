@@ -90,6 +90,7 @@ class StockAdjustment(BaseModel):
     move_type: StockMoveType
     quantity:  int = Field(..., ge=0, description="Para CORRECTION: conteo físico real (el sistema calcula la diferencia). Para el resto: cantidad absoluta positiva.")
     unit_cost: Optional[Decimal] = Field(None, description="Costo unitario del lote, solo para INCOMING")
+    unit_price: Optional[Decimal] = Field(None, description="Precio de venta unitario, solo para OUTGOING que representen ventas")
     reason:    Optional[str] = None
 
 
@@ -102,6 +103,7 @@ class StockMoveLineResponse(BaseModel):
     qty_before: int
     qty_after:  int
     unit_cost:  Optional[Decimal]
+    unit_price: Optional[Decimal] = None
 
     class Config:
         from_attributes = True
