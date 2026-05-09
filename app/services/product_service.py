@@ -133,6 +133,7 @@ def adjust_stock(
         qty_before=qty_before,
         qty_after=qty_after,
         unit_cost=adjustment.unit_cost if adjustment.move_type.value == StockMoveType.INCOMING.value else None,
+        unit_price=adjustment.unit_price if adjustment.move_type.value == StockMoveType.OUTGOING.value else None,
     )
     move.lines.append(line)
 

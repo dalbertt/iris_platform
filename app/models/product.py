@@ -118,6 +118,8 @@ class StockMoveLine(Base):
     qty_after  = Column(Integer, nullable=False)
     unit_cost  = Column(Numeric(10, 2))           # costo unitario del lote (solo para INCOMING)
 
+    unit_price = Column(Numeric(10, 2), nullable=True)  # precio de venta unitario (solo OUTGOING que representen ventas)
+
     move    = relationship("StockMove", back_populates="lines")
     product = relationship("Product", back_populates="stock_move_lines")
 

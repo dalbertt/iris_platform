@@ -351,6 +351,25 @@ async def get_expenses_webapp(
         raise HTTPException(status_code=500, detail="Error interno del servidor")
 
 
+@router.get("/webapp/cashflow", response_class=HTMLResponse)
+async def get_cashflow_webapp(
+    request: Request,
+    auth_data: tuple[BusinessUser, int] = Depends(BusinessAccessDep.admin_access_with_redirect()),
+    db: Session = Depends(get_database),
+):
+    user, business_id = auth_data
+    logger.info(f"Usuario {user.email} accediendo a flujo de caja del negocio ID: {business_id}")
+    business = db.query(Business).filter(Business.id == business_id).first()
+    if not business:
+        business = type('Business', (), {'name': 'Mi Negocio', 'id': business_id})()
+    return templates.TemplateResponse("cashflow/index.html", {
+        "request": request,
+        "business": business,
+        "business_id": business_id,
+        "user": user,
+    })
+
+
 @router.get("/webapp/delivery-zones", response_class=HTMLResponse)
 async def get_delivery_zones_webapp(
     request: Request,

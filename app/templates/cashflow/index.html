@@ -1,0 +1,515 @@
+{% extends "base.html" %}
+
+{% block title %}{{ business.name }} - Flujo de Caja{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
+<style>
+/* ===== PERIOD SELECTOR ===== */
+.period-selector {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.period-selector select {
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--color-gray-300);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    background: var(--color-white);
+    color: var(--color-gray-900);
+    cursor: pointer;
+}
+
+/* ===== CASHFLOW SECTIONS ===== */
+.cashflow-section {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-lg);
+}
+
+.cashflow-section-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-md) var(--space-lg);
+    border-bottom: 1px solid var(--color-gray-100);
+}
+
+.cashflow-section-header h3 {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-800);
+    flex: 1;
+}
+
+.section-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.section-icon.income  { background: rgba(22,163,74,0.10); color: #16a34a; }
+.section-icon.expense { background: rgba(220,38,38,0.10);  color: #dc2626; }
+.section-icon.result  { background: rgba(49,99,180,0.10);  color: var(--color-primary); }
+
+/* ===== CASHFLOW ROWS ===== */
+.cashflow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-sm) var(--space-lg);
+    border-bottom: 1px solid var(--color-gray-50);
+    gap: var(--space-md);
+}
+
+.cashflow-row:last-child { border-bottom: none; }
+
+.cashflow-row.subtotal {
+    background: var(--color-gray-50);
+    border-top: 1px solid var(--color-gray-200);
+    border-bottom: none;
+    font-weight: var(--font-weight-semibold);
+}
+
+.cashflow-row-label {
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-700);
+    flex: 1;
+}
+
+.cashflow-row.subtotal .cashflow-row-label {
+    color: var(--color-gray-900);
+}
+
+.cashflow-amounts {
+    display: flex;
+    gap: var(--space-lg);
+    flex-shrink: 0;
+}
+
+.amount-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 90px;
+}
+
+.amount-currency-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-gray-400);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    margin-bottom: 1px;
+}
+
+.amount-value {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-gray-900);
+}
+
+.amount-value.zero { color: var(--color-gray-300); }
+.amount-value.usd  { color: var(--color-primary-dark); }
+.amount-value.cup  { color: #d97706; }
+
+.cashflow-row.subtotal .amount-value {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ===== RESULT SECTION ===== */
+.result-section {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    margin-bottom: var(--space-lg);
+    border-top: 4px solid var(--color-primary);
+}
+
+.result-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-lg) var(--space-xl);
+    gap: var(--space-md);
+    flex-wrap: wrap;
+}
+
+.result-label {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-gray-800);
+}
+
+.result-amounts {
+    display: flex;
+    gap: var(--space-xl);
+    flex-wrap: wrap;
+}
+
+.result-amount-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.result-amount-value {
+    font-size: var(--font-size-3xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+}
+
+.result-amount-value.positive { color: #16a34a; }
+.result-amount-value.negative { color: #dc2626; }
+.result-amount-value.zero     { color: var(--color-gray-400); }
+
+.result-currency-label {
+    font-size: var(--font-size-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-gray-400);
+    font-weight: var(--font-weight-semibold);
+    margin-top: 2px;
+}
+
+/* ===== DISCLAIMER ===== */
+.cashflow-disclaimer {
+    background: rgba(217,119,6,0.06);
+    border: 1px solid rgba(217,119,6,0.20);
+    border-radius: var(--radius-md);
+    padding: var(--space-sm) var(--space-md);
+    font-size: var(--font-size-xs);
+    color: #92400e;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-lg);
+}
+
+/* ===== LOADING / EMPTY ===== */
+.cashflow-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    padding: var(--space-2xl);
+    color: var(--color-gray-500);
+    font-size: var(--font-size-sm);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (min-width: 768px) {
+    .amount-cell { min-width: 110px; }
+    .cashflow-disclaimer { padding: var(--space-sm) var(--space-lg); }
+}
+</style>
+{% endblock %}
+
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<span>Flujo de Caja</span>
+{% endblock %}
+
+{% block content %}
+<div class="module-dashboard">
+    <div class="dashboard-container">
+        <div class="module-section">
+
+            <!-- Header -->
+            <div class="section-header">
+                <h2 class="section-title">Flujo de Caja</h2>
+                <div class="period-selector">
+                    <select id="sel-month" onchange="loadCashflow()">
+                        <option value="1">Enero</option>
+                        <option value="2">Febrero</option>
+                        <option value="3">Marzo</option>
+                        <option value="4">Abril</option>
+                        <option value="5">Mayo</option>
+                        <option value="6">Junio</option>
+                        <option value="7">Julio</option>
+                        <option value="8">Agosto</option>
+                        <option value="9">Septiembre</option>
+                        <option value="10">Octubre</option>
+                        <option value="11">Noviembre</option>
+                        <option value="12">Diciembre</option>
+                    </select>
+                    <select id="sel-year" onchange="loadCashflow()"></select>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()" title="Imprimir">
+                        <i data-lucide="printer"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Disclaimer moneda productos -->
+            <div class="cashflow-disclaimer">
+                <i data-lucide="info" style="width:14px;height:14px;flex-shrink:0;margin-top:1px;"></i>
+                <span>Las ventas de productos se reportan en USD. Las compras de inventario se reportan en USD. Soporte de CUP para productos llegará en una versión futura.</span>
+            </div>
+
+            <!-- Content (shown after load) -->
+            <div id="cashflow-loading" class="cashflow-loading">
+                <i data-lucide="loader-circle" style="width:20px;height:20px;animation:spin 1s linear infinite;"></i>
+                Cargando...
+            </div>
+
+            <div id="cashflow-content" style="display:none;">
+
+                <!-- INGRESOS -->
+                <div class="cashflow-section">
+                    <div class="cashflow-section-header">
+                        <div class="section-icon income"><i data-lucide="trending-up" style="width:16px;height:16px;"></i></div>
+                        <h3>Ingresos</h3>
+                    </div>
+
+                    <div class="cashflow-row">
+                        <span class="cashflow-row-label">Ventas de productos</span>
+                        <div class="cashflow-amounts">
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">USD</span>
+                                <span class="amount-value usd" id="product-income-usd">$0.00</span>
+                            </div>
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">CUP</span>
+                                <span class="amount-value cup" id="product-income-cup">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cashflow-row">
+                        <span class="cashflow-row-label">Servicios completados</span>
+                        <div class="cashflow-amounts">
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">USD</span>
+                                <span class="amount-value usd" id="service-income-usd">$0.00</span>
+                            </div>
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">CUP</span>
+                                <span class="amount-value cup" id="service-income-cup">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cashflow-row subtotal">
+                        <span class="cashflow-row-label">Total ingresos</span>
+                        <div class="cashflow-amounts">
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">USD</span>
+                                <span class="amount-value usd" id="total-income-usd">$0.00</span>
+                            </div>
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">CUP</span>
+                                <span class="amount-value cup" id="total-income-cup">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GASTOS -->
+                <div class="cashflow-section">
+                    <div class="cashflow-section-header">
+                        <div class="section-icon expense"><i data-lucide="trending-down" style="width:16px;height:16px;"></i></div>
+                        <h3>Gastos</h3>
+                    </div>
+
+                    <div class="cashflow-row">
+                        <span class="cashflow-row-label">Compras de inventario</span>
+                        <div class="cashflow-amounts">
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">USD</span>
+                                <span class="amount-value usd" id="inventory-cost-usd">$0.00</span>
+                            </div>
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">CUP</span>
+                                <span class="amount-value cup" id="inventory-cost-cup">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Categorías de gastos (dinámico) -->
+                    <div id="expense-categories-container"></div>
+
+                    <div class="cashflow-row subtotal">
+                        <span class="cashflow-row-label">Total gastos</span>
+                        <div class="cashflow-amounts">
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">USD</span>
+                                <span class="amount-value usd" id="total-expenses-usd">$0.00</span>
+                            </div>
+                            <div class="amount-cell">
+                                <span class="amount-currency-label">CUP</span>
+                                <span class="amount-value cup" id="total-expenses-cup">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RESULTADO -->
+                <div class="result-section">
+                    <div class="result-row">
+                        <span class="result-label">Resultado neto del período</span>
+                        <div class="result-amounts">
+                            <div class="result-amount-item">
+                                <span class="result-amount-value" id="net-usd">$0.00</span>
+                                <span class="result-currency-label">USD</span>
+                            </div>
+                            <div class="result-amount-item">
+                                <span class="result-amount-value" id="net-cup">$0.00</span>
+                                <span class="result-currency-label">CUP</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div><!-- /cashflow-content -->
+
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<script>
+const BUSINESS_ID = {{ business_id }};
+
+function initPeriodSelectors() {
+    const now = new Date();
+    const yearSel = document.getElementById('sel-year');
+    for (let y = now.getFullYear(); y >= 2024; y--) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        yearSel.appendChild(opt);
+    }
+    document.getElementById('sel-month').value = now.getMonth() + 1;
+}
+
+function fmt(val, currency) {
+    const n = parseFloat(val) || 0;
+    const symbol = currency === 'CUP' ? '₱' : '$';
+    return symbol + n.toFixed(2);
+}
+
+function setAmount(id, val, currency) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = parseFloat(val) || 0;
+    el.textContent = fmt(val, currency);
+    el.classList.toggle('zero', n === 0);
+}
+
+function setResultAmount(id, val) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = parseFloat(val) || 0;
+    el.textContent = (n >= 0 ? '$' : '-$') + Math.abs(n).toFixed(2);
+    el.className = 'result-amount-value ' + (n > 0 ? 'positive' : n < 0 ? 'negative' : 'zero');
+}
+
+async function loadCashflow() {
+    const year  = document.getElementById('sel-year').value;
+    const month = document.getElementById('sel-month').value;
+
+    document.getElementById('cashflow-loading').style.display = '';
+    document.getElementById('cashflow-content').style.display = 'none';
+
+    try {
+        const url = `/api/v1/cashflow/?business_id=${BUSINESS_ID}&year=${year}&month=${month}`;
+        const resp = await fetch(url);
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            showAlert(err.detail || 'Error al cargar flujo de caja', 'error');
+            return;
+        }
+        const data = await resp.json();
+        renderCashflow(data);
+    } catch (e) {
+        showAlert('Error de conexión: ' + e.message, 'error');
+    } finally {
+        document.getElementById('cashflow-loading').style.display = 'none';
+        document.getElementById('cashflow-content').style.display = '';
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+}
+
+function renderCashflow(d) {
+    // Ingresos
+    setAmount('product-income-usd', d.product_income_usd, 'USD');
+    setAmount('product-income-cup', d.product_income_cup, 'CUP');
+    setAmount('service-income-usd', d.service_income_usd, 'USD');
+    setAmount('service-income-cup', d.service_income_cup, 'CUP');
+    setAmount('total-income-usd',   d.total_income_usd,   'USD');
+    setAmount('total-income-cup',   d.total_income_cup,   'CUP');
+
+    // Gastos fijos
+    setAmount('inventory-cost-usd', d.inventory_cost_usd, 'USD');
+    setAmount('inventory-cost-cup', d.inventory_cost_cup, 'CUP');
+
+    // Categorías dinámicas
+    const container = document.getElementById('expense-categories-container');
+    container.innerHTML = '';
+    if (d.expense_categories && d.expense_categories.length > 0) {
+        d.expense_categories.forEach(cat => {
+            const row = document.createElement('div');
+            row.className = 'cashflow-row';
+            row.innerHTML = `
+                <span class="cashflow-row-label">${escapeHtml(cat.name)}</span>
+                <div class="cashflow-amounts">
+                    <div class="amount-cell">
+                        <span class="amount-currency-label">USD</span>
+                        <span class="amount-value usd ${parseFloat(cat.amount_usd) === 0 ? 'zero' : ''}">${fmt(cat.amount_usd, 'USD')}</span>
+                    </div>
+                    <div class="amount-cell">
+                        <span class="amount-currency-label">CUP</span>
+                        <span class="amount-value cup ${parseFloat(cat.amount_cup) === 0 ? 'zero' : ''}">${fmt(cat.amount_cup, 'CUP')}</span>
+                    </div>
+                </div>`;
+            container.appendChild(row);
+        });
+    }
+
+    setAmount('total-expenses-usd', d.total_expenses_usd, 'USD');
+    setAmount('total-expenses-cup', d.total_expenses_cup, 'CUP');
+
+    // Resultado
+    setResultAmount('net-usd', d.net_usd);
+    setResultAmount('net-cup', d.net_cup);
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.appendChild(document.createTextNode(str));
+    return div.innerHTML;
+}
+
+function showAlert(message, type) {
+    const container = document.getElementById('alert-container');
+    if (!container) return;
+    const alert = document.createElement('div');
+    alert.style.cssText = `padding:var(--space-md);border-radius:var(--radius-lg);margin-bottom:var(--space-sm);font-weight:var(--font-weight-medium);box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:var(--space-sm);background:${type === 'success' ? 'var(--color-success)' : 'var(--color-error)'};color:#fff;`;
+    alert.textContent = message;
+    container.appendChild(alert);
+    setTimeout(() => alert.remove(), 5000);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initPeriodSelectors();
+    loadCashflow();
+});
+</script>
+{% endblock %}

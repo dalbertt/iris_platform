@@ -42,6 +42,7 @@
 .module-icon-wrapper.icon-products   { background: rgba(139,92,246,0.12);  color: #6d28d9; }
 .module-icon-wrapper.icon-inventory  { background: rgba(16,185,129,0.12);  color: #065f46; }
 .module-icon-wrapper.icon-expenses   { background: rgba(239,68,68,0.12);   color: #b91c1c; }
+.module-icon-wrapper.icon-cashflow   { background: rgba(34,197,94,0.12);   color: #15803d; }
 .module-icon-wrapper.icon-delivery   { background: rgba(59,130,246,0.12);  color: #1d4ed8; }
 .module-icon-wrapper.icon-employees  { background: rgba(236,72,153,0.12);  color: #9d174d; }
 .module-icon-wrapper.icon-calendar   { background: rgba(245,158,11,0.12);  color: #92400e; }
@@ -137,11 +138,6 @@
 }
 
 /* Responsive adjustments */
-@media (max-width: 1023px) {
-    .dashboard-container {
-        padding: 0 var(--space-md);
-    }
-}
 
 @media (max-width: 767px) {
     .modules-grid {
@@ -214,6 +210,19 @@
                     <h3 class="module-title">Gastos</h3>
                     <p class="module-description">
                         Administra tus gastos, categorías y registros financieros.
+                    </p>
+                </div>
+            </a>
+
+            <!-- Flujo de Caja -->
+            <a href="/webapp/cashflow?business_id={{ business.id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-cashflow">
+                        <i data-lucide="trending-up" style="width: 24px; height: 24px;"></i>
+                    </div>
+                    <h3 class="module-title">Flujo de Caja</h3>
+                    <p class="module-description">
+                        Administra el flujo de caja, ingresos y egresos de tu negocio.
                     </p>
                 </div>
             </a>
