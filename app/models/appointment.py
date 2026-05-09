@@ -1,8 +1,9 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Boolean
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Boolean, Numeric
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
+from app.models.enums import Currency
 import enum
 from datetime import datetime
 
@@ -71,7 +72,11 @@ class Appointment(Base):
     is_archived = Column(Boolean, default=False, nullable=False, index=True, 
                          comment="Si está archivada, no se muestra en vistas por defecto")
     archived_at = Column(DateTime(timezone=True), nullable=True, comment="Fecha de archivado")
-    
+
+    # Snapshot de precio al momento de la cita (para contabilidad)
+    price_snapshot = Column(Numeric(10, 2), nullable=True)
+    currency_snapshot = Column(Enum(Currency), nullable=True)
+
     # Metadatos
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

@@ -41,6 +41,7 @@
 .module-icon-wrapper.icon-services   { background: rgba(249,115,22,0.12);  color: #c2410c; }
 .module-icon-wrapper.icon-products   { background: rgba(139,92,246,0.12);  color: #6d28d9; }
 .module-icon-wrapper.icon-inventory  { background: rgba(16,185,129,0.12);  color: #065f46; }
+.module-icon-wrapper.icon-expenses   { background: rgba(239,68,68,0.12);   color: #b91c1c; }
 .module-icon-wrapper.icon-delivery   { background: rgba(59,130,246,0.12);  color: #1d4ed8; }
 .module-icon-wrapper.icon-employees  { background: rgba(236,72,153,0.12);  color: #9d174d; }
 .module-icon-wrapper.icon-calendar   { background: rgba(245,158,11,0.12);  color: #92400e; }
@@ -200,6 +201,19 @@
                     <h3 class="module-title">Inventario</h3>
                     <p class="module-description">
                         Administra los movimientos de inventario, entradas, salidas y ajustes.
+                    </p>
+                </div>
+            </a>
+
+            <!-- Gestión de Gastos -->
+            <a href="/webapp/expenses?business_id={{ business.id }}" class="card card-interactive" style="text-decoration: none; color: inherit;">
+                <div class="card-body" style="align-items: center; padding: var(--space-md) var(--space-sm);">
+                    <div class="module-icon-wrapper icon-expenses">
+                        <i data-lucide="receipt" style="width: 24px; height: 24px;"></i>
+                    </div>
+                    <h3 class="module-title">Gastos</h3>
+                    <p class="module-description">
+                        Administra tus gastos, categorías y registros financieros.
                     </p>
                 </div>
             </a>

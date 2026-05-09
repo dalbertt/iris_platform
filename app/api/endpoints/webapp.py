@@ -328,6 +328,29 @@ async def get_inventory_movements(
         raise HTTPException(status_code=500, detail="Error interno del servidor")
 
 
+@router.get("/webapp/expenses", response_class=HTMLResponse)
+async def get_expenses_webapp(
+    request: Request,
+    auth_data: tuple[BusinessUser, int] = Depends(BusinessAccessDep.admin_access_with_redirect()),
+    db: Session = Depends(get_database),
+):
+    user, business_id = auth_data
+    logger.info(f"Usuario {user.email} accediendo a gastos del negocio ID: {business_id}")
+    try:
+        business = db.query(Business).filter(Business.id == business_id).first()
+        if not business:
+            business = type('Business', (), {'name': 'Mi Negocio', 'id': business_id})()
+        return templates.TemplateResponse("expenses/list.html", {
+            "request": request,
+            "business": business,
+            "business_id": business_id,
+            "user": user,
+        })
+    except Exception as e:
+        logger.error(f"Error sirviendo webapp de gastos: {e}")
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
+
+
 @router.get("/webapp/delivery-zones", response_class=HTMLResponse)
 async def get_delivery_zones_webapp(
     request: Request,

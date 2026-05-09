@@ -182,7 +182,9 @@ class AppointmentManagementService:
             client_notes=appointment_data.notes,
             client_name=appointment_data.client_name,
             client_phone=appointment_data.client_phone,
-            client_email=appointment_data.client_email
+            client_email=appointment_data.client_email,
+            price_snapshot=service.price,
+            currency_snapshot=service.currency,
         )
         
         db.add(appointment)

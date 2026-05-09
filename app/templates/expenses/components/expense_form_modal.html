@@ -1,0 +1,110 @@
+{% macro expense_form_modal_styles() %}
+<style>
+/* ===== EXPENSE FORM MODAL — shared styles ===== */
+#expense-modal-overlay .modal {
+    max-width: 480px;
+}
+
+#expense-modal-overlay .modal-header {
+    background: linear-gradient(135deg, #1E3A8A 0%, #2E5CB8 100%);
+    border-bottom: none;
+    padding: var(--space-lg) var(--space-xl);
+}
+
+#expense-modal-overlay .modal-title {
+    color: #fff;
+    font-size: var(--font-size-xl);
+}
+
+#expense-modal-overlay .modal-close {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+#expense-modal-overlay .modal-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+}
+
+#expense-modal-overlay .modal-body {
+    overflow-y: auto;
+    padding: var(--space-lg) var(--space-xl);
+}
+
+#expense-modal-overlay .modal-footer {
+    padding: var(--space-md) var(--space-xl);
+    display: flex;
+    gap: var(--space-sm);
+    justify-content: flex-end;
+}
+
+.expense-amount-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-sm);
+    align-items: end;
+}
+
+.expense-currency-select {
+    width: 90px;
+    flex-shrink: 0;
+}
+</style>
+{% endmacro %}
+
+{% macro expense_form_modal() %}
+<div id="expense-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeExpenseModal()">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title" id="expense-modal-title">
+                <i data-lucide="receipt"></i>
+                Nuevo gasto
+            </h3>
+            <button class="modal-close" onclick="closeExpenseModal()" aria-label="Cerrar">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+
+        <form id="expense-form" onsubmit="onExpenseFormSubmit(event)">
+            <input type="hidden" id="expense-id" value="">
+
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="expense-date" class="form-label required">Fecha</label>
+                    <input type="date" id="expense-date" class="form-input" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label required">Monto</label>
+                    <div class="expense-amount-row">
+                        <input type="number" id="expense-amount" class="form-input" min="0.01" step="0.01" placeholder="0.00" required>
+                        <select id="expense-currency" class="form-input expense-currency-select" required>
+                            <option value="USD">USD</option>
+                            <option value="CUP">CUP</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-category" class="form-label">Categoría</label>
+                    <select id="expense-category" class="form-input">
+                        <option value="">Sin categoría</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="expense-description" class="form-label">Descripción</label>
+                    <textarea id="expense-description" class="form-input" rows="2" maxlength="500" placeholder="Detalle opcional del gasto..."></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeExpenseModal()">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="expense-submit-btn">
+                    <i data-lucide="save"></i>
+                    Guardar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endmacro %}

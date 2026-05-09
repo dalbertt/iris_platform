@@ -22,6 +22,9 @@ from .notification import Notification, NotificationType
 from .push_subscription import PushSubscription
 from .customer_push_subscription import CustomerPushSubscription
 
+# 🆕 NUEVO: Módulo contable
+from .expense import ExpenseCategory, Expense
+
 __all__ = [
     "Business", "Product", "ProductCategory", "StockMove", "StockMoveLine", "StockMoveType",
     "Service", "ServiceCategory",
@@ -32,5 +35,7 @@ __all__ = [
     "EmployeeService", "EmployeeSlot",
     # Sistema de notificaciones
     "Notification", "NotificationType",
-    "PushSubscription", "CustomerPushSubscription"
+    "PushSubscription", "CustomerPushSubscription",
+    # Módulo contable
+    "ExpenseCategory", "Expense",
 ]

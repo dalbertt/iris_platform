@@ -1,0 +1,1227 @@
+{% extends "base.html" %}
+{% from "expenses/components/expense_form_modal.html" import expense_form_modal, expense_form_modal_styles %}
+
+{% block title %}{{ business.name }} - Gastos{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/components/dashboard.css') }}">
+{{ expense_form_modal_styles() }}
+<style>
+/* ===== FILTER BAR ===== */
+.filter-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.filter-badge {
+    display: none;
+    background: var(--color-primary);
+    color: #fff;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    padding: 1px 7px;
+    line-height: 1.4;
+    margin-left: 2px;
+}
+
+.filter-badge.visible {
+    display: inline-block;
+}
+
+.filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    align-items: center;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--color-gray-100);
+    border: 1px solid var(--color-gray-300);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-800);
+}
+
+.filter-chip-remove {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    color: var(--color-gray-500);
+    display: flex;
+    align-items: center;
+}
+
+.filter-chip-remove:hover { color: var(--color-error); }
+
+.filter-panel {
+    display: none;
+    margin-top: var(--space-sm);
+}
+
+.filter-panel.open { display: block; }
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+}
+
+.filter-actions {
+    display: flex;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.section-count {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-gray-500);
+    margin-left: var(--space-xs);
+}
+
+/* ===== TABLE ===== */
+.expenses-table-wrapper {
+    display: none;
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: auto;
+}
+
+.expenses-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 700px;
+}
+
+.expenses-table thead {
+    background: var(--color-gray-50);
+    border-bottom: 2px solid var(--color-gray-200);
+}
+
+.expenses-table th {
+    padding: var(--space-md);
+    text-align: left;
+    font-size: var(--font-size-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-gray-700);
+}
+
+.expenses-table td {
+    padding: var(--space-md);
+    border-top: 1px solid var(--color-gray-200);
+    color: var(--color-gray-900);
+    vertical-align: middle;
+}
+
+.expenses-table tr:hover td {
+    background: var(--color-gray-50);
+}
+
+.row-actions {
+    display: flex;
+    gap: var(--space-xs);
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    color: var(--color-gray-500);
+    display: flex;
+    align-items: center;
+    transition: all var(--transition-fast);
+}
+
+.btn-icon:hover { color: var(--color-primary); background: var(--color-gray-100); }
+.btn-icon.danger:hover { color: var(--color-error); background: rgba(239,68,68,0.08); }
+
+/* ===== MOBILE CARDS ===== */
+.expenses-cards {
+    display: grid;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+}
+
+.expense-card {
+    border-left: 4px solid var(--color-primary);
+}
+
+.expense-card.currency-CUP {
+    border-left-color: #d97706;
+}
+
+.expense-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+
+.expense-amount-display {
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-gray-900);
+    line-height: 1;
+}
+
+.expense-currency-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: var(--font-weight-semibold);
+    margin-left: 4px;
+    background: rgba(46,92,184,0.10);
+    color: var(--color-primary-dark);
+}
+
+.expense-currency-badge.CUP {
+    background: rgba(217,119,6,0.12);
+    color: #92400e;
+}
+
+.expense-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-xs) var(--space-md);
+    font-size: var(--font-size-sm);
+    margin-top: var(--space-md);
+}
+
+.expense-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.meta-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-gray-400);
+    font-weight: var(--font-weight-semibold);
+}
+
+.meta-value {
+    color: var(--color-gray-800);
+    font-weight: var(--font-weight-medium);
+}
+
+.expense-description {
+    margin-top: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--color-gray-100);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-600);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-xs);
+}
+
+.card-actions {
+    display: flex;
+    gap: var(--space-xs);
+    margin-top: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--color-gray-100);
+    justify-content: flex-end;
+}
+
+/* ===== TOTALS FOOTER ===== */
+.totals-footer {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: var(--space-lg) var(--space-xl);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xl);
+    flex-wrap: wrap;
+    margin-top: var(--space-lg);
+    border-top: 3px solid var(--color-gray-100);
+}
+
+.total-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.total-label {
+    font-size: var(--font-size-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-gray-500);
+    font-weight: var(--font-weight-semibold);
+}
+
+.total-value {
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-gray-900);
+}
+
+.total-value.usd { color: var(--color-primary-dark); }
+.total-value.cup { color: #d97706; }
+
+/* ===== CATEGORY MANAGER ===== */
+.category-manager-section {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    margin-bottom: var(--space-lg);
+}
+
+.category-manager-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-md) var(--space-lg);
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid transparent;
+    transition: background var(--transition-fast);
+}
+
+.category-manager-header:hover {
+    background: var(--color-gray-50);
+}
+
+.category-manager-header.open {
+    border-bottom-color: var(--color-gray-200);
+}
+
+.category-manager-body {
+    display: none;
+    padding: var(--space-md) var(--space-lg);
+}
+
+.category-manager-body.open { display: block; }
+
+.category-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.category-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    background: var(--color-gray-50);
+    border: 1px solid var(--color-gray-200);
+    gap: var(--space-sm);
+}
+
+.category-item.inactive {
+    opacity: 0.55;
+}
+
+.category-item-name {
+    flex: 1;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-gray-800);
+    min-width: 0;
+}
+
+.category-item-name.editing {
+    display: none;
+}
+
+.category-edit-input {
+    flex: 1;
+    display: none;
+    padding: 2px 8px;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
+    color: var(--color-gray-900);
+    background: var(--color-white);
+    min-width: 0;
+}
+
+.category-edit-input.visible { display: block; }
+
+.category-item-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.new-category-row {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: flex-end;
+}
+
+.new-category-row .form-input { flex: 1; }
+
+/* ===== PAGINATION ===== */
+.pagination-row {
+    margin-top: var(--space-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-md);
+}
+
+.empty-state {
+    background: var(--color-white);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: var(--space-2xl);
+    text-align: center;
+    color: var(--color-gray-600);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (min-width: 768px) {
+    .filter-toggle-btn { display: none; }
+    .filter-chips { display: none; }
+    .filter-panel { display: block !important; margin-top: 0; }
+    .filter-grid { grid-template-columns: repeat(4, 1fr); }
+    .filter-actions { justify-content: flex-end; }
+    .expenses-table-wrapper { display: block; }
+    .expenses-cards { display: none; }
+}
+</style>
+{% endblock %}
+
+{% block page_breadcrumbs %}
+<a href="/webapp?business_id={{ business.id }}">Inicio</a>
+<span class="separator">/</span>
+<span>Gastos</span>
+{% endblock %}
+
+{% block content %}
+<div class="module-dashboard">
+    <div class="dashboard-container">
+        <div class="module-section">
+
+            <!-- Header -->
+            <div class="section-header">
+                <h2 class="section-title">
+                    Gastos
+                    <span class="section-count" id="total-count-display"></span>
+                </h2>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openExpenseModal()">
+                    <i data-lucide="plus"></i>
+                    Nuevo gasto
+                </button>
+            </div>
+
+            <!-- Category Manager (collapsible) -->
+            <div class="category-manager-section">
+                <div class="category-manager-header" id="cat-manager-header" onclick="toggleCategoryManager()">
+                    <div style="display:flex;align-items:center;gap:var(--space-sm);font-weight:var(--font-weight-semibold);font-size:var(--font-size-sm);color:var(--color-gray-700);">
+                        <i data-lucide="tag" style="width:16px;height:16px;"></i>
+                        Gestionar categorías
+                        <span class="filter-badge visible" id="cat-count-badge" style="display:none;">0</span>
+                    </div>
+                    <i data-lucide="chevron-down" id="cat-manager-chevron" style="width:16px;height:16px;color:var(--color-gray-400);transition:transform 0.2s;"></i>
+                </div>
+                <div class="category-manager-body" id="cat-manager-body">
+                    <div class="category-list" id="category-list">
+                        <p style="color:var(--color-gray-400);font-size:var(--font-size-sm);">Cargando...</p>
+                    </div>
+                    <div class="new-category-row">
+                        <input type="text" id="new-category-name" class="form-input" placeholder="Nueva categoría..." maxlength="100">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="createCategory()">
+                            <i data-lucide="plus"></i>
+                            Agregar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Section -->
+            <div class="filter-section">
+                <div class="filter-bar">
+                    <button type="button" class="btn btn-secondary filter-toggle-btn" id="filter-toggle-btn">
+                        <i data-lucide="sliders-horizontal"></i>
+                        Filtrar
+                        <span class="filter-badge" id="filter-badge"></span>
+                    </button>
+                    <div class="filter-chips" id="filter-chips"></div>
+                </div>
+
+                <div class="filter-panel" id="filter-panel">
+                    <div class="filter-grid">
+                        <div class="filter-group">
+                            <label for="filter-month">Mes</label>
+                            <input type="month" id="filter-month" class="form-input">
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-category">Categoría</label>
+                            <select id="filter-category" class="form-input">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="filter-currency">Moneda</label>
+                            <select id="filter-currency" class="form-input">
+                                <option value="">Ambas</option>
+                                <option value="USD">USD</option>
+                                <option value="CUP">CUP</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="filter-actions" style="margin-top:var(--space-md);">
+                        <button type="button" class="btn btn-secondary" id="clear-filters-btn">
+                            <i data-lucide="x-circle"></i>
+                            Limpiar filtros
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading -->
+            <div id="loading-container" class="loading-container" style="display:none;">
+                <i data-lucide="loader" style="animation: spin 1s linear infinite;"></i>
+                <p>Cargando gastos...</p>
+            </div>
+
+            <!-- Empty state -->
+            <div id="empty-state" class="empty-state" style="display:none;">
+                <i data-lucide="receipt" style="width:40px;height:40px;color:var(--color-gray-300);margin-bottom:var(--space-md);"></i>
+                <p>No hay gastos para los filtros seleccionados.</p>
+                <button type="button" class="btn btn-primary btn-sm" style="margin-top:var(--space-md);" onclick="openExpenseModal()">
+                    <i data-lucide="plus"></i>
+                    Registrar primer gasto
+                </button>
+            </div>
+
+            <!-- Table (desktop) -->
+            <div class="expenses-table-wrapper" id="expenses-table-wrapper">
+                <table class="expenses-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Categoría</th>
+                            <th>Descripción</th>
+                            <th style="text-align:right;">Monto</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="expenses-table-body"></tbody>
+                </table>
+            </div>
+
+            <!-- Cards (mobile) -->
+            <div class="expenses-cards" id="expenses-cards"></div>
+
+            <!-- Pagination -->
+            <div class="pagination-row" id="pagination-row" style="display:none;">
+                <button class="btn btn-secondary btn-sm" id="prev-page-btn">Anterior</button>
+                <span id="pagination-label">Página 1 de 1</span>
+                <button class="btn btn-secondary btn-sm" id="next-page-btn">Siguiente</button>
+            </div>
+
+            <!-- Totals footer -->
+            <div class="totals-footer" id="totals-footer" style="display:none;">
+                <div class="total-item" id="total-usd-item" style="display:none;">
+                    <span class="total-label">Total USD</span>
+                    <span class="total-value usd" id="total-usd">$0.00</span>
+                </div>
+                <div class="total-item" id="total-cup-item" style="display:none;">
+                    <span class="total-label">Total CUP</span>
+                    <span class="total-value cup" id="total-cup">$0.00</span>
+                </div>
+                <div style="margin-left:auto;font-size:var(--font-size-xs);color:var(--color-gray-400);" id="totals-period-label"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Expense Form Modal -->
+{{ expense_form_modal() }}
+
+<!-- Alert Container -->
+<div id="alert-container" style="position:fixed;top:var(--space-lg);right:var(--space-lg);z-index:9999;max-width:400px;"></div>
+
+<script>
+const businessId = {{ business.id }};
+
+// ===== STATE =====
+let state = {
+    month: '',      // "YYYY-MM"
+    category_id: '',
+    currency: '',
+    page: 1,
+    per_page: 50,
+};
+
+let paginationState = { total: 0, pages: 0 };
+let _allCategories = [];   // cache for modal select + filter select
+let _editingExpenseId = null;
+
+// ===== URL STATE =====
+function parseUrlState() {
+    const p = new URLSearchParams(window.location.search);
+    state.month       = p.get('month') || getCurrentMonth();
+    state.category_id = p.get('category_id') || '';
+    state.currency    = p.get('currency') || '';
+    state.page        = Math.max(parseInt(p.get('page') || '1', 10), 1);
+}
+
+function getCurrentMonth() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function applyStateToFilters() {
+    document.getElementById('filter-month').value    = state.month;
+    document.getElementById('filter-category').value = state.category_id;
+    document.getElementById('filter-currency').value = state.currency;
+}
+
+function buildApiParams(includePage = true) {
+    const p = new URLSearchParams();
+    p.set('business_id', String(businessId));
+
+    if (state.month) {
+        const [year, month] = state.month.split('-');
+        const dateFrom = `${year}-${month}-01`;
+        const lastDay  = new Date(parseInt(year), parseInt(month), 0).getDate();
+        const dateTo   = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
+        p.set('date_from', dateFrom);
+        p.set('date_to', dateTo);
+    }
+    if (state.category_id) p.set('category_id', state.category_id);
+    if (includePage) {
+        p.set('page', String(state.page));
+        p.set('per_page', String(state.per_page));
+    }
+
+    return p;
+}
+
+function pushUrl() {
+    const p = new URLSearchParams();
+    p.set('business_id', String(businessId));
+    if (state.month)       p.set('month',       state.month);
+    if (state.category_id) p.set('category_id', state.category_id);
+    if (state.currency)    p.set('currency',     state.currency);
+    if (state.page > 1)    p.set('page',         String(state.page));
+    history.pushState({}, '', `/webapp/expenses?${p.toString()}`);
+}
+
+// ===== LOADING =====
+function setLoading(on) {
+    document.getElementById('loading-container').style.display = on ? 'block' : 'none';
+}
+
+// ===== FILTERS CHIPS & BADGE =====
+function countActiveFilters() {
+    let n = 0;
+    if (state.month && state.month !== getCurrentMonth()) n++;
+    if (state.category_id) n++;
+    if (state.currency) n++;
+    return n;
+}
+
+function getCategoryLabel(id) {
+    const cat = _allCategories.find(c => String(c.id) === String(id));
+    return cat ? cat.name : id;
+}
+
+function renderFilterChips() {
+    const container = document.getElementById('filter-chips');
+    if (!container) return;
+
+    const chipDefs = [];
+    const removeFns = [];
+
+    if (state.month && state.month !== getCurrentMonth()) {
+        const [y, m] = state.month.split('-');
+        const label = new Date(parseInt(y), parseInt(m) - 1, 1).toLocaleString('es', { month: 'long', year: 'numeric' });
+        chipDefs.push({ label: label.charAt(0).toUpperCase() + label.slice(1) });
+        removeFns.push(() => { state.month = getCurrentMonth(); document.getElementById('filter-month').value = state.month; applyFiltersChanged(); });
+    }
+    if (state.category_id) {
+        chipDefs.push({ label: getCategoryLabel(state.category_id) });
+        removeFns.push(() => { state.category_id = ''; document.getElementById('filter-category').value = ''; applyFiltersChanged(); });
+    }
+    if (state.currency) {
+        chipDefs.push({ label: state.currency });
+        removeFns.push(() => { state.currency = ''; document.getElementById('filter-currency').value = ''; applyFiltersChanged(); });
+    }
+
+    window._chipRemoveFns = removeFns;
+
+    container.innerHTML = chipDefs.map((c, i) => `
+        <span class="filter-chip">
+            ${c.label}
+            <button type="button" class="filter-chip-remove" onclick="window._chipRemoveFns[${i}]()" aria-label="Quitar filtro">
+                <i data-lucide="x" style="width:12px;height:12px;"></i>
+            </button>
+        </span>
+    `).join('');
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function updateFilterBadge() {
+    const n = countActiveFilters();
+    const badge = document.getElementById('filter-badge');
+    if (!badge) return;
+    badge.textContent = String(n);
+    badge.classList.toggle('visible', n > 0);
+}
+
+function applyFiltersChanged() {
+    state.page = 1;
+    updateFilterBadge();
+    renderFilterChips();
+    pushUrl();
+    loadData();
+}
+
+function onFilterChange() {
+    state.month       = document.getElementById('filter-month').value    || getCurrentMonth();
+    state.category_id = document.getElementById('filter-category').value || '';
+    state.currency    = document.getElementById('filter-currency').value || '';
+    applyFiltersChanged();
+}
+
+function onClearFilters() {
+    state = { month: getCurrentMonth(), category_id: '', currency: '', page: 1, per_page: 50 };
+    applyStateToFilters();
+    updateFilterBadge();
+    renderFilterChips();
+    pushUrl();
+    loadData();
+}
+
+// ===== RENDER EXPENSES =====
+function formatDate(dateStr) {
+    if (!dateStr) return '—';
+    const [y, m, d] = dateStr.split('T')[0].split('-');
+    return `${d}/${m}/${y}`;
+}
+
+function formatAmount(amount, currency) {
+    return `${Number(amount).toFixed(2)} ${currency}`;
+}
+
+function filterByCurrency(items) {
+    if (!state.currency) return items;
+    return items.filter(e => e.currency === state.currency);
+}
+
+function renderExpenses(rawItems) {
+    const items = filterByCurrency(rawItems);
+    const tbody  = document.getElementById('expenses-table-body');
+    const cards  = document.getElementById('expenses-cards');
+    const empty  = document.getElementById('empty-state');
+    const wrapper = document.getElementById('expenses-table-wrapper');
+    const footer = document.getElementById('totals-footer');
+
+    if (!items.length) {
+        tbody.innerHTML = '';
+        cards.innerHTML = '';
+        wrapper.style.display = 'none';
+        empty.style.display = 'block';
+        footer.style.display = 'none';
+        return;
+    }
+
+    empty.style.display = 'none';
+    wrapper.style.display = '';
+
+    // ---- table rows ----
+    tbody.innerHTML = items.map(e => {
+        const catName = e.category ? e.category.name : '<span style="color:var(--color-gray-400);">Sin categoría</span>';
+        const inactiveBadge = e.category && !e.category.is_active
+            ? ' <span style="font-size:10px;color:var(--color-gray-400);">(inactiva)</span>' : '';
+        return `
+            <tr>
+                <td style="white-space:nowrap;">${formatDate(e.date)}</td>
+                <td>${catName}${inactiveBadge}</td>
+                <td style="color:var(--color-gray-600);">${e.description || '—'}</td>
+                <td style="text-align:right;font-weight:var(--font-weight-semibold);">
+                    <span class="${e.currency === 'CUP' ? 'cup' : ''}" style="${e.currency === 'CUP' ? 'color:#d97706;' : 'color:var(--color-primary-dark);'}">
+                        ${formatAmount(e.amount, e.currency)}
+                    </span>
+                </td>
+                <td>
+                    <div class="row-actions">
+                        <button class="btn-icon" title="Editar" onclick="openEditExpenseModal(${e.id})">
+                            <i data-lucide="pencil" style="width:15px;height:15px;"></i>
+                        </button>
+                        <button class="btn-icon danger" title="Eliminar" onclick="deleteExpense(${e.id})">
+                            <i data-lucide="trash-2" style="width:15px;height:15px;"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    // ---- mobile cards ----
+    cards.innerHTML = items.map(e => {
+        const catName = e.category ? e.category.name : 'Sin categoría';
+        return `
+            <div class="card expense-card currency-${e.currency}">
+                <div class="card-body" style="gap:0;">
+                    <div class="expense-card-header">
+                        <div>
+                            <span class="expense-amount-display">${Number(e.amount).toFixed(2)}</span>
+                            <span class="expense-currency-badge ${e.currency}">${e.currency}</span>
+                        </div>
+                        <div class="card-actions" style="margin:0;padding:0;border:none;">
+                            <button class="btn-icon" title="Editar" onclick="openEditExpenseModal(${e.id})">
+                                <i data-lucide="pencil" style="width:15px;height:15px;"></i>
+                            </button>
+                            <button class="btn-icon danger" title="Eliminar" onclick="deleteExpense(${e.id})">
+                                <i data-lucide="trash-2" style="width:15px;height:15px;"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="expense-meta">
+                        <div class="expense-meta-item">
+                            <span class="meta-label">Fecha</span>
+                            <span class="meta-value">${formatDate(e.date)}</span>
+                        </div>
+                        <div class="expense-meta-item">
+                            <span class="meta-label">Categoría</span>
+                            <span class="meta-value">${catName}</span>
+                        </div>
+                    </div>
+                    ${e.description ? `<div class="expense-description"><i data-lucide="message-square" style="width:12px;height:12px;flex-shrink:0;"></i><span>${e.description}</span></div>` : ''}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    // ---- totals ----
+    const totalUSD = items.filter(e => e.currency === 'USD').reduce((s, e) => s + parseFloat(e.amount), 0);
+    const totalCUP = items.filter(e => e.currency === 'CUP').reduce((s, e) => s + parseFloat(e.amount), 0);
+
+    const usdItem = document.getElementById('total-usd-item');
+    const cupItem = document.getElementById('total-cup-item');
+    document.getElementById('total-usd').textContent = `$${totalUSD.toFixed(2)}`;
+    document.getElementById('total-cup').textContent = `$${totalCUP.toFixed(2)}`;
+    usdItem.style.display = items.some(e => e.currency === 'USD') ? '' : 'none';
+    cupItem.style.display = items.some(e => e.currency === 'CUP') ? '' : 'none';
+    footer.style.display  = (totalUSD > 0 || totalCUP > 0) ? 'flex' : 'none';
+
+    if (state.month) {
+        const [y, m] = state.month.split('-');
+        const label = new Date(parseInt(y), parseInt(m) - 1, 1).toLocaleString('es', { month: 'long', year: 'numeric' });
+        document.getElementById('totals-period-label').textContent = label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+// ===== PAGINATION =====
+function renderPagination() {
+    const row   = document.getElementById('pagination-row');
+    const prev  = document.getElementById('prev-page-btn');
+    const next  = document.getElementById('next-page-btn');
+    const label = document.getElementById('pagination-label');
+
+    if (!paginationState.pages || paginationState.pages <= 1) {
+        row.style.display = 'none';
+        return;
+    }
+
+    row.style.display = 'flex';
+    label.textContent = `Página ${state.page} de ${paginationState.pages}`;
+    prev.disabled = state.page <= 1;
+    next.disabled = state.page >= paginationState.pages;
+}
+
+function onPageChange(delta) {
+    const next = state.page + delta;
+    if (next < 1 || (paginationState.pages > 0 && next > paginationState.pages)) return;
+    state.page = next;
+    pushUrl();
+    loadData();
+}
+
+// ===== DATA LOADING =====
+async function loadData() {
+    setLoading(true);
+    document.getElementById('expenses-table-wrapper').style.display = 'none';
+    document.getElementById('empty-state').style.display = 'none';
+
+    try {
+        const params = buildApiParams(true);
+        const resp = await fetch(`/api/v1/expenses/?${params.toString()}`);
+        if (!resp.ok) throw new Error('Error cargando gastos');
+
+        const payload = await resp.json();
+
+        paginationState.total = payload.total || 0;
+        paginationState.pages = payload.pages || 0;
+
+        const countEl = document.getElementById('total-count-display');
+        if (countEl) countEl.textContent = paginationState.total > 0 ? `· ${paginationState.total} registros` : '';
+
+        renderExpenses(payload.items || []);
+        renderPagination();
+
+    } catch (err) {
+        console.error(err);
+        showAlert('Error cargando gastos', 'error');
+    } finally {
+        setLoading(false);
+    }
+}
+
+// ===== CATEGORIES =====
+async function loadCategories() {
+    try {
+        const resp = await fetch(`/api/v1/expenses/categories?include_inactive=true&business_id=${businessId}`);
+        if (!resp.ok) return;
+        _allCategories = await resp.json();
+        refreshCategorySelects();
+        renderCategoryList();
+    } catch (e) {
+        console.error('Error cargando categorías:', e);
+    }
+}
+
+function refreshCategorySelects() {
+    // Filter select
+    const filterSel = document.getElementById('filter-category');
+    const prevFilterVal = filterSel.value;
+    filterSel.innerHTML = '<option value="">Todas</option>';
+    _allCategories.filter(c => c.is_active).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = String(c.id);
+        opt.textContent = c.name;
+        filterSel.appendChild(opt);
+    });
+    filterSel.value = prevFilterVal;
+
+    // Modal select
+    const modalSel = document.getElementById('expense-category');
+    const prevModalVal = modalSel.value;
+    modalSel.innerHTML = '<option value="">Sin categoría</option>';
+    _allCategories.filter(c => c.is_active).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = String(c.id);
+        opt.textContent = c.name;
+        modalSel.appendChild(opt);
+    });
+    modalSel.value = prevModalVal;
+}
+
+function renderCategoryList() {
+    const list = document.getElementById('category-list');
+    const badge = document.getElementById('cat-count-badge');
+    const active = _allCategories.filter(c => c.is_active);
+
+    badge.textContent = String(active.length);
+    badge.style.display = active.length > 0 ? 'inline-block' : 'none';
+
+    if (!_allCategories.length) {
+        list.innerHTML = '<p style="color:var(--color-gray-400);font-size:var(--font-size-sm);">Aún no hay categorías. Crea la primera abajo.</p>';
+        return;
+    }
+
+    list.innerHTML = _allCategories.map(cat => `
+        <div class="category-item ${cat.is_active ? '' : 'inactive'}" id="cat-item-${cat.id}">
+            <span class="category-item-name" id="cat-name-${cat.id}">${cat.name}</span>
+            <input type="text" class="category-edit-input" id="cat-input-${cat.id}" value="${cat.name}" maxlength="100"
+                onkeydown="if(event.key==='Enter'){saveCategoryEdit(${cat.id})}else if(event.key==='Escape'){cancelCategoryEdit(${cat.id})}">
+            <div class="category-item-actions">
+                ${cat.is_active ? `
+                    <button class="btn-icon" id="cat-edit-btn-${cat.id}" title="Renombrar" onclick="startCategoryEdit(${cat.id})">
+                        <i data-lucide="pencil" style="width:14px;height:14px;"></i>
+                    </button>
+                    <button class="btn-icon" id="cat-save-btn-${cat.id}" title="Guardar" style="display:none;" onclick="saveCategoryEdit(${cat.id})">
+                        <i data-lucide="check" style="width:14px;height:14px;color:var(--color-success);"></i>
+                    </button>
+                    <button class="btn-icon" id="cat-cancel-btn-${cat.id}" title="Cancelar" style="display:none;" onclick="cancelCategoryEdit(${cat.id})">
+                        <i data-lucide="x" style="width:14px;height:14px;"></i>
+                    </button>
+                    <button class="btn-icon" title="Desactivar" onclick="toggleCategory(${cat.id}, false)">
+                        <i data-lucide="eye-off" style="width:14px;height:14px;"></i>
+                    </button>
+                ` : `
+                    <span style="font-size:10px;color:var(--color-gray-400);padding:0 4px;">inactiva</span>
+                    <button class="btn-icon" title="Reactivar" onclick="toggleCategory(${cat.id}, true)">
+                        <i data-lucide="eye" style="width:14px;height:14px;"></i>
+                    </button>
+                `}
+                <button class="btn-icon danger" title="Eliminar" onclick="deleteCategory(${cat.id})">
+                    <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function toggleCategoryManager() {
+    const body    = document.getElementById('cat-manager-body');
+    const header  = document.getElementById('cat-manager-header');
+    const chevron = document.getElementById('cat-manager-chevron');
+    const isOpen  = body.classList.toggle('open');
+    header.classList.toggle('open', isOpen);
+    chevron.style.transform = isOpen ? 'rotate(180deg)' : '';
+}
+
+function startCategoryEdit(id) {
+    document.getElementById(`cat-name-${id}`).classList.add('editing');
+    document.getElementById(`cat-input-${id}`).classList.add('visible');
+    document.getElementById(`cat-edit-btn-${id}`).style.display = 'none';
+    document.getElementById(`cat-save-btn-${id}`).style.display = '';
+    document.getElementById(`cat-cancel-btn-${id}`).style.display = '';
+    document.getElementById(`cat-input-${id}`).focus();
+}
+
+function cancelCategoryEdit(id) {
+    document.getElementById(`cat-name-${id}`).classList.remove('editing');
+    document.getElementById(`cat-input-${id}`).classList.remove('visible');
+    document.getElementById(`cat-edit-btn-${id}`).style.display = '';
+    document.getElementById(`cat-save-btn-${id}`).style.display = 'none';
+    document.getElementById(`cat-cancel-btn-${id}`).style.display = 'none';
+}
+
+async function saveCategoryEdit(id) {
+    const name = document.getElementById(`cat-input-${id}`).value.trim();
+    if (!name) { showAlert('El nombre no puede estar vacío', 'error'); return; }
+    try {
+        const resp = await fetch(`/api/v1/expenses/categories/${id}?business_id=${businessId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name }),
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        showAlert('Categoría actualizada', 'success');
+        await loadCategories();
+    } catch (e) {
+        showAlert('Error al actualizar categoría', 'error');
+    }
+}
+
+async function toggleCategory(id, active) {
+    try {
+        const resp = await fetch(`/api/v1/expenses/categories/${id}?business_id=${businessId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_active: active }),
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        await loadCategories();
+    } catch (e) {
+        showAlert('Error al actualizar categoría', 'error');
+    }
+}
+
+async function deleteCategory(id) {
+    if (!confirm('¿Eliminar esta categoría?')) return;
+    try {
+        const resp = await fetch(`/api/v1/expenses/categories/${id}?business_id=${businessId}`, { method: 'DELETE' });
+        if (resp.status === 409) {
+            showAlert('Esta categoría tiene gastos asociados. Desactívala en su lugar.', 'warning');
+            return;
+        }
+        if (!resp.ok) throw new Error(await resp.text());
+        showAlert('Categoría eliminada', 'success');
+        await loadCategories();
+    } catch (e) {
+        showAlert(e.message || 'Error al eliminar categoría', 'error');
+    }
+}
+
+async function createCategory() {
+    const input = document.getElementById('new-category-name');
+    const name  = input.value.trim();
+    if (!name) { showAlert('Escribe un nombre para la categoría', 'error'); return; }
+    try {
+        const resp = await fetch(`/api/v1/expenses/categories?business_id=${businessId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name }),
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        input.value = '';
+        showAlert('Categoría creada', 'success');
+        await loadCategories();
+    } catch (e) {
+        showAlert('Error al crear categoría', 'error');
+    }
+}
+
+// ===== EXPENSE MODAL =====
+function todayISO() {
+    return new Date().toISOString().split('T')[0];
+}
+
+function openExpenseModal() {
+    _editingExpenseId = null;
+    document.getElementById('expense-modal-title').innerHTML = '<i data-lucide="receipt"></i> Nuevo gasto';
+    document.getElementById('expense-id').value = '';
+    document.getElementById('expense-date').value = todayISO();
+    document.getElementById('expense-amount').value = '';
+    document.getElementById('expense-currency').value = 'USD';
+    document.getElementById('expense-category').value = '';
+    document.getElementById('expense-description').value = '';
+    document.getElementById('expense-submit-btn').innerHTML = '<i data-lucide="save"></i> Guardar';
+    document.getElementById('expense-modal-overlay').classList.add('is-open');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+async function openEditExpenseModal(id) {
+    try {
+        const resp = await fetch(`/api/v1/expenses/${id}?business_id=${businessId}`);
+        if (!resp.ok) throw new Error('Gasto no encontrado');
+        const expense = await resp.json();
+
+        _editingExpenseId = id;
+        document.getElementById('expense-modal-title').innerHTML = '<i data-lucide="pencil"></i> Editar gasto';
+        document.getElementById('expense-id').value             = String(id);
+        document.getElementById('expense-date').value           = expense.date;
+        document.getElementById('expense-amount').value         = expense.amount;
+        document.getElementById('expense-currency').value       = expense.currency;
+        document.getElementById('expense-category').value       = expense.category_id ? String(expense.category_id) : '';
+        document.getElementById('expense-description').value    = expense.description || '';
+        document.getElementById('expense-submit-btn').innerHTML = '<i data-lucide="save"></i> Actualizar';
+        document.getElementById('expense-modal-overlay').classList.add('is-open');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    } catch (e) {
+        showAlert('Error cargando el gasto', 'error');
+    }
+}
+
+function closeExpenseModal() {
+    document.getElementById('expense-modal-overlay').classList.remove('is-open');
+}
+
+async function onExpenseFormSubmit(event) {
+    event.preventDefault();
+    const btn = document.getElementById('expense-submit-btn');
+    btn.disabled = true;
+
+    const body = {
+        date:        document.getElementById('expense-date').value,
+        amount:      parseFloat(document.getElementById('expense-amount').value),
+        currency:    document.getElementById('expense-currency').value,
+        category_id: document.getElementById('expense-category').value ? parseInt(document.getElementById('expense-category').value) : null,
+        description: document.getElementById('expense-description').value.trim() || null,
+    };
+
+    try {
+        let resp;
+        if (_editingExpenseId) {
+            resp = await fetch(`/api/v1/expenses/${_editingExpenseId}?business_id=${businessId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+        } else {
+            resp = await fetch(`/api/v1/expenses/?business_id=${businessId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+        }
+
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.detail || 'Error al guardar gasto');
+        }
+
+        closeExpenseModal();
+        showAlert(_editingExpenseId ? 'Gasto actualizado' : 'Gasto registrado', 'success');
+        await loadData();
+
+    } catch (e) {
+        showAlert(e.message || 'Error al guardar gasto', 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function deleteExpense(id) {
+    if (!confirm('¿Eliminar este gasto?')) return;
+    try {
+        const resp = await fetch(`/api/v1/expenses/${id}?business_id=${businessId}`, { method: 'DELETE' });
+        if (!resp.ok) throw new Error('Error al eliminar');
+        showAlert('Gasto eliminado', 'success');
+        await loadData();
+    } catch (e) {
+        showAlert('Error al eliminar el gasto', 'error');
+    }
+}
+
+// ===== ALERTS =====
+function showAlert(message, type = 'info') {
+    const container = document.getElementById('alert-container');
+    const id = `alert-${Date.now()}`;
+    const colors = { success: '#16a34a', error: '#dc2626', warning: '#d97706', info: '#2563eb' };
+    const icons  = { success: 'check-circle', error: 'x-circle', warning: 'alert-triangle', info: 'info' };
+
+    const el = document.createElement('div');
+    el.id = id;
+    el.style.cssText = `background:#fff;border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:var(--space-md) var(--space-lg);display:flex;align-items:center;gap:var(--space-sm);border-left:4px solid ${colors[type]};margin-bottom:var(--space-sm);animation:slideIn 0.2s ease;`;
+    el.innerHTML = `<i data-lucide="${icons[type]}" style="width:18px;height:18px;color:${colors[type]};flex-shrink:0;"></i><span style="font-size:var(--font-size-sm);">${message}</span>`;
+
+    container.appendChild(el);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3000);
+}
+
+// ===== INIT =====
+window.addEventListener('popstate', () => {
+    parseUrlState();
+    applyStateToFilters();
+    updateFilterBadge();
+    renderFilterChips();
+    loadData();
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+    parseUrlState();
+    applyStateToFilters();
+    updateFilterBadge();
+    renderFilterChips();
+
+    await loadCategories();
+
+    document.getElementById('filter-month').addEventListener('change', onFilterChange);
+    document.getElementById('filter-category').addEventListener('change', onFilterChange);
+    document.getElementById('filter-currency').addEventListener('change', onFilterChange);
+    document.getElementById('clear-filters-btn').addEventListener('click', onClearFilters);
+    document.getElementById('prev-page-btn').addEventListener('click', () => onPageChange(-1));
+    document.getElementById('next-page-btn').addEventListener('click', () => onPageChange(1));
+    document.getElementById('filter-toggle-btn').addEventListener('click', () => {
+        document.getElementById('filter-panel').classList.toggle('open');
+    });
+
+    await loadData();
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+});
+</script>
+{% endblock %}
