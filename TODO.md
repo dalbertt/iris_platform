@@ -4,7 +4,6 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
-| 1 | [0010](docs/specs/0010-accounting-foundation.md) | Base contable: price_snapshot en Appointment + Expense con categorías dinámicas | ~2 días |
 | 2 | [0008](docs/specs/0008-inventory-conversational.md) | Integración de inventario al pipeline conversacional | ~2 días |
 
 ## Operaciones pendientes

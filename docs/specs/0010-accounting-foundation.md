@@ -1,5 +1,7 @@
 # 0010 — Base contable: price_snapshot en Appointment + Expense con categorías dinámicas
 
+**Estado:** Completado — 09 de mayo de 2026
+
 ## Contexto
 
 Para tener un reporte básico de flujo de caja se necesitan dos piezas de infraestructura que hoy faltan:
