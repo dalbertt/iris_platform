@@ -47,3 +47,4 @@ Specs should be concise and implementation-oriented. No boilerplate, no edge cas
 | [0007](0007-inventory-management.md) | Gestión de inventario: panel admin (Fase 1) | Completado |
 | [0008](0008-inventory-conversational.md) | Gestión de inventario: pipeline conversacional (Fase 2) | Pendiente |
 | [0009](0009-inventory-movements-page.md) | Módulo Inventario: página de movimientos con filtros URL | Completado |
+| [0010](0010-accounting-foundation.md) | Base contable: price_snapshot en Appointment + Expense con categorías dinámicas | En progreso |

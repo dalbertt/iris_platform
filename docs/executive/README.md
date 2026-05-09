@@ -37,6 +37,19 @@ Title_With_Underscores.md
 |-----------|-------|-----------|
 | [2026-04-06-pricing-strategy.md](2026-04-06-pricing-strategy.md) | 6 abr 2026 | Break-even, tier único $50/mes, perfil del cliente objetivo |
 
+### Diseño de producto y UX (cronológico)
+
+| Documento | Fecha | Contenido |
+|-----------|-------|-----------|
+| [2026-05-06-psicologia-catalogo-publico.md](2026-05-06-psicologia-catalogo-publico.md) | 6 may 2026 | Aplicación de principios psicológicos al catálogo público (`/{slug}`) para aumentar conversión de clientes finales |
+| [2026-05-06-psicologia-panel-admin.md](2026-05-06-psicologia-panel-admin.md) | 6 may 2026 | Aplicación de principios psicológicos al panel admin para mejorar retención y adopción del dueño de negocio |
+
+### Arquitectura y roadmap técnico (cronológico)
+
+| Documento | Fecha | Contenido |
+|-----------|-------|-----------|
+| [2026-05-06-inventario-contabilidad-pendientes.md](2026-05-06-inventario-contabilidad-pendientes.md) | 6 may 2026 | Estado real del módulo de inventario, brechas pendientes y alcance mínimo de contabilidad básica |
+
 ### Documentos de referencia
 
 | Documento | Contenido |
