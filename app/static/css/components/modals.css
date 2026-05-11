@@ -1,23 +1,20 @@
 /**
  * Modals Component - Lab406 Platform
  * Sistema de modales con overlay, animaciones y accesibilidad
- * Mobile-first con opciones de tamaño
+ * Mobile-first: base styles for mobile, enhanced with min-width breakpoints
  */
 
 /* ===== OVERLAY ===== */
 
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background-color: rgba(0, 0, 0, 0.6);
-  z-index: var(--z-overlay);
+  z-index: var(--z-modal-backdrop);
   display: flex;
-  align-items: center;
+  align-items: flex-end; /* mobile: bottom-anchored by default */
   justify-content: center;
-  padding: var(--space-lg);
+  padding: 0;
   opacity: 0;
   visibility: hidden;
   transition: all var(--transition-base);
@@ -34,41 +31,30 @@
 .modal {
   position: relative;
   background-color: var(--color-white);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0; /* mobile: bottom sheet */
   box-shadow: var(--shadow-xl);
-  max-width: 500px;
   width: 100%;
-  max-height: 90vh;
+  max-width: 100%;
+  max-height: 95vh;
   display: flex;
   flex-direction: column;
-  transform: scale(0.95) translateY(20px);
+  transform: translateY(100%);
   opacity: 0;
   transition: all var(--transition-base);
+  overflow: hidden;
 }
 
 .modal-overlay.is-open .modal {
-  transform: scale(1) translateY(0);
+  transform: translateY(0);
   opacity: 1;
 }
 
 /* ===== TAMAÑOS DE MODAL ===== */
 
-.modal-sm {
-  max-width: 400px;
-}
-
-.modal-md {
-  max-width: 600px;
-}
-
-.modal-lg {
-  max-width: 800px;
-}
-
-.modal-xl {
-  max-width: 1000px;
-}
-
+.modal-sm { max-width: 400px; }
+.modal-md { max-width: 600px; }
+.modal-lg { max-width: 800px; }
+.modal-xl { max-width: 1000px; }
 .modal-full {
   max-width: 95vw;
   max-height: 95vh;
@@ -81,23 +67,27 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  padding: var(--space-lg);
-  border-bottom: 1px solid var(--color-gray-200);
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: none;
   flex-shrink: 0;
+  background: var(--color-primary-dark);
 }
 
 .modal-title {
   font-family: var(--font-family-serif);
-  font-size: var(--font-size-2xl);
+  font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-gray-900);
+  color: #fff;
   margin: 0;
   line-height: var(--line-height-tight);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 .modal-subtitle {
   font-size: var(--font-size-sm);
-  color: var(--color-gray-600);
+  color: rgba(255, 255, 255, 0.7);
   margin: 0;
   margin-top: var(--space-xs);
 }
@@ -110,7 +100,7 @@
   height: 32px;
   border: none;
   background: transparent;
-  color: var(--color-gray-500);
+  color: rgba(255, 255, 255, 0.7);
   cursor: pointer;
   border-radius: var(--radius-md);
   transition: all var(--transition-base);
@@ -118,8 +108,8 @@
 }
 
 .modal-close:hover {
-  background-color: var(--color-gray-100);
-  color: var(--color-gray-900);
+  background-color: rgba(255, 255, 255, 0.15);
+  color: #fff;
 }
 
 .modal-close svg,
@@ -131,9 +121,10 @@
 /* ===== MODAL BODY ===== */
 
 .modal-body {
-  padding: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
   overflow-y: auto;
   flex: 1;
+  max-height: calc(95vh - 200px);
   /* Custom scrollbar */
   scrollbar-width: thin;
   scrollbar-color: var(--color-gray-300) transparent;
@@ -169,10 +160,48 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-md);
-  padding: var(--space-lg);
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
   border-top: 1px solid var(--color-gray-200);
   flex-shrink: 0;
+}
+
+/* ===== RESPONSIVE: Tablet and up ===== */
+
+@media (min-width: 640px) {
+  .modal-overlay {
+    align-items: center;
+    padding: var(--space-lg);
+  }
+
+  .modal {
+    border-radius: var(--radius-xl);
+    max-width: 560px;
+    max-height: 90vh;
+    transform: scale(0.95) translateY(20px);
+  }
+
+  .modal-overlay.is-open .modal {
+    transform: scale(1) translateY(0);
+  }
+
+  .modal-header {
+    padding: var(--space-lg) var(--space-xl);
+  }
+
+  .modal-title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .modal-body {
+    padding: var(--space-lg) var(--space-xl);
+    max-height: calc(90vh - 220px);
+  }
+
+  .modal-footer {
+    padding: var(--space-md) var(--space-xl);
+  }
 }
 
 .modal-footer-left {
@@ -414,114 +443,6 @@
 
 .modal-anim-zoom {
   animation: modal-zoomIn 0.3s ease-out;
-}
-
-/* ===== RESPONSIVE - MOBILE FIRST ===== */
-
-@media (max-width: 767px) {
-  .modal-overlay {
-    padding: 0;
-    align-items: flex-end;
-  }
-  
-  /* En mobile, usar bottom sheet por defecto */
-  .modal {
-    max-width: 100%;
-    max-height: 90vh;
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    transform: translateY(100%);
-  }
-  
-  .modal-overlay.is-open .modal {
-    transform: translateY(0);
-  }
-  
-  /* Header más compacto */
-  .modal-header {
-    padding: var(--space-md);
-    padding-top: var(--space-lg);
-  }
-  
-  .modal-title {
-    font-size: var(--font-size-xl);
-  }
-  
-  /* Body y footer más compactos */
-  .modal-body {
-    padding: var(--space-md);
-  }
-  
-  .modal-footer {
-    padding: var(--space-md);
-    flex-direction: column-reverse;
-    gap: var(--space-sm);
-  }
-  
-  .modal-footer .btn {
-    width: 100%;
-  }
-  
-  /* Handle indicator en mobile */
-  .modal::before {
-    content: "";
-    position: absolute;
-    top: var(--space-sm);
-    left: 50%;
-    transform: translateX(-50%);
-    width: 40px;
-    height: 4px;
-    background-color: var(--color-gray-300);
-    border-radius: var(--radius-full);
-    z-index: 1;
-  }
-  
-  /* Tamaños ajustados en mobile */
-  .modal-sm,
-  .modal-md,
-  .modal-lg,
-  .modal-xl {
-    max-width: 100%;
-  }
-}
-
-/* Tablet */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .modal-overlay {
-    align-items: center;
-    padding: var(--space-lg);
-  }
-  
-  .modal {
-    border-radius: var(--radius-xl);
-    transform: scale(0.95) translateY(20px);
-  }
-  
-  .modal::before {
-    display: none;
-  }
-}
-
-/* Desktop */
-@media (min-width: 1024px) {
-  .modal-overlay {
-    align-items: center;
-    padding: var(--space-xl);
-  }
-  
-  .modal {
-    border-radius: var(--radius-xl);
-    transform: scale(0.95);
-  }
-  
-  .modal::before {
-    display: none;
-  }
-  
-  /* Drawers más anchos en desktop */
-  .modal-drawer-left,
-  .modal-drawer-right {
-    width: 500px;
-  }
 }
 
 /* ===== ACCESIBILIDAD ===== */

@@ -1,28 +1,16 @@
 {% macro expense_form_modal_styles() %}
 <style>
-/* ===== EXPENSE FORM MODAL — shared styles ===== */
+/* ===== EXPENSE FORM MODAL — sizing overrides ===== */
 #expense-modal-overlay .modal {
     max-width: 480px;
 }
 
 #expense-modal-overlay .modal-header {
-    background: linear-gradient(135deg, #1E3A8A 0%, #2E5CB8 100%);
     border-bottom: none;
-    padding: var(--space-lg) var(--space-xl);
 }
 
 #expense-modal-overlay .modal-title {
-    color: #fff;
     font-size: var(--font-size-xl);
-}
-
-#expense-modal-overlay .modal-close {
-    color: rgba(255, 255, 255, 0.7);
-}
-
-#expense-modal-overlay .modal-close:hover {
-    background: rgba(255, 255, 255, 0.15);
-    color: #fff;
 }
 
 #expense-modal-overlay .modal-body {
@@ -32,9 +20,6 @@
 
 #expense-modal-overlay .modal-footer {
     padding: var(--space-md) var(--space-xl);
-    display: flex;
-    gap: var(--space-sm);
-    justify-content: flex-end;
 }
 
 .expense-amount-row {
