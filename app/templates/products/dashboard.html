@@ -441,15 +441,6 @@
 }
 
 /* Product modal overrides */
-#product-modal-overlay .modal {
-    max-height: 85vh;
-}
-
-#product-modal-overlay .modal-body {
-    max-height: calc(85vh - 250px);
-    overflow-y: auto;
-}
-
 .product-form-section {
     margin-bottom: var(--space-xl);
 }
@@ -535,25 +526,6 @@
     .filter-grid {
         grid-template-columns: 1fr;
         gap: var(--space-sm);
-    }
-
-    #product-modal-overlay {
-        padding: var(--space-sm);
-    }
-
-    #product-modal-overlay .modal {
-        max-height: 95vh;
-        max-width: 100%;
-    }
-    
-    #product-modal-overlay .modal-body {
-        max-height: calc(95vh - 350px); /* Más espacio para header + footer con botones */
-    }
-    
-    /* Asegurar que los botones del footer sean visibles en mobile */
-    #product-modal-overlay .modal-footer {
-        padding: var(--space-md);
-        flex-shrink: 0; /* Evitar que el footer se comprima */
     }
 }
 </style>
@@ -662,7 +634,6 @@
     <div class="modal">
         <div class="modal-header">
             <h3 class="modal-title" id="modal-title">
-                <i data-lucide="package"></i>
                 Nuevo Producto
             </h3>
             <button class="modal-close" onclick="closeProductModal()" aria-label="Cerrar">
@@ -1057,7 +1028,7 @@ function handleSearch() {
 
 // ===== FUNCIONES DEL MODAL =====
 function openCreateModal() {
-    document.getElementById('modal-title').innerHTML = '<i data-lucide="package"></i> Nuevo Producto';
+    document.getElementById('modal-title').innerHTML = 'Nuevo Producto';
     document.getElementById('submit-text').textContent = 'Crear Producto';
     document.getElementById('product-form').reset();
     document.getElementById('product-id').value = '';
@@ -1085,7 +1056,7 @@ function editProduct(productId) {
     const product = allProducts.find(p => p.id === productId);
     if (!product) return;
     
-    document.getElementById('modal-title').innerHTML = '<i data-lucide="package"></i> Editar Producto';
+    document.getElementById('modal-title').innerHTML = 'Editar Producto';
     document.getElementById('submit-text').textContent = 'Actualizar Producto';
     
     document.getElementById('product-id').value = product.id;

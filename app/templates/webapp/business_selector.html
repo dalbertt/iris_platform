@@ -104,7 +104,7 @@
     box-shadow: var(--shadow-md);
 }
 
-.business-name {
+.selector-business-name {
     font-family: var(--font-family-serif);
     font-size: var(--font-size-xl);
     font-weight: var(--font-weight-semibold);
@@ -296,12 +296,9 @@
                 {% endif %}
             </div>
             
-            <h3 class="business-name">{{ business_data.business.name }}</h3>
-            <!-- <p class="business-description">
-                {{ business_data.business.description or "Sin descripción" }}
-            </p> -->
+            <h3 class="selector-business-name">{{ business_data.business.name }}</h3>
             
-            <div class="business-stats">
+            {# <div class="business-stats">
                 <div class="stat">
                     <span class="stat-number">{{ business_data.employee_count or 0 }}</span>
                     <span class="stat-label">Empleados</span>
@@ -314,12 +311,12 @@
                     <span class="stat-number">{{ business_data.appointment_count or 0 }}</span>
                     <span class="stat-label">Citas</span>
                 </div>
-            </div>
+            </div> #}
             
-            <span class="role-badge {% if business_data.role == 'ADMIN' %}admin{% endif %}">
+            {# <span class="role-badge {% if business_data.role == 'ADMIN' %}admin{% endif %}">
                 <i data-lucide="{% if business_data.role == 'ADMIN' %}shield{% else %}user{% endif %}"></i>
                 {{ business_data.role }}
-            </span>
+            </span> #}
         </a>
         {% endfor %}
     </div>

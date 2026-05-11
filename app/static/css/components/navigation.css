@@ -665,10 +665,14 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
-.business-name {
+.business-name,
+.selector-business-name {
   font-size: 1.125rem;
   font-weight: 600;
   color: white;
+}
+
+.business-name {
   display: none; /* Oculto en mobile */
 }
 

@@ -168,23 +168,6 @@
     box-shadow: 0 0 0 3px rgba(49, 99, 180, 0.1);
 }
 
-/* ===== MODAL ===== */
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
-    z-index: var(--z-modal-backdrop);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-}
-
-.modal-overlay.is-open {
-    display: flex;
-}
-
 /* ===== EMPTY STATE ===== */
 .empty-state {
     text-align: center;
