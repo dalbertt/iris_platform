@@ -26,7 +26,6 @@ from app.api.endpoints import (
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
-from app.services.rag_service import initialize_vector_db_for_business
 from .config import settings
 
 logging.basicConfig(level=logging.INFO)
@@ -173,36 +172,6 @@ async def startup_event():
     Esta función se ejecuta cuando la aplicación se inicia.
     """
     _logger.info("🚀 Iniciando Telegram SaaS Platform...")
-
-    # Inicializar ChromaDB para todos los negocios activos con chatbot habilitado
-    # (independiente de si usan Telegram, Chat Web, o ambos)
-    _logger.info("Inicializando BD Vectorial para negocios con chatbot...")
-    from app.database import get_database
-    from app.models.business import Business, BusinessStatus
-
-    db = next(get_database())
-    try:
-        # Filtrar por: status ACTIVE + chatbot_enabled (con o sin Telegram)
-        active_businesses_with_chatbot = db.query(Business).filter(
-            Business.status == BusinessStatus.ACTIVE,
-            Business.chatbot_enabled == True
-        ).all()
-        
-        initialized_count = 0
-        for business in active_businesses_with_chatbot:
-            try:
-                initialize_vector_db_for_business(business.id)
-                channels = ['Chat Web']  # Siempre disponible
-                if business.telegram_bot_token:
-                    channels.append('Telegram')
-                _logger.info(f"✅ ChromaDB inicializado para '{business.name}' (ID: {business.id}) - Canales: {', '.join(channels)}")
-                initialized_count += 1
-            except Exception as e:
-                _logger.error(f"❌ Error inicializando ChromaDB para negocio {business.id}: {e}")
-        
-        _logger.info(f"✅ ChromaDB inicializado para {initialized_count}/{len(active_businesses_with_chatbot)} negocios")
-    finally:
-        db.close()
 
     mode = "webhooks" if settings.USE_WEBHOOKS else "long polling"
 
