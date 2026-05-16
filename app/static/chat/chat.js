@@ -196,6 +196,11 @@
 
         setTimeout(() => scrollToBottom(true), 100);
 
+        // Notify catalog parent that a booking was just confirmed
+        if (window.parent !== window) {
+            window.parent.postMessage({ type: 'BOOKING_CONFIRMED' }, window.location.origin);
+        }
+
         state.messageHistory.push({
             content: `${text}\n${copyableValue}`,
             isBot: true,

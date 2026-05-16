@@ -76,15 +76,18 @@ Modificar el bloque de push existente (líneas ~375-447):
 - El modal ahora controla cuándo se llama `Notification.requestPermission()`
 - `setupCustomerPush()` se mantiene pero sin la línea de `requestPermission()` — el permiso ya se obtuvo desde el modal
 
-## Flujo
+## Flujo (revisado — v2, mayo 2026)
 
 ```
-Usuario abre catálogo /{slug}
+Usuario agenda cita/pedido en el chat embebido
+  → chat.js llama addCopyableMessageToUI (tarjeta post-booking)
+  → chat.js emite postMessage({ type: 'BOOKING_CONFIRMED' }) al catálogo padre
+  → catalog.js recibe el evento y llama showNotificationModal()
   → JS verifica Notification.permission
   → Si 'granted': push silencioso (sin modal)
-  → Si 'default': ¿flag localStorage? 
+  → Si 'default': ¿flag localStorage?
       → Sí: no mostrar
-      → No: mostrar modal al cabo de 2-3s (no inmediato, dejar que explore)
+      → No: mostrar modal
           → "Activar": requestPermission() → subscribe → cerrar
           → "Ahora no" + checkbox: guardar flag → cerrar
           → "Ahora no" sin checkbox: cerrar (se muestra en próxima visita)
@@ -93,9 +96,12 @@ Usuario abre catálogo /{slug}
       → Sí: no mostrar
 ```
 
+**Flujo anterior (v1, eliminado):** El modal se mostraba automáticamente a los 2.5s de la carga de página, antes de que el usuario hubiera recibido ningún valor. Generaba baja tasa de aceptación y era el primer elemento que el usuario veía.
+
 ## Notas
 
-- El modal se muestra con un delay de 2-3 segundos después de la carga para no interrumpir la primera impresión del catálogo.
-- El flag de localStorage es `notif_dismissed_{businessId}` — por negocio, ya que un usuario podría visitar catálogos de varios negocios.
+- El trigger es `postMessage({ type: 'BOOKING_CONFIRMED' })` emitido por `chat.js` dentro de `addCopyableMessageToUI` — solo cuando está en contexto iframe (`window.parent !== window`). Inocuo en chat directo.
+- El flag de localStorage es `notif_dismissed_{businessId}` — por negocio.
 - No se requieren cambios de backend. Toda la lógica es frontend + localStorage.
 - La suscripción push backend (`/api/v1/customer-notifications/push/subscribe`) ya existe y se reutiliza sin cambios.
+- En el catálogo al cargar: si `Notification.permission === 'granted'`, se ejecuta `setupCustomerPush()` silenciosamente (sin modal).
