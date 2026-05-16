@@ -39,7 +39,64 @@
         isLoading: false,
         messageHistory: [],
         retryCount: 0,
+        suppressSound: false,
     };
+
+    // ==================== SOUND MANAGER ====================
+    // Genera sonidos sintéticos estilo mensajería usando Web Audio API.
+    // No requiere archivos externos. Falla silenciosamente si no hay soporte.
+    const SoundManager = (function () {
+        let _ctx = null;
+
+        function getCtx() {
+            if (!_ctx) {
+                _ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (_ctx.state === 'suspended') _ctx.resume();
+            return _ctx;
+        }
+
+        function note(freq, startTime, duration, volume, freqEnd) {
+            const c = getCtx();
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, startTime);
+            if (freqEnd) {
+                osc.frequency.exponentialRampToValueAtTime(freqEnd, startTime + duration * 0.65);
+            }
+            gain.gain.setValueAtTime(volume, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        }
+
+        return {
+            playSend() {
+                if (!window.AudioContext && !window.webkitAudioContext) return;
+                if (state.suppressSound) return;
+                try {
+                    const c = getCtx();
+                    const t = c.currentTime;
+                    // Barrido descendente corto — sensación de envío
+                    note(800, t, 0.09, 0.22, 480);
+                } catch (_) {}
+            },
+            playReceive() {
+                if (!window.AudioContext && !window.webkitAudioContext) return;
+                if (state.suppressSound) return;
+                try {
+                    const c = getCtx();
+                    const t = c.currentTime;
+                    // Dos notas ascendentes suaves — notificación de recepción
+                    note(550, t,        0.16, 0.18);
+                    note(850, t + 0.13, 0.20, 0.16);
+                } catch (_) {}
+            },
+        };
+    })();
 
     // ==================== GESTIÓN DE SESIÓN ====================
     
@@ -195,6 +252,7 @@
         elements.messagesArea.appendChild(messageWrapper);
 
         setTimeout(() => scrollToBottom(true), 100);
+        SoundManager.playReceive();
 
         // Notify catalog parent that a booking was just confirmed
         if (window.parent !== window) {
@@ -296,6 +354,9 @@
         
         // Scroll después de agregar el mensaje
         setTimeout(() => scrollToBottom(true), 100);
+
+        // Sonido de recepción para mensajes del bot
+        if (isBot) SoundManager.playReceive();
         
         // Guardar en historial
         state.messageHistory.push({
@@ -424,6 +485,7 @@
 
         // Agregar mensaje del usuario a la UI
         addMessageToUI(message, false);
+        SoundManager.playSend();
         
         // Limpiar input
         elements.messageInput.value = '';
@@ -591,7 +653,8 @@
                         elements.messagesArea.innerHTML = '';
                     }
                     
-                    // Restaurar mensajes del historial
+                    // Restaurar mensajes del historial (sin sonidos)
+                    state.suppressSound = true;
                     const separator = '\n\n---MSG-BREAK---\n\n';
                     const copyablePattern = /^([\s\S]*)\[COPY:([^\]]+)\]$/;
                     data.messages.forEach(msg => {
@@ -616,6 +679,7 @@
                             }
                         }
                     });
+                    state.suppressSound = false;
                 }
             }
         } catch (error) {
