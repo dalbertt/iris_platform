@@ -102,11 +102,14 @@
     {% if chatbot_enabled %}
     <div class="assistant-banner" id="assistantBanner">
         <div class="assistant-banner-content">
-            <div class="assistant-icon">
-                <i class="fas fa-robot"></i>
+            <div class="assistant-avatar">
+                <div class="assistant-icon">
+                    <i class="fas fa-comment-dots"></i>
+                </div>
+                <span class="iris-online-dot"></span>
             </div>
             <div class="assistant-text">
-                <strong>Asistente IA disponible</strong>
+                <strong>Iris está disponible</strong>
                 <span>
                     {% if business_type == 'SERVICE' %}
                         Agenda tu cita con nuestro asistente
@@ -197,9 +200,9 @@
                     {% if service.is_featured %}
                     <span class="featured-badge"><i class="fas fa-star"></i> Destacado</span>
                     {% endif %}
-                    {% if service.category_name %}
+                    {# {% if service.category_name %}
                     <span class="category-badge">{{ service.category_name }}</span>
-                    {% endif %}
+                    {% endif %} #}
                 </div>
 
                 <!-- Info -->
@@ -316,14 +319,6 @@
     <!-- Panel lateral de chat -->
     <div class="chat-panel" id="chatPanel">
         <div class="chat-panel-header">
-            <!-- <div class="chat-panel-title">
-                {% if business.logo_small_url %}
-                <img src="{{ business.logo_small_url }}" alt="{{ business_name }}" class="chat-panel-logo">
-                {% else %}
-                <div class="chat-panel-logo-fallback"><i class="fas fa-store"></i></div>
-                {% endif %}
-                <span>{{ business_name }}</span>
-            </div> -->
             <button class="chat-panel-close" id="closeChatPanel" title="Cerrar chat">
                 <i class="fas fa-times"></i>
             </button>

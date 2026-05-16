@@ -410,7 +410,7 @@ body {
     height: 8px;
     border-radius: 50%;
     background-color: var(--text-secondary);
-    animation: typing 1.4s infinite;
+    animation: typing 1s infinite;
 }
 
 .typing-dots span:nth-child(2) {
