@@ -198,6 +198,7 @@
         if (el.fabChat) {
             el.fabChat.classList.add('open');
             el.fabChat.classList.remove('fab-chat--attention');
+            el.fabBadge.style.display = 'none';
         }
         if (el.fabIcon) {
             el.fabIcon.className = 'fas fa-times';
@@ -314,9 +315,9 @@
         if (el.fabWelcomeBubble) {
             el.fabWelcomeBubble.classList.remove('visible');
         }
-        if (el.fabBadge) {
-            el.fabBadge.style.display = 'none';
-        }
+        // if (el.fabBadge) {
+        //     el.fabBadge.style.display = 'none';
+        // }
         if (welcomeBubbleTimer) {
             clearTimeout(welcomeBubbleTimer);
             welcomeBubbleTimer = null;
