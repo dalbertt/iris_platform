@@ -554,6 +554,75 @@ button {
     border: 2px solid white;
 }
 
+/* ── Attention pulse (ripple rings) ── */
+@keyframes fab-pulse-ring {
+    0%   { transform: scale(1);    opacity: 0.6; }
+    100% { transform: scale(2.2);  opacity: 0; }
+}
+
+.fab-chat--attention::before,
+.fab-chat--attention::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--primary-color);
+    animation: fab-pulse-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    pointer-events: none;
+}
+
+.fab-chat--attention::after {
+    animation-delay: 0.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fab-chat--attention::before,
+    .fab-chat--attention::after {
+        animation: none;
+    }
+}
+
+/* ── Welcome bubble ── */
+.fab-welcome-bubble {
+    position: fixed;
+    bottom: calc(24px + var(--fab-size) + 10px);
+    right: 20px;
+    background: white;
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 10px 14px;
+    border-radius: 16px 16px 4px 16px;
+    box-shadow: var(--shadow-md);
+    max-width: 220px;
+    cursor: pointer;
+    z-index: 101;
+    transform: translateY(8px);
+    opacity: 0;
+    transition: opacity 220ms ease, transform 220ms ease;
+    pointer-events: none;
+    border: 1px solid var(--border-color);
+}
+
+.fab-welcome-bubble.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+.fab-welcome-bubble::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    right: 16px;
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 0 solid transparent;
+    border-top: 8px solid white;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.08));
+}
+
 
 /* ═══════════════════════════════════════════
    CHAT PANEL (DRAWER)

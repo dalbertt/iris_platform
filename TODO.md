@@ -5,6 +5,7 @@
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
 | 2 | [0008](docs/specs/0008-inventory-conversational.md) | Integración de inventario al pipeline conversacional | ~2 días |
+| 3 | [0011](docs/specs/0011-cashflow-report.md) | Reporte de flujo de caja por período | ~1 día |
 
 ## Operaciones pendientes
 
@@ -15,7 +16,7 @@
 
 Cambios implementados localmente que aún no están en el servidor:
 
--
+- [0012] Catalog UX: FAB pulse animation + burbuja bienvenida + notificaciones post-booking (`catalog.js`, `catalog.html`, `styles.css`, `chat.js`)
 
 ```bash
 # Desde el VPS

@@ -301,6 +301,18 @@
         <span class="fab-badge" id="fabBadge" style="display: none;">1</span>
     </button>
 
+    <!-- Burbuja de bienvenida junto al FAB -->
+    <div class="fab-welcome-bubble" id="fabWelcomeBubble">
+        👋
+        {% if business_type == 'SERVICE' %}
+            ¿Quieres agendar una cita?
+        {% elif business_type == 'PRODUCTS' %}
+            ¿Buscas algo en especial?
+        {% else %}
+            ¿Cómo puedo ayudarte hoy?
+        {% endif %}
+    </div>
+
     <!-- Panel lateral de chat -->
     <div class="chat-panel" id="chatPanel">
         <div class="chat-panel-header">

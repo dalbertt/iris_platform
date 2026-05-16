@@ -37,6 +37,8 @@
         emptyState: document.getElementById('emptyState'),
         fabChat: document.getElementById('fabChat'),
         fabIcon: document.getElementById('fabIcon'),
+        fabBadge: document.getElementById('fabBadge'),
+        fabWelcomeBubble: document.getElementById('fabWelcomeBubble'),
         chatPanel: document.getElementById('chatPanel'),
         chatPanelBody: document.querySelector('.chat-panel-body'),
         chatLoading: document.getElementById('chatLoading'),
@@ -195,10 +197,14 @@
         }
         if (el.fabChat) {
             el.fabChat.classList.add('open');
+            el.fabChat.classList.remove('fab-chat--attention');
         }
         if (el.fabIcon) {
             el.fabIcon.className = 'fas fa-times';
         }
+
+        // Dismiss welcome bubble
+        dismissWelcomeBubble();
 
         // Prevenir scroll del body en mobile
         document.body.style.overflow = 'hidden';
@@ -299,14 +305,64 @@
 
 
     // ══════════════════════════════════════════
+    // WELCOME BUBBLE + FAB ATTENTION
+    // ══════════════════════════════════════════
+
+    let welcomeBubbleTimer = null;
+
+    function dismissWelcomeBubble() {
+        if (el.fabWelcomeBubble) {
+            el.fabWelcomeBubble.classList.remove('visible');
+        }
+        if (el.fabBadge) {
+            el.fabBadge.style.display = 'none';
+        }
+        if (welcomeBubbleTimer) {
+            clearTimeout(welcomeBubbleTimer);
+            welcomeBubbleTimer = null;
+        }
+    }
+
+    function setupWelcomeBubble() {
+        if (!config.chatEnabled || !el.fabWelcomeBubble) return;
+
+        // Add attention pulse to FAB
+        if (el.fabChat) {
+            el.fabChat.classList.add('fab-chat--attention');
+        }
+
+        // Show bubble after 3s
+        setTimeout(() => {
+            if (state.isChatOpen) return;
+            el.fabWelcomeBubble.classList.add('visible');
+            if (el.fabBadge) el.fabBadge.style.display = 'flex';
+
+            // Auto-dismiss after 8s
+            welcomeBubbleTimer = setTimeout(() => {
+                dismissWelcomeBubble();
+                if (el.fabChat) el.fabChat.classList.remove('fab-chat--attention');
+            }, 8000);
+        }, 3000);
+
+        // Remove attention pulse after ~4s regardless
+        setTimeout(() => {
+            if (el.fabChat) el.fabChat.classList.remove('fab-chat--attention');
+        }, 4000);
+
+        // Clicking the bubble opens chat
+        el.fabWelcomeBubble.addEventListener('click', () => openChat(null));
+    }
+
+
+    // ══════════════════════════════════════════
     // NOTIFICATION PERMISSION MODAL
     // ══════════════════════════════════════════
 
     /**
-     * Shows a custom modal before the native browser permission prompt.
-     * Handles all three Notification.permission states: granted, default, denied.
+     * Shows the notification permission modal.
+     * Called after a booking is confirmed (BOOKING_CONFIRMED postMessage from chat iframe).
      */
-    function setupNotificationModal() {
+    function showNotificationModal() {
         if (!('Notification' in window)) return;
 
         const dismissKey = `notif_dismissed_${config.businessId}`;
@@ -315,7 +371,6 @@
 
         const permission = Notification.permission;
 
-        // Already granted: subscribe silently, no modal needed
         if (permission === 'granted') {
             if (typeof window.setupCustomerPush === 'function') {
                 window.setupCustomerPush();
@@ -323,16 +378,14 @@
             return;
         }
 
-        // User previously chose "don't ask again"
         if (localStorage.getItem(dismissKey)) return;
 
         const overlay = document.getElementById('notifModalOverlay');
 
         if (permission === 'denied') {
-            // Show instructions to unblock
             document.getElementById('notifStateAsk').style.display = 'none';
             document.getElementById('notifStateDenied').style.display = 'block';
-            setTimeout(() => { modal.style.display = 'flex'; }, 2500);
+            modal.style.display = 'flex';
 
             document.getElementById('notifBtnDismissDenied').addEventListener('click', () => {
                 if (document.getElementById('notifDontAskDeniedCheck').checked) {
@@ -344,8 +397,7 @@
             return;
         }
 
-        // Default: show ask modal after a short delay
-        setTimeout(() => { modal.style.display = 'flex'; }, 2500);
+        modal.style.display = 'flex';
 
         document.getElementById('notifBtnActivate').addEventListener('click', async () => {
             modal.style.display = 'none';
@@ -365,6 +417,27 @@
         if (overlay) overlay.addEventListener('click', () => { modal.style.display = 'none'; });
     }
 
+    /**
+     * Listens for BOOKING_CONFIRMED postMessage from the embedded chat iframe
+     * and triggers the notification permission modal at the right moment.
+     */
+    function setupNotificationModal() {
+        // Silently subscribe if permission already granted
+        if ('Notification' in window && Notification.permission === 'granted') {
+            if (typeof window.setupCustomerPush === 'function') {
+                window.setupCustomerPush();
+            }
+        }
+
+        // Show modal only after a booking/order is confirmed
+        window.addEventListener('message', (event) => {
+            if (event.origin !== window.location.origin) return;
+            if (event.data?.type === 'BOOKING_CONFIRMED') {
+                showNotificationModal();
+            }
+        });
+    }
+
 
     // ══════════════════════════════════════════
     // INICIALIZACIÓN
@@ -376,6 +449,7 @@
         setupFilters();
         setupChatPanel();
         setupCardActions();
+        setupWelcomeBubble();
         setupNotificationModal();
 
         // Aplicar filtro inicial (mostrar todo)
