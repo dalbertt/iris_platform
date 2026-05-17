@@ -4,6 +4,7 @@
 
 | Prioridad | Spec | Descripción | Esfuerzo estimado |
 |-----------|------|-------------|-------------------|
+| 1 | [0013](docs/specs/0013-sse-streaming-chat.md) | SSE streaming feedback para pipeline conversacional | ~1 día |
 | 2 | [0008](docs/specs/0008-inventory-conversational.md) | Integración de inventario al pipeline conversacional | ~2 días |
 | 3 | [0011](docs/specs/0011-cashflow-report.md) | Reporte de flujo de caja por período | ~1 día |
 

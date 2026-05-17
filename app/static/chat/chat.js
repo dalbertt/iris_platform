@@ -385,6 +385,14 @@
     }
 
     /**
+     * Actualiza el texto del indicador de escritura durante el streaming SSE
+     */
+    function updateTypingStatus(text) {
+        const typingText = elements.typingIndicator?.querySelector('.typing-text');
+        if (typingText) typingText.textContent = text;
+    }
+
+    /**
      * Muestra mensaje de error
      */
     function showError(message) {
@@ -466,6 +474,91 @@
         }
     }
 
+    /**
+     * Envía mensaje al backend y procesa la respuesta vía SSE (streaming).
+     * Emite eventos de estado durante la ejecución de tools para feedback en tiempo real.
+     */
+    async function sendMessageStreaming(message) {
+        const response = await fetch(`${config.apiBaseUrl}/stream`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                business_id: config.businessId,
+                session_id: state.sessionId,
+                message: message.trim()
+            })
+        });
+
+        if (!response.ok) {
+            let errorMessage = 'Error al enviar el mensaje';
+            try {
+                const errorData = await response.json();
+                errorMessage = errorData.detail || errorMessage;
+            } catch (e) {}
+
+            if (response.status === 429) errorMessage = 'Demasiados mensajes. Por favor espera un momento.';
+            else if (response.status === 404) errorMessage = 'Negocio no encontrado.';
+            else if (response.status === 403) errorMessage = 'El chat no está disponible en este momento.';
+
+            throw new Error(errorMessage);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let firstMessageReceived = false;
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split('\n\n');
+            buffer = events.pop(); // último fragmento puede estar incompleto
+
+            for (const rawEvent of events) {
+                if (!rawEvent.trim()) continue;
+
+                const eventMatch = rawEvent.match(/^event: (.+)$/m);
+                const dataMatch = rawEvent.match(/^data: (.+)$/m);
+                if (!dataMatch) continue;
+
+                const eventType = eventMatch?.[1] || 'message';
+                let payload;
+                try {
+                    payload = JSON.parse(dataMatch[1]);
+                } catch (e) {
+                    console.error('[Chat] Error parseando evento SSE:', dataMatch[1]);
+                    continue;
+                }
+
+                if (eventType === 'status') {
+                    updateTypingStatus(payload.text);
+                } else if (eventType === 'message') {
+                    if (!firstMessageReceived) {
+                        hideTypingIndicator();
+                        firstMessageReceived = true;
+                    }
+                    if (payload.type === 'copyable') {
+                        addCopyableMessageToUI(payload.content, payload.copyable_value);
+                    } else {
+                        addMessageToUI(payload.content, true);
+                    }
+                } else if (eventType === 'done') {
+                    if (!firstMessageReceived) hideTypingIndicator();
+                    updateTypingStatus('Escribiendo...');
+                } else if (eventType === 'error') {
+                    hideTypingIndicator();
+                    throw new Error(payload.detail || 'Error al procesar tu mensaje.');
+                }
+            }
+        }
+
+        // Garantizar que el indicador quede oculto y el texto reseteado
+        if (!firstMessageReceived) hideTypingIndicator();
+        updateTypingStatus('Escribiendo...');
+    }
+
     // ==================== MANEJADORES DE EVENTOS ====================
     
     /**
@@ -495,44 +588,14 @@
         showTypingIndicator();
 
         try {
-            // Enviar mensaje con retry logic
-            let response = null;
-            let lastError = null;
-            
-            for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
-                try {
-                    response = await sendMessage(message);
-                    state.retryCount = 0; // Reset retry count on success
-                    break;
-                } catch (error) {
-                    lastError = error;
-                    if (attempt < config.maxRetries) {
-                        console.log(`[Chat] Reintento ${attempt + 1}/${config.maxRetries}...`);
-                        await new Promise(resolve => setTimeout(resolve, config.retryDelay));
-                    }
-                }
-            }
-
-            if (!response) {
-                throw lastError || new Error('No se pudo enviar el mensaje');
-            }
-
-            // Simular delay de escritura para UX más natural
-            await new Promise(resolve => setTimeout(resolve, config.typingDelay));
-
-            // Agregar respuesta del bot (con soporte para múltiples mensajes)
-            addBotMessagesProgressively(response.response, new Date(response.timestamp), response.messages || null);
-
+            await sendMessageStreaming(message);
         } catch (error) {
             console.error('[Chat] Error al procesar mensaje:', error);
             showError(error.message || 'Error al enviar el mensaje. Intenta de nuevo.');
-            state.retryCount++;
+            hideTypingIndicator();
         } finally {
-            // Restaurar estado
             state.isLoading = false;
             updateSendButton();
-            // NOTA: hideTypingIndicator() se llama desde addBotMessagesProgressively()
-            // después del último mensaje (para mantener el indicador visible entre burbujas)
         }
     }
 
