@@ -8,12 +8,13 @@ Responsabilidades:
 """
 
 from fastapi import APIRouter, Request, HTTPException, Depends, status
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import logging
+import asyncio
 import json
 import time
 import os
@@ -83,12 +84,209 @@ def check_rate_limit(session_id: str) -> bool:
 def markdown_to_plain_text(text: str) -> str:
     """Convierte markdown a texto plano para chat web"""
     import re
+
     # Mantener formato básico pero quitar sintaxis markdown
+    text = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE) # Encabezados: ### Texto → Texto
     text = re.sub(r'\*\*(.*?)\*\*', r'\1', text)  # Negrita
     text = re.sub(r'\*(.*?)\*', r'\1', text)      # Cursiva
     text = re.sub(r'`(.*?)`', r'\1', text)        # Código
     text = re.sub(r'\[(.*?)\]\(.*?\)', r'\1', text)  # Links
     return text
+
+
+# Textos de feedback mostrados al usuario durante la ejección de tools
+TOOL_STATUS_MESSAGES = {
+    "check_availability":   "Verificando ese horario...",
+    "get_available_slots":  "Consultando disponibilidad...",
+    "create_appointment":   "Agendando tu cita...",
+    "search_products":      "Buscando productos...",
+    "create_order":         "Procesando tu pedido...",
+}
+
+
+async def _prepare_chat_context(message_data: ChatMessageRequest, db: Session) -> dict:
+    """
+    Valida la solicitud y recupera el contexto de Redis.
+    El intent analysis y RAG retrieval se ejecutan dentro del generador SSE
+    para poder emitir eventos de progreso durante esas fases.
+    Lanza HTTPException en errores de validación.
+    """
+    if not check_rate_limit(message_data.session_id):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Demasiados mensajes. Por favor espera un momento."
+        )
+
+    business = db.query(Business).filter(
+        Business.id == message_data.business_id
+    ).first()
+
+    if not business:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Negocio con ID {message_data.business_id} no encontrado"
+        )
+
+    if not business.chatbot_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El chatbot no está habilitado para este negocio"
+        )
+
+    chat_id = f"webapp_{message_data.session_id}_{message_data.business_id}"
+    full_context = conversation_context_service.get_context(chat_id, -1)
+
+    _logger.info(
+        f"[WebChat/SSE] Mensaje recibido de sesión {message_data.session_id[:10]}... "
+        f"para negocio '{business.name}' (historial: {len(full_context)} mensajes)"
+    )
+
+    full_context.append({
+        "role": "user",
+        "content": message_data.message,
+        "timestamp": time.time()
+    })
+
+    MAX_MESSAGES_FOR_LLM = 15
+    llm_context = full_context[-MAX_MESSAGES_FOR_LLM:] if len(full_context) > MAX_MESSAGES_FOR_LLM else full_context
+
+    user_message = message_data.message
+    if len(llm_context) > 1:
+        conversation_context = f"Conversación continua del chat web.\n\nHistorial reciente (últimos {len(llm_context)-1} mensajes):\n"
+        for msg in llm_context[:-1]:
+            role = "Cliente" if msg["role"] == "user" else "Asistente"
+            conversation_context += f"{role}: {msg['content']}\n"
+        conversation_context += f"\nNueva consulta del cliente: {user_message}"
+    else:
+        conversation_context = f"Nueva conversación del chat web.\nPrimera consulta: {user_message}"
+
+    return {
+        "business": business,
+        "chat_id": chat_id,
+        "full_context": full_context,
+        "llm_context": llm_context,
+        "conversation_context": conversation_context,
+        "user_message": user_message,
+    }
+
+
+async def _stream_event_generator(
+    message_data: ChatMessageRequest,
+    ctx: dict,
+    db: Session
+):
+    """
+    Generador SSE para /api/v1/chat/stream.
+    Emite: status (intent, RAG, tools), message (burbujas del bot), done, error.
+    """
+    # ── Intent analysis ──────────────────────────────────────────────
+    yield f"event: status\ndata: {json.dumps({'text': 'Pensando...'})}\n\n"
+
+    intent_analysis = await intent_analyzer.analyze_light(
+        user_message=ctx["user_message"],
+        conversation_context=ctx["llm_context"][-3:] if len(ctx["llm_context"]) > 1 else []
+    )
+    _logger.info(f"[WebChat/SSE] Intención detectada: {intent_analysis.intention}")
+
+    # ── RAG retrieval ────────────────────────────────────────────────
+    retrieval_config = get_retrieval_config(intent_analysis.intention)
+    retrieved_documents = []
+    if not retrieval_config.skip_retrieval:
+        yield f"event: status\ndata: {json.dumps({'text': 'Buscando información relevante...'})}\n\n"
+        retrieved_documents = await rag_service.retrieve_from_vector_db(
+            query=intent_analysis.expanded_query,
+            business_id=message_data.business_id,
+            k=retrieval_config.k,
+            doc_types=retrieval_config.doc_types,
+            metadata_filters=retrieval_config.metadata_filters,
+            k_distribution=retrieval_config.k_distribution
+        )
+        _logger.info(f"[WebChat/SSE] Documentos recuperados: {len(retrieved_documents)}")
+
+    # ── Pipeline (tools loop) ─────────────────────────────────────────
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def status_callback(event_key: str):
+        await queue.put(("status", event_key))
+
+    async def run_pipeline():
+        try:
+            result = await unified_conversation_with_tools.process_message_with_tools(
+                user_message=ctx["user_message"],
+                conversation_context=ctx["conversation_context"],
+                business_id=message_data.business_id,
+                chat_id=ctx["chat_id"],
+                db=db,
+                retrieved_documents=retrieved_documents,
+                intent_analysis=intent_analysis,
+                status_callback=status_callback
+            )
+            await queue.put(("result", result))
+        except Exception as e:
+            _logger.error(f"[WebChat/SSE] Error en pipeline: {e}", exc_info=True)
+            await queue.put(("error", str(e)))
+
+    asyncio.create_task(run_pipeline())
+
+    while True:
+        kind, data = await queue.get()
+
+        if kind == "status":
+            tool_name = data.replace("tool:", "")
+            text = TOOL_STATUS_MESSAGES.get(tool_name, "Procesando...")
+            yield f"event: status\ndata: {json.dumps({'text': text})}\n\n"
+
+        elif kind == "result":
+            messages_to_send = data.get("messages", [])
+            if not messages_to_send:
+                messages_to_send = [{"content": "Disculpa, no pude procesar tu consulta. ¿Podrías reformularla?"}]
+
+            for msg in messages_to_send:
+                if isinstance(msg, dict) and msg.get("content"):
+                    msg["content"] = markdown_to_plain_text(msg["content"])
+                    _logger.info(f"[WebChat/SSE] [Assistant] Mensaje: {msg['content']}")
+
+            message_contents = [
+                f"{msg['content']}[COPY:{msg['copyable_value']}]"
+                if msg.get("type") == "copyable" and msg.get("copyable_value")
+                else msg.get("content", "")
+                for msg in messages_to_send
+                if isinstance(msg, dict) and msg.get("content")
+            ]
+            combined = (
+                "\n\n---MSG-BREAK---\n\n".join(message_contents)
+                if len(message_contents) > 1
+                else (message_contents[0] if message_contents else "")
+            )
+            plain_response = markdown_to_plain_text(combined)
+
+            assistant_timestamp = time.time()
+            ctx["full_context"].append({
+                "role": "assistant",
+                "content": plain_response,
+                "timestamp": assistant_timestamp
+            })
+            conversation_context_service.save_context(ctx["chat_id"], ctx["full_context"], max_messages=-1)
+
+            _logger.info(
+                f"[WebChat/SSE] Respuesta enviada a sesión {message_data.session_id[:10]}... "
+                f"({len(plain_response)} caracteres)"
+            )
+
+            for msg in messages_to_send:
+                delay = msg.get("delay_seconds", 0)
+                if delay and delay > 0:
+                    await asyncio.sleep(delay)
+                yield f"event: message\ndata: {json.dumps(msg, default=str)}\n\n"
+
+            message_id = f"msg_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
+            havana_time = datetime.fromtimestamp(assistant_timestamp, tz=HAVANA_TZ)
+            yield f"event: done\ndata: {json.dumps({'message_id': message_id, 'timestamp': havana_time.isoformat()})}\n\n"
+            break
+
+        elif kind == "error":
+            yield f"event: error\ndata: {json.dumps({'detail': 'Error al procesar tu mensaje. Por favor intenta de nuevo.'})}\n\n"
+            break
 
 
 # ==================== ENDPOINTS ====================
@@ -384,6 +582,38 @@ async def send_chat_message(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error al procesar tu mensaje. Por favor intenta de nuevo."
         )
+
+
+@router.post("/api/v1/chat/stream")
+async def stream_chat_message(
+    message_data: ChatMessageRequest,
+    db: Session = Depends(get_database)
+):
+    """
+    Versión SSE de send_chat_message.
+    Emite eventos de progreso en tiempo real durante la ejecución del pipeline.
+    Usar con fetch + ReadableStream en el cliente (no EventSource — solo soporta GET).
+    """
+    try:
+        ctx = await _prepare_chat_context(message_data, db)
+    except HTTPException:
+        raise
+    except Exception as e:
+        _logger.error(f"[WebChat/SSE] Error preparando contexto: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error al procesar tu mensaje. Por favor intenta de nuevo."
+        )
+
+    return StreamingResponse(
+        _stream_event_generator(message_data, ctx, db),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        }
+    )
 
 
 @router.get("/api/v1/chat/history/{session_id}", response_model=ChatHistoryResponse)

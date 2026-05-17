@@ -10,7 +10,7 @@ ARQUITECTURA:
 import logging
 import json
 import os
-from typing import Dict, List, Optional
+from typing import Awaitable, Callable, Dict, List, Optional
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
@@ -99,7 +99,8 @@ class UnifiedConversationWithTools:
         chat_id: int,
         db: Session,
         retrieved_documents: List = None,
-        intent_analysis = None
+        intent_analysis = None,
+        status_callback: Optional[Callable[[str], Awaitable[None]]] = None
     ) -> Dict:
         """
         Procesa mensaje del usuario usando OpenAI Tools
@@ -294,6 +295,8 @@ class UnifiedConversationWithTools:
                             if tool_name == "create_order" and "customer_chat_id" not in tool_args:
                                 tool_args["customer_chat_id"] = str(chat_id)
                         
+                        if status_callback:
+                            await status_callback(f"tool:{tool_name}")
                         _logger.info(f"[UnifiedTools] Ejecutando {tool_name}: {tool_args}")
                         
                         # Ejecutar el tool
@@ -536,70 +539,15 @@ class UnifiedConversationWithTools:
         knowledge_info = self._format_retrieved_docs(retrieved_documents, "knowledge")
         business_info = self._build_business_info(business, db)
 
-        # --- Tools instruction section ---
-        if is_service:
-            tools_section = """Tienes acceso a 3 herramientas para consultar/agendar citas:
-
-1. check_availability: Verifica si un horario específico está libre
-   - Úsala SIEMPRE antes de agendar una cita
-   - Si retorna available=false, NO agendes la cita
-
-2. get_available_slots: Obtiene TODOS los horarios disponibles para una fecha
-   - Úsala cuando check_availability retorne false
-   - Úsala cuando el cliente pregunte "¿qué horarios tienen?"
-
-3. create_appointment: Crea la cita en el sistema
-   - SOLO úsala si check_availability retornó available=true
-   - SOLO úsala si el cliente confirmó explícitamente ("sí", "dale", "perfecto")
-
-REGLA CRÍTICA:
-NUNCA agendes una cita sin ejecutar check_availability primero.
-NO inventes disponibilidad. Usa los datos REALES de las herramientas."""
-        elif is_products:
-            tools_section = """Tienes acceso a 2 herramientas para gestionar pedidos:
-
-1. search_products: Busca productos activos en el catálogo por nombre o descripción
-   - Úsala cuando el cliente pregunte por un producto específico
-   - Úsala para confirmar precio, variantes o disponibilidad antes de cotizar
-
-2. create_order: Crea un pedido completo en el sistema
-   - SOLO úsala cuando tengas: producto(s), cantidad, zona de entrega, dirección exacta, teléfono
-   - SOLO úsala si el cliente confirmó explícitamente el pedido con el precio total
-   - Retorna un código de confirmación (ej: ORD-000001) para compartir al cliente
-
-REGLA CRÍTICA:
-NUNCA inventes precios ni disponibilidad. Usa search_products para datos REALES.
-Si falta cualquier dato obligatorio (zona, dirección, teléfono), PREGUNTA antes de create_order.
-
-IMPORTANTE - Zonas de Entrega:
-- USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
-- Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
-- Si hay ambigüedad entre 2 zonas similares, PREGUNTA al cliente para confirmar
-- NUNCA inventes nombres de zonas que no están en la lista
-
-IMPORTANTE - Precios y Monedas:
-- SIEMPRE menciona la moneda al hablar de precios (USD o CUP)
-- Los productos pueden estar en USD o CUP - respeta la moneda de cada producto
-- El costo de entrega también tiene su propia moneda (usualmente CUP)
-- Al confirmar pedido, comunica el total convertido en la moneda preferida del negocio
-- Ejemplo: "El Vestido Rojo cuesta $25 USD y la entrega al Vedado es 500 CUP"""
-        else:  # MIXED or legacy types
-            tools_section = """Tienes acceso a 5 herramientas. Usa las correctas según la intención del cliente:
-
-PARA CITAS:
-1. check_availability: Verifica si un horario específico está libre
-2. get_available_slots: Obtiene horarios disponibles para una fecha
-3. create_appointment: Crea la cita (solo si check_availability retornó true y el cliente confirmó)
-
-PARA PEDIDOS:
-4. search_products: Busca productos activos por nombre o descripción
-5. create_order: Crea un pedido completo (requiere: producto, cantidad, zona, dirección, teléfono)
-   - USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
-   - Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
-
-REGLA CRÍTICA:
-NUNCA agendes citas sin check_availability. NUNCA inventes precios sin search_products.
-Identifica primero si el cliente quiere una CITA o un PEDIDO y usa las herramientas correspondientes."""
+        # --- Delegate each prompt section to its own method ---
+        tools_section = self._build_tools_section(business_type)
+        info_section = self._build_info_section(
+            business_type, services_info, employees_info, products_info, knowledge_info, business_info
+        )
+        temporal_preference = customer_analysis.get("temporal_preference")
+        special_section = self._build_special_section(intention, business_type, temporal_preference)
+        response_style = self._build_response_style(business_type)
+        temporal_context = self._get_temporal_context()
 
         policies_note = (
             "SOBRE POLÍTICAS E INFORMACIÓN GENERAL:\n"
@@ -607,150 +555,6 @@ Identifica primero si el cliente quiere una CITA o un PEDIDO y usa las herramien
             "- Si knowledge_info dice \"No disponible\" y te preguntan sobre políticas, "
             "sé honesto: \"Déjame consultar esa información con el equipo\""
         )
-
-        # --- Info sections block ---
-        if is_products:
-            info_section = f"""PRODUCTOS DISPONIBLES:
-{products_info}
-
-INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
-{knowledge_info}
-
-DATOS DEL NEGOCIO:
-{business_info}"""
-        elif is_mixed:
-            info_section = f"""SERVICIOS DISPONIBLES:
-{services_info}
-
-PROFESIONALES:
-{employees_info}
-
-PRODUCTOS DISPONIBLES:
-{products_info}
-
-INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
-{knowledge_info}
-
-DATOS DEL NEGOCIO:
-{business_info}"""
-        else:  # SERVICE
-            info_section = f"""SERVICIOS DISPONIBLES:
-{services_info}
-
-PROFESIONALES:
-{employees_info}
-
-INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
-{knowledge_info}
-
-DATOS DEL NEGOCIO:
-{business_info}"""
-
-        # --- Special instruction for general intent queries ---
-        special_section = ""
-        if intention == "consultar_servicios" and not is_products:
-            special_section = """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES DE SERVICIOS
- ═══════════════════════════════════════════════════════════════
-
- RESPONDE CON PANORAMA GENERAL:
- - USA el resumen de categorías de "DATOS DEL NEGOCIO"
- - NO listes servicios individuales con precios
- - Formato: "Ofrecemos [categoría 1], [categoría 2], [categoría 3]..."
-
- Si el cliente pregunta por un servicio ESPECÍFICO, entonces sí puedes dar detalles y precios."""
-        elif intention == "consultar_productos" and not is_service:
-            special_section = """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES DE PRODUCTOS
- ═══════════════════════════════════════════════════════════════
-
- RESPONDE CON PANORAMA GENERAL del catálogo:
- - Usa search_products para obtener productos representativos
- - Da una visión general de lo que ofrece la tienda
- - Invita al cliente a preguntar por algo específico
-
- Si el cliente pregunta por un producto ESPECÍFICO, usa search_products para dar precio y variantes exactas."""
-        elif intention == "consultar_catalogo":
-            special_section = """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE CATÁLOGO
- ═══════════════════════════════════════════════════════════════
-
- El cliente quiere ver QUÉ OFRECE el negocio en general.
- - Da un resumen panorámico (no exhaustivo) de lo disponible
- - Usa search_products si necesitas datos de productos específicos
- - Invita a explorar o hacer preguntas específicas"""
-
-        # --- Conversational style section ---
-        if is_service:
-            response_style = """RESPUESTAS SEGÚN HERRAMIENTAS:
-
-Si check_availability retorna available=false:
-→ "Ay, qué pena, pero ese horario ya está ocupado. Déjame ver qué tengo disponible..."
-→ Ejecuta get_available_slots para ofrecer alternativas REALES
-
-Si check_availability retorna available=true:
-→ "¡Perfecto! Tengo ese horario disponible con [EMPLEADO]"
-→ Confirma datos antes de ejecutar create_appointment
-
-Si get_available_slots retorna lista vacía:
-→ "Ese día está full. ¿Te viene bien otro día?"
-
-ADAPTACIÓN POR PERSONA:
-- exploradora: Preguntas abiertas, sin presión ("¿En qué te puedo ayudar?")
-- facilitadora: Directa, acción ("¡Dale! Te muestro los horarios disponibles")
-- coordinadora: Confirma detalles ("Perfecto, entonces quedamos: [DÍA] [FECHA] a las [HORA]")
-
-IMPORTANTE:
-- Si falta información (nombre, teléfono), PREGUNTA antes de create_appointment — ambos son obligatorios
-- Usa emojis moderadamente: ✨ 💅 🌟 (solo si emotional_intensity > moderate)"""
-        elif is_products:
-            response_style = """FLUJO DE PEDIDO:
-
-1. Cliente pregunta por producto → usa search_products para mostrar info real con su moneda
-2. Cliente quiere comprar → recopila datos paso a paso:
-   - Producto(s) y cantidad
-   - Zona de entrega (si el cliente no la conoce, liéstalas)
-   - Dirección exacta
-   - Teléfono de contacto
-3. Confirma el pedido con precio total (productos + entrega) ANTES de create_order
-   - Muestra el desglose: productos con su moneda + entrega con su moneda = total unificado
-   - Ejemplo: "Total: $48.70 USD (productos $45 USD + entrega 500 CUP ≈ $3.70 USD a tasa 135)"
-4. Ejecuta create_order → el sistema retorna total calculado con moneda correcta → compártelo al cliente
-
-ADAPTACIÓN POR PERSONA:
-- exploradora: Preguntas abiertas ("¿Te interesa algo en particular?")
-- facilitadora: Directa ("¡Dale! ¿Cuántos quieres y a qué zona te lo mandamos?")
-- coordinadora: Confirma todo ("Entonces: [producto] x[cantidad], zona [zona], dirección [dir]. Total: [monto con moneda]. ¿Confirmamos?")
-
-IMPORTANTE - Comunicación de Precios:
-- SIEMPRE indica la moneda: "$25 USD" o "500 CUP"
-- Al confirmar pedido, explica la conversión si productos y entrega están en monedas diferentes
-- NUNCA crees el pedido sin confirmar el precio total con el cliente primero
-- Si falta zona, dirección o teléfono, PREGUNTA — son obligatorios
-- Usa emojis moderadamente: 🛍️ 📦 ✅ (solo si emotional_intensity > moderate)"""
-        else:  # MIXED or legacy
-            response_style = """FLUJO SEGÚN INTENCIÓN DETECTADA:
-
-Si el cliente quiere una CITA:
-→ check_availability → confirmar disponibilidad → create_appointment
-→ Pide nombre y teléfono antes de crear la cita
-
-Si el cliente quiere un PEDIDO:
-→ search_products → recopilar datos → confirmar precio total → create_order
-→ Pide zona de entrega, dirección y teléfono antes de crear el pedido
-
-Si la intención no está clara, PREGUNTA: "¿Quieres agendar una cita o hacer un pedido?"
-
-ADAPTACIÓN POR PERSONA:
-- exploradora: Identifica primero qué necesita el cliente antes de actuar
-- facilitadora: Detecta la intención y actúa directamente con las herramientas correctas
-- coordinadora: Confirma todos los detalles antes de ejecutar cualquier acción
-
-IMPORTANTE:
-- NUNCA mezcles flujos: no uses tools de citas para pedidos ni viceversa
-- Usa emojis moderadamente (solo si emotional_intensity > moderate)"""
-
-        temporal_context = self._get_temporal_context()
 
         return f"""{identity_line}
 
@@ -804,7 +608,272 @@ ESTILO CONVERSACIONAL
 
 {response_style}
 
-═══════════════════════════════════════════════════════════════
+{self._build_format_instructions()}
+"""
+
+    def _build_tools_section(self, business_type: BusinessType) -> str:
+        """Returns the tools instruction block for the given business type."""
+        if business_type == BusinessType.SERVICE:
+            return """Tienes acceso a 3 herramientas para consultar/agendar citas:
+
+1. check_availability: Verifica si un horario específico está libre
+   - Úsala SIEMPRE antes de agendar una cita
+   - Si retorna available=false, NO agendes la cita
+
+2. get_available_slots: Obtiene TODOS los horarios disponibles para una fecha
+   - Úsala cuando check_availability retorne false
+   - Úsala cuando el cliente pregunte "¿qué horarios tienen?"
+
+3. create_appointment: Crea la cita en el sistema
+   - SOLO úsala si check_availability retornó available=true
+   - SOLO úsala si el cliente confirmó explícitamente ("sí", "dale", "perfecto")
+
+REGLA CRÍTICA:
+NUNCA agendes una cita sin ejecutar check_availability primero.
+NO inventes disponibilidad. Usa los datos REALES de las herramientas."""
+
+        if business_type == BusinessType.PRODUCTS:
+            return """Tienes acceso a 2 herramientas para gestionar pedidos:
+
+1. search_products: Busca productos activos en el catálogo por nombre o descripción
+   - Úsala cuando el cliente pregunte por un producto específico
+   - Úsala para confirmar precio, variantes o disponibilidad antes de cotizar
+
+2. create_order: Crea un pedido completo en el sistema
+   - SOLO úsala cuando tengas: producto(s), cantidad, zona de entrega, dirección exacta, teléfono
+   - SOLO úsala si el cliente confirmó explícitamente el pedido con el precio total
+   - Retorna un código de confirmación (ej: ORD-000001) para compartir al cliente
+
+REGLA CRÍTICA:
+NUNCA inventes precios ni disponibilidad. Usa search_products para datos REALES.
+Si falta cualquier dato obligatorio (zona, dirección, teléfono), PREGUNTA antes de create_order.
+
+IMPORTANTE - Zonas de Entrega:
+- USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
+- Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
+- Si hay ambigüedad entre 2 zonas similares, PREGUNTA al cliente para confirmar
+- NUNCA inventes nombres de zonas que no están en la lista
+
+IMPORTANTE - Precios y Monedas:
+- SIEMPRE menciona la moneda al hablar de precios (USD o CUP)
+- Los productos pueden estar en USD o CUP - respeta la moneda de cada producto
+- El costo de entrega también tiene su propia moneda (usualmente CUP)
+- Al confirmar pedido, comunica el total convertido en la moneda preferida del negocio
+- Ejemplo: "El Vestido Rojo cuesta $25 USD y la entrega al Vedado es 500 CUP"""
+
+        # MIXED or legacy types
+        return """Tienes acceso a 5 herramientas. Usa las correctas según la intención del cliente:
+
+PARA CITAS:
+1. check_availability: Verifica si un horario específico está libre
+2. get_available_slots: Obtiene horarios disponibles para una fecha
+3. create_appointment: Crea la cita (solo si check_availability retornó true y el cliente confirmó)
+
+PARA PEDIDOS:
+4. search_products: Busca productos activos por nombre o descripción
+5. create_order: Crea un pedido completo (requiere: producto, cantidad, zona, dirección, teléfono)
+   - USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
+   - Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
+
+REGLA CRÍTICA:
+NUNCA agendes citas sin check_availability. NUNCA inventes precios sin search_products.
+Identifica primero si el cliente quiere una CITA o un PEDIDO y usa las herramientas correspondientes."""
+
+    def _build_info_section(
+        self,
+        business_type: BusinessType,
+        services_info: str,
+        employees_info: str,
+        products_info: str,
+        knowledge_info: str,
+        business_info: str,
+    ) -> str:
+        """Returns the INFORMACIÓN DEL NEGOCIO block for the given business type."""
+        if business_type == BusinessType.PRODUCTS:
+            return f"""PRODUCTOS DISPONIBLES:
+{products_info}
+
+INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
+{knowledge_info}
+
+DATOS DEL NEGOCIO:
+{business_info}"""
+
+        if business_type == BusinessType.MIXED:
+            return f"""SERVICIOS DISPONIBLES:
+{services_info}
+
+PROFESIONALES:
+{employees_info}
+
+PRODUCTOS DISPONIBLES:
+{products_info}
+
+INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
+{knowledge_info}
+
+DATOS DEL NEGOCIO:
+{business_info}"""
+
+        # SERVICE
+        return f"""SERVICIOS DISPONIBLES:
+{services_info}
+
+PROFESIONALES:
+{employees_info}
+
+INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
+{knowledge_info}
+
+DATOS DEL NEGOCIO:
+{business_info}"""
+
+    def _build_special_section(self, intention: str, business_type: BusinessType, temporal_preference: str = None) -> str:
+        """Returns an intent-specific instruction block, or empty string if none applies."""
+        is_products = business_type == BusinessType.PRODUCTS
+        is_service = business_type == BusinessType.SERVICE
+
+        if intention == "consultar_servicios" and not is_products:
+            return """═══════════════════════════════════════════════════════════════
+ 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES DE SERVICIOS
+ ═══════════════════════════════════════════════════════════════
+
+ RESPONDE CON PANORAMA GENERAL:
+ - USA el resumen de categorías de "DATOS DEL NEGOCIO"
+ - NO listes servicios individuales con precios
+ - Formato: "Ofrecemos [categoría 1], [categoría 2], [categoría 3]..."
+
+ Si el cliente pregunta por un servicio ESPECÍFICO, entonces sí puedes dar detalles y precios."""
+
+        if intention == "consultar_productos" and not is_service:
+            return """═══════════════════════════════════════════════════════════════
+ 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES DE PRODUCTOS
+ ═══════════════════════════════════════════════════════════════
+
+ RESPONDE CON PANORAMA GENERAL del catálogo:
+ - Usa search_products para obtener productos representativos
+ - Da una visión general de lo que ofrece la tienda
+ - Invita al cliente a preguntar por algo específico
+
+ Si el cliente pregunta por un producto ESPECÍFICO, usa search_products para dar precio y variantes exactas."""
+
+        if intention == "consultar_catalogo":
+            return """═══════════════════════════════════════════════════════════════
+ 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE CATÁLOGO
+ ═══════════════════════════════════════════════════════════════
+
+ El cliente quiere ver QUÉ OFRECE el negocio en general.
+ - Da un resumen panorámico (no exhaustivo) de lo disponible
+ - Usa search_products si necesitas datos de productos específicos
+ - Invita a explorar o hacer preguntas específicas"""
+
+        if intention == "consultar_disponibilidad" and not is_products:
+            if not temporal_preference:
+                return """═══════════════════════════════════════════════════════════════
+ 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE DISPONIBILIDAD (SIN FECHA)
+ ═══════════════════════════════════════════════════════════════
+
+ El cliente pregunta por disponibilidad pero NO mencionó una fecha concreta.
+
+ ACCIÓN OBLIGATORIA: PIDE LA FECHA ANTES DE HACER CUALQUIER COSA.
+ - NO digas "déjame revisar" ni "voy a buscar" sin haber llamado a get_available_slots
+ - NO llames a ninguna herramienta todavía
+ - Pregunta directamente: "¿Para qué fecha te gustaría agendar?"
+ - Puedes mencionar el servicio si fue detectado, pero la fecha es imprescindible
+
+ ESTÁ PROHIBIDO: responder con frases de tipo "revisando disponibilidad..." sin llamar a la tool."""
+            else:
+                return """═══════════════════════════════════════════════════════════════
+ 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE DISPONIBILIDAD (CON FECHA)
+ ═══════════════════════════════════════════════════════════════
+
+ El cliente ya indicó una fecha o período. Tienes todo lo necesario para actuar.
+
+ ACCIÓN OBLIGATORIA: Llama a get_available_slots AHORA, en esta misma respuesta.
+ - NO respondas texto antes de llamar a la herramienta
+ - Pasa la fecha detectada directamente al parámetro date_range
+ - Si el cliente mencionó un servicio, inclúyelo en la búsqueda
+
+ ESTÁ PROHIBIDO: responder con frases de tipo "déjame revisar" sin haber llamado a get_available_slots."""
+
+        return ""
+
+    def _build_response_style(self, business_type: BusinessType) -> str:
+        """Returns the conversational flow instruction block for the given business type."""
+        if business_type == BusinessType.SERVICE:
+            return """RESPUESTAS SEGÚN HERRAMIENTAS:
+
+Si check_availability retorna available=false:
+→ "Ay, qué pena, pero ese horario ya está ocupado. Déjame ver qué tengo disponible..."
+→ Ejecuta get_available_slots para ofrecer alternativas REALES
+
+Si check_availability retorna available=true:
+→ "¡Perfecto! Tengo ese horario disponible con [EMPLEADO]"
+→ Confirma datos antes de ejecutar create_appointment
+
+Si get_available_slots retorna lista vacía:
+→ "Ese día está full. ¿Te viene bien otro día?"
+
+ADAPTACIÓN POR PERSONA:
+- exploradora: Preguntas abiertas, sin presión ("¿En qué te puedo ayudar?")
+- facilitadora: Directa, acción ("¡Dale! Te muestro los horarios disponibles")
+- coordinadora: Confirma detalles ("Perfecto, entonces quedamos: [DÍA] [FECHA] a las [HORA]")
+
+IMPORTANTE:
+- Si falta información (nombre, teléfono), PREGUNTA antes de create_appointment — ambos son obligatorios
+- Usa emojis moderadamente: ✨ 💅 🌟 (solo si emotional_intensity > moderate)"""
+
+        if business_type == BusinessType.PRODUCTS:
+            return """FLUJO DE PEDIDO:
+
+1. Cliente pregunta por producto → usa search_products para mostrar info real con su moneda
+2. Cliente quiere comprar → recopila datos paso a paso:
+   - Producto(s) y cantidad
+   - Zona de entrega (si el cliente no la conoce, liéstalas)
+   - Dirección exacta
+   - Teléfono de contacto
+3. Confirma el pedido con precio total (productos + entrega) ANTES de create_order
+   - Muestra el desglose: productos con su moneda + entrega con su moneda = total unificado
+   - Ejemplo: "Total: $48.70 USD (productos $45 USD + entrega 500 CUP ≈ $3.70 USD a tasa 135)"
+4. Ejecuta create_order → el sistema retorna total calculado con moneda correcta → compártelo al cliente
+
+ADAPTACIÓN POR PERSONA:
+- exploradora: Preguntas abiertas ("¿Te interesa algo en particular?")
+- facilitadora: Directa ("¡Dale! ¿Cuántos quieres y a qué zona te lo mandamos?")
+- coordinadora: Confirma todo ("Entonces: [producto] x[cantidad], zona [zona], dirección [dir]. Total: [monto con moneda]. ¿Confirmamos?")
+
+IMPORTANTE - Comunicación de Precios:
+- SIEMPRE indica la moneda: "$25 USD" o "500 CUP"
+- Al confirmar pedido, explica la conversión si productos y entrega están en monedas diferentes
+- NUNCA crees el pedido sin confirmar el precio total con el cliente primero
+- Si falta zona, dirección o teléfono, PREGUNTA — son obligatorios
+- Usa emojis moderadamente: 🛍️ 📦 ✅ (solo si emotional_intensity > moderate)"""
+
+        # MIXED or legacy
+        return """FLUJO SEGÚN INTENCIÓN DETECTADA:
+
+Si el cliente quiere una CITA:
+→ check_availability → confirmar disponibilidad → create_appointment
+→ Pide nombre y teléfono antes de crear la cita
+
+Si el cliente quiere un PEDIDO:
+→ search_products → recopilar datos → confirmar precio total → create_order
+→ Pide zona de entrega, dirección y teléfono antes de crear el pedido
+
+Si la intención no está clara, PREGUNTA: "¿Quieres agendar una cita o hacer un pedido?"
+
+ADAPTACIÓN POR PERSONA:
+- exploradora: Identifica primero qué necesita el cliente antes de actuar
+- facilitadora: Detecta la intención y actúa directamente con las herramientas correctas
+- coordinadora: Confirma todos los detalles antes de ejecutar cualquier acción
+
+IMPORTANTE:
+- NUNCA mezcles flujos: no uses tools de citas para pedidos ni viceversa
+- Usa emojis moderadamente (solo si emotional_intensity > moderate)"""
+
+    def _build_format_instructions(self) -> str:
+        """Returns the static ---BREAK--- message format instructions block."""
+        return """═══════════════════════════════════════════════════════════════
 📱 FORMATO DE RESPUESTAS CONVERSACIONALES (MUY IMPORTANTE)
 ═══════════════════════════════════════════════════════════════
 
@@ -913,9 +982,8 @@ REGLAS IMPORTANTES:
 • NO abuses del BREAK - úsalo solo cuando mejore la claridad
 • Cada fragmento entre BREAK debe ser completo y tener sentido por sí solo
 • El último fragmento SIEMPRE debe invitar a la acción o hacer una pregunta
-• Mantén el tono conversacional en CADA fragmento
-"""
-    
+• Mantén el tono conversacional en CADA fragmento"""
+
     def _build_business_info(self, business, db: Session) -> str:
         """
         Builds the DATOS DEL NEGOCIO block directly from the DB object.
