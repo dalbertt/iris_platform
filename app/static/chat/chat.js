@@ -80,8 +80,9 @@
                 try {
                     const c = getCtx();
                     const t = c.currentTime;
-                    // Barrido descendente corto — sensación de envío
-                    note(800, t, 0.09, 0.22, 480);
+                    // Espejo descendente del receive: 750→420 Hz
+                    // note(750, t, 0.10, 0.20, 420);
+                    note(420, t, 0.10, 0.20, 750);
                 } catch (_) {}
             },
             playReceive() {
@@ -90,9 +91,8 @@
                 try {
                     const c = getCtx();
                     const t = c.currentTime;
-                    // Dos notas ascendentes suaves — notificación de recepción
-                    note(550, t,        0.16, 0.18);
-                    note(850, t + 0.13, 0.20, 0.16);
+                    // Barrido ascendente suave — espejo del send pero hacia arriba
+                    note(420, t, 0.10, 0.20, 750);
                 } catch (_) {}
             },
         };
