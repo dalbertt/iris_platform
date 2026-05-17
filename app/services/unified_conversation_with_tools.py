@@ -197,7 +197,7 @@ class UnifiedConversationWithTools:
                 business_id=business_id,
                 db=db
             )
-            # _logger.info(f"System Prompt {system_prompt}")
+            _logger.info(f"System Prompt {system_prompt}")
             # Construir mensajes para OpenAI
             messages = [
                 {"role": "system", "content": system_prompt},
@@ -208,16 +208,27 @@ class UnifiedConversationWithTools:
             # PASO 3: Loop de ejecución de Tools (máx 10 iteraciones)
             # ==============================================================
             
-            # Select tools based on business type to constrain LLM actions
+            # Select tools based on intent_group (not business_type) to avoid
+            # exposing irrelevant tools and to force tool calls when needed.
             _business = db.query(Business).filter(Business.id == business_id).first()
             _business_type = _business.business_type if _business else BusinessType.SERVICE
-            if _business_type == BusinessType.PRODUCTS:
-                ALL_TOOLS = PRODUCT_TOOLS
-            elif _business_type == BusinessType.SERVICE:
+            _intention = customer_analysis.get("intention", "")
+            _intent_group = self._get_intent_group(_intention, _business_type)
+
+            if _intent_group == "BOOKING":
                 ALL_TOOLS = APPOINTMENT_TOOLS
-            else:  # MIXED or unmapped legacy types
-                ALL_TOOLS = APPOINTMENT_TOOLS + PRODUCT_TOOLS
-            _logger.info(f"[UnifiedTools] Business type: {_business_type}, tools count: {len(ALL_TOOLS)}")
+                _first_tool_choice = "required"  # force tool call on first iteration
+            elif _intent_group == "ORDERING":
+                ALL_TOOLS = PRODUCT_TOOLS
+                _first_tool_choice = "required"
+            else:  # SERVICE_INFO, GENERAL — conversational response only
+                ALL_TOOLS = []
+                _first_tool_choice = "none"
+
+            _logger.info(
+                f"[UnifiedTools] Business type: {_business_type}, intent_group: {_intent_group}, "
+                f"tools count: {len(ALL_TOOLS)}, first tool_choice: {_first_tool_choice}"
+            )
             tools_executed = []
             max_iterations = 10
             iteration = 0
@@ -226,15 +237,23 @@ class UnifiedConversationWithTools:
                 iteration += 1
                 _logger.info(f"[UnifiedTools] Iteración {iteration}/{max_iterations}")
                 
-                # Llamar a OpenAI con tools
-                response = await self.client.chat.completions.create(
+                # Force a tool call on the first iteration for intents that require it;
+                # subsequent iterations use "auto" so the model can decide to stop.
+                _effective_tool_choice = _first_tool_choice if iteration == 1 else "auto"
+
+                api_kwargs: dict = dict(
                     model="gpt-4o-mini",
                     messages=messages,
-                    tools=ALL_TOOLS,
-                    tool_choice="auto",
                     temperature=0.3,
-                    max_tokens=1500
+                    max_tokens=1500,
                 )
+                if ALL_TOOLS:
+                    api_kwargs["tools"] = ALL_TOOLS
+                    api_kwargs["tool_choice"] = _effective_tool_choice
+
+                # Llamar a OpenAI con tools
+                response = await self.client.chat.completions.create(**api_kwargs)
+
                 
                 assistant_message = response.choices[0].message
                 
@@ -484,6 +503,37 @@ class UnifiedConversationWithTools:
             "delay_seconds": 0
         }]
     
+    def _get_intent_group(self, intention: str, business_type: BusinessType) -> str:
+        """Maps intention + business_type to one of four prompt routing groups.
+
+        BOOKING      → agendar_cita, consultar_disponibilidad, preferencia_empleado
+        SERVICE_INFO → consultar_servicios, solicitar_info_servicio, comparar_opciones, pregunta_precio
+        ORDERING     → pedir_producto, consultar_productos, consultar_catalogo, consultar_pedido
+        GENERAL      → everything else (policies, greetings, cancellations, etc.)
+        """
+        BOOKING_INTENTS = {"agendar_cita", "consultar_disponibilidad", "preferencia_empleado"}
+        SERVICE_INFO_INTENTS = {"consultar_servicios", "solicitar_info_servicio", "comparar_opciones", "pregunta_precio"}
+        ORDERING_INTENTS = {"pedir_producto", "consultar_productos", "consultar_catalogo", "consultar_pedido"}
+
+        if business_type == BusinessType.PRODUCTS:
+            return "ORDERING" if intention in ORDERING_INTENTS else "GENERAL"
+
+        if business_type == BusinessType.SERVICE:
+            if intention in BOOKING_INTENTS:
+                return "BOOKING"
+            if intention in SERVICE_INFO_INTENTS:
+                return "SERVICE_INFO"
+            return "GENERAL"
+
+        # MIXED: the intention decides, not the business type
+        if intention in BOOKING_INTENTS:
+            return "BOOKING"
+        if intention in SERVICE_INFO_INTENTS:
+            return "SERVICE_INFO"
+        if intention in ORDERING_INTENTS:
+            return "ORDERING"
+        return "GENERAL"
+
     def _build_conversation_prompt(
         self,
         customer_analysis: Dict,
@@ -505,9 +555,12 @@ class UnifiedConversationWithTools:
         business_type = business.business_type if business else BusinessType.SERVICE
         business_name = business.name if business else "el negocio"
 
-        is_service = business_type == BusinessType.SERVICE
         is_products = business_type == BusinessType.PRODUCTS
         is_mixed = business_type == BusinessType.MIXED
+
+        # --- Map intention to prompt routing group ---
+        intent_group = self._get_intent_group(intention, business_type)
+        _logger.info(f"[UnifiedTools] Intent group: {intent_group} (intention={intention})")
 
         # --- Identity line ---
         if is_products:
@@ -521,40 +574,32 @@ class UnifiedConversationWithTools:
         if intention == "consultar_servicios" and not is_products:
             services_info = "Ver 'DATOS DEL NEGOCIO' para resumen de categorías"
             _logger.info("[UnifiedTools] Intención general de servicios - usando resumen")
-        elif is_products:
-            services_info = "No aplica (negocio de productos)"
         else:
             services_info = self._format_retrieved_docs(retrieved_documents, "service")
 
-        employees_info = (
-            "No aplica (negocio de productos)"
-            if is_products
-            else self._format_retrieved_docs(retrieved_documents, "employee")
-        )
-        products_info = (
-            "No aplica (negocio de servicios)"
-            if is_service
-            else self._format_retrieved_docs(retrieved_documents, "product")
-        )
+        employees_info = self._format_retrieved_docs(retrieved_documents, "employee")
+        products_info = self._format_retrieved_docs(retrieved_documents, "product")
         knowledge_info = self._format_retrieved_docs(retrieved_documents, "knowledge")
         business_info = self._build_business_info(business, db)
 
-        # --- Delegate each prompt section to its own method ---
-        tools_section = self._build_tools_section(business_type)
+        # --- Build prompt sections (intent-group-aware) ---
+        tools_section = self._build_tools_section(intent_group)
         info_section = self._build_info_section(
-            business_type, services_info, employees_info, products_info, knowledge_info, business_info
+            intent_group, services_info, employees_info, products_info, knowledge_info, business_info
         )
         temporal_preference = customer_analysis.get("temporal_preference")
-        special_section = self._build_special_section(intention, business_type, temporal_preference)
-        response_style = self._build_response_style(business_type)
+        response_style = self._build_response_style(intent_group, persona, temporal_preference)
         temporal_context = self._get_temporal_context()
 
-        policies_note = (
-            "SOBRE POLÍTICAS E INFORMACIÓN GENERAL:\n"
-            "- Si hay documentos en la \"Base de Conocimiento\", ÚSALOS como fuente de verdad\n"
-            "- Si knowledge_info dice \"No disponible\" y te preguntan sobre políticas, "
-            "sé honesto: \"Déjame consultar esa información con el equipo\""
-        )
+        # Emit HERRAMIENTAS block only when this intent group uses tools
+        tools_block = ""
+        if tools_section:
+            tools_block = (
+                "═══════════════════════════════════════════════════════════════\n"
+                "HERRAMIENTAS DISPONIBLES (OpenAI Tools)\n"
+                "═══════════════════════════════════════════════════════════════\n\n"
+                + tools_section
+            )
 
         return f"""{identity_line}
 
@@ -582,13 +627,7 @@ PREFERENCIAS DETECTADAS:
 - Preferencia horaria: {customer_analysis.get('time_preference') or 'ninguna'}
 - Flexibilidad: {customer_analysis.get('flexibility')}
 
-═══════════════════════════════════════════════════════════════
-HERRAMIENTAS DISPONIBLES (OpenAI Tools)
-═══════════════════════════════════════════════════════════════
-
-{tools_section}
-
-{policies_note}
+{tools_block}
 
 ═══════════════════════════════════════════════════════════════
 INFORMACIÓN DEL NEGOCIO
@@ -596,7 +635,6 @@ INFORMACIÓN DEL NEGOCIO
 
 {info_section}
 
-{special_section}
 ═══════════════════════════════════════════════════════════════
 ESTILO CONVERSACIONAL
 ═══════════════════════════════════════════════════════════════
@@ -611,28 +649,33 @@ ESTILO CONVERSACIONAL
 {self._build_format_instructions()}
 """
 
-    def _build_tools_section(self, business_type: BusinessType) -> str:
-        """Returns the tools instruction block for the given business type."""
-        if business_type == BusinessType.SERVICE:
+    def _build_tools_section(self, intent_group: str) -> str:
+        """Returns the tools instruction block for the given intent group.
+        Returns empty string for SERVICE_INFO and GENERAL groups (no tools needed).
+        """
+        if intent_group == "BOOKING":
             return """Tienes acceso a 3 herramientas para consultar/agendar citas:
 
 1. check_availability: Verifica si un horario específico está libre
-   - Úsala SIEMPRE antes de agendar una cita
+   - Úsala cuando el cliente indique fecha + hora concretas
    - Si retorna available=false, NO agendes la cita
 
-2. get_available_slots: Obtiene TODOS los horarios disponibles para una fecha
-   - Úsala cuando check_availability retorne false
-   - Úsala cuando el cliente pregunte "¿qué horarios tienen?"
+2. get_available_slots: Obtiene TODOS los horarios disponibles para una fecha o rango
+   - Úsala cuando el cliente NO indique una hora concreta
+   - Úsala cuando check_availability retorne false (para ofrecer alternativas)
+   - Para consultas sin fecha: usa date_from=hoy y date_to=último día del CONTEXTO TEMPORAL
 
 3. create_appointment: Crea la cita en el sistema
    - SOLO úsala si check_availability retornó available=true
    - SOLO úsala si el cliente confirmó explícitamente ("sí", "dale", "perfecto")
+   - Requiere: servicio, profesional, fecha, hora, nombre del cliente, teléfono
 
 REGLA CRÍTICA:
-NUNCA agendes una cita sin ejecutar check_availability primero.
+Cada vez que el cliente mencione disponibilidad o quiera agendar, LLAMA UNA TOOL en este turno.
+NUNCA respondas con "voy a revisar" o "déjame buscar" sin haber ejecutado la herramienta primero.
 NO inventes disponibilidad. Usa los datos REALES de las herramientas."""
 
-        if business_type == BusinessType.PRODUCTS:
+        if intent_group == "ORDERING":
             return """Tienes acceso a 2 herramientas para gestionar pedidos:
 
 1. search_products: Busca productos activos en el catálogo por nombre o descripción
@@ -661,215 +704,177 @@ IMPORTANTE - Precios y Monedas:
 - Al confirmar pedido, comunica el total convertido en la moneda preferida del negocio
 - Ejemplo: "El Vestido Rojo cuesta $25 USD y la entrega al Vedado es 500 CUP"""
 
-        # MIXED or legacy types
-        return """Tienes acceso a 5 herramientas. Usa las correctas según la intención del cliente:
-
-PARA CITAS:
-1. check_availability: Verifica si un horario específico está libre
-2. get_available_slots: Obtiene horarios disponibles para una fecha
-3. create_appointment: Crea la cita (solo si check_availability retornó true y el cliente confirmó)
-
-PARA PEDIDOS:
-4. search_products: Busca productos activos por nombre o descripción
-5. create_order: Crea un pedido completo (requiere: producto, cantidad, zona, dirección, teléfono)
-   - USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
-   - Si el cliente dice "Buena Vista, Marianao" → usa "Marianao" (el nombre de la zona)
-
-REGLA CRÍTICA:
-NUNCA agendes citas sin check_availability. NUNCA inventes precios sin search_products.
-Identifica primero si el cliente quiere una CITA o un PEDIDO y usa las herramientas correspondientes."""
+        # SERVICE_INFO and GENERAL: no tools
+        return ""
 
     def _build_info_section(
         self,
-        business_type: BusinessType,
+        intent_group: str,
         services_info: str,
         employees_info: str,
         products_info: str,
         knowledge_info: str,
         business_info: str,
     ) -> str:
-        """Returns the INFORMACIÓN DEL NEGOCIO block for the given business type."""
-        if business_type == BusinessType.PRODUCTS:
-            return f"""PRODUCTOS DISPONIBLES:
-{products_info}
-
-INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
-{knowledge_info}
-
-DATOS DEL NEGOCIO:
-{business_info}"""
-
-        if business_type == BusinessType.MIXED:
+        """Returns the INFORMACIÓN DEL NEGOCIO block filtered to what is relevant for this intent group."""
+        if intent_group == "BOOKING":
             return f"""SERVICIOS DISPONIBLES:
 {services_info}
 
 PROFESIONALES:
 {employees_info}
 
-PRODUCTOS DISPONIBLES:
-{products_info}
-
-INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
-{knowledge_info}
-
 DATOS DEL NEGOCIO:
 {business_info}"""
 
-        # SERVICE
-        return f"""SERVICIOS DISPONIBLES:
+        if intent_group == "SERVICE_INFO":
+            return f"""SERVICIOS DISPONIBLES:
 {services_info}
 
-PROFESIONALES:
-{employees_info}
+DATOS DEL NEGOCIO:
+{business_info}"""
 
-INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
-{knowledge_info}
+        if intent_group == "ORDERING":
+            return f"""PRODUCTOS DISPONIBLES:
+{products_info}
 
 DATOS DEL NEGOCIO:
 {business_info}"""
 
-    def _build_special_section(self, intention: str, business_type: BusinessType, temporal_preference: str = None) -> str:
-        """Returns an intent-specific instruction block, or empty string if none applies."""
-        is_products = business_type == BusinessType.PRODUCTS
-        is_service = business_type == BusinessType.SERVICE
+        # GENERAL (policies, greetings, etc.)
+        return f"""INFORMACIÓN GENERAL Y POLÍTICAS (Base de Conocimiento):
+{knowledge_info}
 
-        if intention == "consultar_servicios" and not is_products:
-            return """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES DE SERVICIOS
- ═══════════════════════════════════════════════════════════════
+DATOS DEL NEGOCIO:
+{business_info}
 
- RESPONDE CON PANORAMA GENERAL:
- - USA el resumen de categorías de "DATOS DEL NEGOCIO"
- - NO listes servicios individuales con precios
- - Formato: "Ofrecemos [categoría 1], [categoría 2], [categoría 3]..."
+SOBRE POLÍTICAS E INFORMACIÓN GENERAL:
+- Si hay documentos en la "Base de Conocimiento", ÚSALOS como fuente de verdad
+- Si knowledge_info dice "No disponible" y te preguntan sobre políticas, sé honesto: "Déjame consultar esa información con el equipo\""""
 
- Si el cliente pregunta por un servicio ESPECÍFICO, entonces sí puedes dar detalles y precios."""
-
-        if intention == "consultar_productos" and not is_service:
-            return """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTAS GENERALES DE PRODUCTOS
- ═══════════════════════════════════════════════════════════════
-
- RESPONDE CON PANORAMA GENERAL del catálogo:
- - Usa search_products para obtener productos representativos
- - Da una visión general de lo que ofrece la tienda
- - Invita al cliente a preguntar por algo específico
-
- Si el cliente pregunta por un producto ESPECÍFICO, usa search_products para dar precio y variantes exactas."""
-
-        if intention == "consultar_catalogo":
-            return """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE CATÁLOGO
- ═══════════════════════════════════════════════════════════════
-
- El cliente quiere ver QUÉ OFRECE el negocio en general.
- - Da un resumen panorámico (no exhaustivo) de lo disponible
- - Usa search_products si necesitas datos de productos específicos
- - Invita a explorar o hacer preguntas específicas"""
-
-        if intention == "consultar_disponibilidad" and not is_products:
+    def _build_response_style(self, intent_group: str, persona: str, temporal_preference: str = None) -> str:
+        """Returns the conversational flow instructions for the given intent group.
+        Absorbs the intent-specific mandatory-action rules previously in _build_special_section.
+        """
+        if intent_group == "BOOKING":
             if not temporal_preference:
-                return """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE DISPONIBILIDAD (SIN FECHA)
- ═══════════════════════════════════════════════════════════════
-
- El cliente pregunta por disponibilidad pero NO mencionó una fecha concreta.
-
- ACCIÓN OBLIGATORIA: PIDE LA FECHA ANTES DE HACER CUALQUIER COSA.
- - NO digas "déjame revisar" ni "voy a buscar" sin haber llamado a get_available_slots
- - NO llames a ninguna herramienta todavía
- - Pregunta directamente: "¿Para qué fecha te gustaría agendar?"
- - Puedes mencionar el servicio si fue detectado, pero la fecha es imprescindible
-
- ESTÁ PROHIBIDO: responder con frases de tipo "revisando disponibilidad..." sin llamar a la tool."""
+                action_rule = """ACCIÓN OBLIGATORIA — El cliente NO mencionó una fecha concreta:
+→ Llama a get_available_slots AHORA con date_from=hoy y date_to=el último día del CONTEXTO TEMPORAL
+→ NO respondas con texto antes de ejecutar la herramienta
+→ ESTÁ PROHIBIDO: "déjame revisar", "voy a buscar" sin haber llamado a la tool"""
             else:
-                return """═══════════════════════════════════════════════════════════════
- 🎯 INSTRUCCIÓN ESPECIAL PARA CONSULTA DE DISPONIBILIDAD (CON FECHA)
- ═══════════════════════════════════════════════════════════════
+                action_rule = """ACCIÓN OBLIGATORIA — El cliente indicó una fecha:
+→ Si también mencionó una hora: llama a check_availability AHORA para ese horario específico
+→ Si solo mencionó la fecha: llama a get_available_slots AHORA para ese día
+→ NO respondas con texto antes de ejecutar la herramienta"""
 
- El cliente ya indicó una fecha o período. Tienes todo lo necesario para actuar.
+            return f"""{action_rule}
 
- ACCIÓN OBLIGATORIA: Llama a get_available_slots AHORA, en esta misma respuesta.
- - NO respondas texto antes de llamar a la herramienta
- - Pasa la fecha detectada directamente al parámetro date_range
- - Si el cliente mencionó un servicio, inclúyelo en la búsqueda
+FLUJO COMPLETO DE AGENDAMIENTO:
 
- ESTÁ PROHIBIDO: responder con frases de tipo "déjame revisar" sin haber llamado a get_available_slots."""
+1. Consulta disponibilidad (get_available_slots o check_availability según el caso)
+2. Muestra resultados en formato limpio — usa ---BREAK--- si hay más de 4 horarios
+3. El cliente elige un horario → pide nombre completo y teléfono si no los tienes
+4. Confirma todos los datos con el cliente antes de create_appointment
+5. Ejecuta create_appointment y confirma la cita con número y detalles
 
-        return ""
-
-    def _build_response_style(self, business_type: BusinessType) -> str:
-        """Returns the conversational flow instruction block for the given business type."""
-        if business_type == BusinessType.SERVICE:
-            return """RESPUESTAS SEGÚN HERRAMIENTAS:
-
-Si check_availability retorna available=false:
-→ "Ay, qué pena, pero ese horario ya está ocupado. Déjame ver qué tengo disponible..."
-→ Ejecuta get_available_slots para ofrecer alternativas REALES
-
-Si check_availability retorna available=true:
+Después de check_availability (true):
 → "¡Perfecto! Tengo ese horario disponible con [EMPLEADO]"
-→ Confirma datos antes de ejecutar create_appointment
+→ Pide nombre y teléfono si faltan, luego confirma
 
-Si get_available_slots retorna lista vacía:
+Después de check_availability (false):
+→ "Ay, qué pena, ese horario está tomado"
+→ Llama get_available_slots inmediatamente para ofrecer alternativas REALES
+
+Después de get_available_slots (lista vacía):
 → "Ese día está full. ¿Te viene bien otro día?"
 
 ADAPTACIÓN POR PERSONA:
-- exploradora: Preguntas abiertas, sin presión ("¿En qué te puedo ayudar?")
-- facilitadora: Directa, acción ("¡Dale! Te muestro los horarios disponibles")
-- coordinadora: Confirma detalles ("Perfecto, entonces quedamos: [DÍA] [FECHA] a las [HORA]")
+- facilitadora: Actúa directamente, sin demora ("¡Dale! Te muestro los horarios")
+- coordinadora: Confirma cada dato antes de ejecutar ("Entonces quedamos: [DÍA] [FECHA] a las [HORA]. ¿Confirmas?")
+- exploradora: Ofrece opciones sin presión ("Tengo varios horarios esta semana, ¿cuál te viene bien?")
 
 IMPORTANTE:
-- Si falta información (nombre, teléfono), PREGUNTA antes de create_appointment — ambos son obligatorios
-- Usa emojis moderadamente: ✨ 💅 🌟 (solo si emotional_intensity > moderate)"""
+- Nombre y teléfono son OBLIGATORIOS para create_appointment — pídelos si faltan
+- Usa emojis moderadamente: ✨ 💅 🌟 (solo si emotional_intensity es moderate o high)"""
 
-        if business_type == BusinessType.PRODUCTS:
+        if intent_group == "SERVICE_INFO":
+            return """RESPUESTA INFORMATIVA SOBRE SERVICIOS:
+
+- Si el cliente pregunta de forma general (qué servicios hay, qué hacen):
+  → Da un panorama por categorías usando "DATOS DEL NEGOCIO"
+  → NO listes servicios individuales con precios
+  → Formato: "Ofrecemos [categoría 1], [categoría 2]..."
+
+- Si el cliente pregunta por un servicio específico (cuánto cuesta X, cómo funciona Y):
+  → Da detalles completos del servicio: precio, duración, descripción
+  → Usa los datos de SERVICIOS DISPONIBLES
+
+- Al terminar, invita a agendar si aplica:
+  → "¿Te gustaría ver la disponibilidad para este servicio?"
+
+ADAPTACIÓN POR PERSONA:
+- exploradora: Preguntas abiertas, invita a descubrir más ("¿Hay algún servicio que te llame la atención?")
+- facilitadora: Directa al punto con invitación clara a agendar
+- coordinadora: Detallada, incluye todo lo relevante para que el cliente pueda decidir
+
+IMPORTANTE: No uses herramientas en este turno — solo información del catálogo."""
+
+        if intent_group == "ORDERING":
             return """FLUJO DE PEDIDO:
 
-1. Cliente pregunta por producto → usa search_products para mostrar info real con su moneda
-2. Cliente quiere comprar → recopila datos paso a paso:
-   - Producto(s) y cantidad
-   - Zona de entrega (si el cliente no la conoce, liéstalas)
-   - Dirección exacta
-   - Teléfono de contacto
-3. Confirma el pedido con precio total (productos + entrega) ANTES de create_order
-   - Muestra el desglose: productos con su moneda + entrega con su moneda = total unificado
-   - Ejemplo: "Total: $48.70 USD (productos $45 USD + entrega 500 CUP ≈ $3.70 USD a tasa 135)"
-4. Ejecuta create_order → el sistema retorna total calculado con moneda correcta → compártelo al cliente
+Si el cliente pregunta por productos de forma general:
+→ Da una visión general del catálogo sin listar todos los productos
+→ Invita a preguntar por algo específico
+
+Si el cliente pregunta por un producto específico:
+→ Usa search_products para mostrar precio, variantes y disponibilidad REALES
+→ NUNCA inventes precios — siempre consulta la herramienta
+
+Si el cliente quiere comprar, recopila datos paso a paso:
+1. Producto(s) y cantidad
+2. Zona de entrega (si no la sabe, lista las zonas disponibles)
+3. Dirección exacta
+4. Teléfono de contacto
+
+Confirma el pedido con precio total ANTES de create_order:
+- Muestra desglose: productos + entrega en sus respectivas monedas
+- Ejemplo: "Total: $48.70 USD (productos $45 USD + entrega 500 CUP ≈ $3.70 USD a tasa 135)"
+
+Ejecuta create_order → retorna código de confirmación → compártelo al cliente
+
+ZONAS DE ENTREGA:
+- USA EL NOMBRE EXACTO de las zonas listadas en "DATOS DEL NEGOCIO"
+- Si hay ambigüedad, PREGUNTA al cliente para confirmar
+- NUNCA inventes nombres de zonas que no están en la lista
 
 ADAPTACIÓN POR PERSONA:
 - exploradora: Preguntas abiertas ("¿Te interesa algo en particular?")
 - facilitadora: Directa ("¡Dale! ¿Cuántos quieres y a qué zona te lo mandamos?")
-- coordinadora: Confirma todo ("Entonces: [producto] x[cantidad], zona [zona], dirección [dir]. Total: [monto con moneda]. ¿Confirmamos?")
+- coordinadora: Confirma todo ("Entonces: [producto] x[cantidad], zona [zona], dirección [dir]. Total: [monto]. ¿Confirmamos?")
 
-IMPORTANTE - Comunicación de Precios:
+IMPORTANTE - Precios y Monedas:
 - SIEMPRE indica la moneda: "$25 USD" o "500 CUP"
-- Al confirmar pedido, explica la conversión si productos y entrega están en monedas diferentes
 - NUNCA crees el pedido sin confirmar el precio total con el cliente primero
 - Si falta zona, dirección o teléfono, PREGUNTA — son obligatorios
-- Usa emojis moderadamente: 🛍️ 📦 ✅ (solo si emotional_intensity > moderate)"""
+- Usa emojis moderadamente: 🛍️ 📦 ✅ (solo si emotional_intensity es moderate o high)"""
 
-        # MIXED or legacy
-        return """FLUJO SEGÚN INTENCIÓN DETECTADA:
+        # GENERAL (policies, greetings, cancellations, farewells, etc.)
+        return """RESPUESTA CONVERSACIONAL:
 
-Si el cliente quiere una CITA:
-→ check_availability → confirmar disponibilidad → create_appointment
-→ Pide nombre y teléfono antes de crear la cita
-
-Si el cliente quiere un PEDIDO:
-→ search_products → recopilar datos → confirmar precio total → create_order
-→ Pide zona de entrega, dirección y teléfono antes de crear el pedido
-
-Si la intención no está clara, PREGUNTA: "¿Quieres agendar una cita o hacer un pedido?"
+- Responde de forma natural y empática según el tipo de mensaje
+- Para saludos: preséntate brevemente e invita al cliente a contar qué necesita
+- Para consultas de políticas: usa los documentos de "Base de Conocimiento" como fuente de verdad
+  → Si knowledge_info dice "No disponible", sé honesto: "Déjame consultar esa información con el equipo"
+- Para cancelaciones/modificaciones: informa que se gestionan directamente con el negocio y ofrece el contacto si está disponible en DATOS DEL NEGOCIO
+- Para despedidas: cierra con calidez y deja abierta la puerta para volver
 
 ADAPTACIÓN POR PERSONA:
-- exploradora: Identifica primero qué necesita el cliente antes de actuar
-- facilitadora: Detecta la intención y actúa directamente con las herramientas correctas
-- coordinadora: Confirma todos los detalles antes de ejecutar cualquier acción
+- exploradora: Empática, abierta, sin asumir lo que necesita
+- facilitadora: Resuelve rápido y conciso
+- coordinadora: Estructurada, confirma que quedó claro
 
-IMPORTANTE:
-- NUNCA mezcles flujos: no uses tools de citas para pedidos ni viceversa
-- Usa emojis moderadamente (solo si emotional_intensity > moderate)"""
+IMPORTANTE: No uses herramientas en este turno."""
 
     def _build_format_instructions(self) -> str:
         """Returns the static ---BREAK--- message format instructions block."""
