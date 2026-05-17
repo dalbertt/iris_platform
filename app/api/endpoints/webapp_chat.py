@@ -96,11 +96,11 @@ def markdown_to_plain_text(text: str) -> str:
 
 # Textos de feedback mostrados al usuario durante la ejección de tools
 TOOL_STATUS_MESSAGES = {
-    "check_availability":   "Verificando ese horario...",
-    "get_available_slots":  "Consultando disponibilidad...",
-    "create_appointment":   "Agendando tu cita...",
-    "search_products":      "Buscando productos...",
-    "create_order":         "Procesando tu pedido...",
+    "check_availability":   "Ya te digo...",
+    "get_available_slots":  "Reviso los horarios y te digo...",
+    "create_appointment":   "Ya te agendo...",
+    "search_products":      "Ya te digo...",
+    "create_order":         "Te creo el pedido...",
 }
 
 
@@ -180,7 +180,7 @@ async def _stream_event_generator(
     Emite: status (intent, RAG, tools), message (burbujas del bot), done, error.
     """
     # ── Intent analysis ──────────────────────────────────────────────
-    yield f"event: status\ndata: {json.dumps({'text': 'Pensando...'})}\n\n"
+    yield f"event: status\ndata: {json.dumps({'text': 'Mmm...'})}\n\n"
 
     intent_analysis = await intent_analyzer.analyze_light(
         user_message=ctx["user_message"],
@@ -192,7 +192,7 @@ async def _stream_event_generator(
     retrieval_config = get_retrieval_config(intent_analysis.intention)
     retrieved_documents = []
     if not retrieval_config.skip_retrieval:
-        yield f"event: status\ndata: {json.dumps({'text': 'Buscando información relevante...'})}\n\n"
+        yield f"event: status\ndata: {json.dumps({'text': 'Déjame ver...'})}\n\n"
         retrieved_documents = await rag_service.retrieve_from_vector_db(
             query=intent_analysis.expanded_query,
             business_id=message_data.business_id,

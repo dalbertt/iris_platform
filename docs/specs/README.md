@@ -48,6 +48,7 @@ Specs should be concise and implementation-oriented. No boilerplate, no edge cas
 | [0008](0008-inventory-conversational.md) | Gestión de inventario: pipeline conversacional (Fase 2) | Pendiente |
 | [0009](0009-inventory-movements-page.md) | Módulo Inventario: página de movimientos con filtros URL | Completado |
 | [0010](0010-accounting-foundation.md) | Base contable: price_snapshot en Appointment + Expense con categorías dinámicas | Completado |
+| [0014](0014-intent-driven-prompt-routing.md) | Prompt routing por intención en unified_conversation_with_tools | Pendiente |
 | [0011](0011-cashflow-report.md) | Reporte de flujo de caja por período (ingresos + gastos + resultado) | Pendiente |
 | [0012](0012-catalog-ux-chat-discovery.md) | Catálogo UX: FAB animation + burbuja de bienvenida + notificaciones post-booking | Completado |
 | [0013](0013-sse-streaming-chat.md) | SSE streaming feedback para pipeline conversacional | Pendiente |
