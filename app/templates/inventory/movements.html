@@ -692,6 +692,16 @@ function renderMovements(items) {
                             <span class="meta-label">Usuario</span>
                             <span class="meta-value">${userName}</span>
                         </div>
+                        ${(move.move_type === 'INCOMING' || move.move_type === 'INITIAL') && line && line.unit_cost != null ? `
+                        <div class="movement-meta-item">
+                            <span class="meta-label">Costo unit.</span>
+                            <span class="meta-value">$${Number(line.unit_cost).toFixed(2)}</span>
+                        </div>` : ''}
+                        ${move.move_type === 'OUTGOING' && line && line.unit_price != null ? `
+                        <div class="movement-meta-item">
+                            <span class="meta-label">Precio venta</span>
+                            <span class="meta-value">$${Number(line.unit_price).toFixed(2)}</span>
+                        </div>` : ''}
                     </div>
                     ${move.reason ? `<div class="movement-reason"><i data-lucide="message-square" style="width:12px;height:12px;flex-shrink:0;"></i> ${move.reason}</div>` : ''}
                 </div>
