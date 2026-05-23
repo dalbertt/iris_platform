@@ -1273,6 +1273,19 @@ function onAdjustTypeChange() {
     const priceGroup = document.getElementById('adjust-unit-price-group');
     priceGroup.style.display = type === 'OUTGOING' ? '' : 'none';
 
+    const costInput = document.getElementById('adjust-unit-cost');
+    const costLabel = document.querySelector('label[for="adjust-unit-cost"]');
+    const costHelp = document.querySelector('#adjust-unit-cost + small.form-help');
+    if (type === 'INCOMING') {
+        costInput.required = true;
+        costLabel.textContent = 'Costo unitario *';
+        costHelp.textContent = 'Obligatorio para entradas';
+    } else {
+        costInput.required = false;
+        costLabel.textContent = 'Costo unitario';
+        costHelp.textContent = 'Solo para entradas';
+    }
+
     const qtyLabel = document.querySelector('label[for="adjust-quantity"]');
     const qtyHelp = document.querySelector('#adjust-quantity + small.form-help');
     if (type === 'CORRECTION') {
@@ -1293,6 +1306,12 @@ document.getElementById('stock-adjust-form').addEventListener('submit', async fu
     const quantity = parseInt(document.getElementById('adjust-quantity').value);
     const unitCostRaw = document.getElementById('adjust-unit-cost').value;
     const reason = document.getElementById('adjust-reason').value.trim();
+
+    if (moveType === 'INCOMING' && !unitCostRaw) {
+        document.getElementById('adjust-unit-cost').focus();
+        showAlert('El costo unitario es obligatorio para entradas de inventario', 'error');
+        return;
+    }
 
     const body = {
         move_type: moveType,

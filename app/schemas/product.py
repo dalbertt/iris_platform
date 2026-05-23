@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, model_validator, validator
 from typing import Dict, List, Any, Optional, Union
 from decimal import Decimal
 from datetime import datetime
@@ -92,6 +92,12 @@ class StockAdjustment(BaseModel):
     unit_cost: Optional[Decimal] = Field(None, description="Costo unitario del lote, solo para INCOMING")
     unit_price: Optional[Decimal] = Field(None, description="Precio de venta unitario, solo para OUTGOING que representen ventas")
     reason:    Optional[str] = None
+
+    @model_validator(mode="after")
+    def unit_cost_required_for_incoming(self) -> "StockAdjustment":
+        if self.move_type == StockMoveType.INCOMING and self.unit_cost is None:
+            raise ValueError("unit_cost is required for INCOMING stock moves")
+        return self
 
 
 class StockMoveLineResponse(BaseModel):

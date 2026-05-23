@@ -72,7 +72,7 @@ def get_cashflow(db: Session, business_id: int, year: int, month: int) -> Cashfl
         .join(StockMove, StockMoveLine.move_id == StockMove.id)
         .filter(
             StockMove.business_id == business_id,
-            StockMove.move_type == StockMoveType.INCOMING,
+            StockMove.move_type.in_([StockMoveType.INCOMING, StockMoveType.INITIAL]),
             StockMoveLine.unit_cost.isnot(None),
             func.date(StockMove.created_at).between(date_from, date_to),
         )
