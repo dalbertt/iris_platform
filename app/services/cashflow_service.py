@@ -1,4 +1,3 @@
-import calendar
 import logging
 from datetime import date
 from decimal import Decimal
@@ -9,17 +8,17 @@ from sqlalchemy.orm import Session
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.expense import Expense, ExpenseCategory
 from app.models.enums import Currency
-from app.models.product import StockMove, StockMoveLine, StockMoveType
-from app.schemas.cashflow import CashflowCategoryRow, CashflowResponse
+from app.models.product import Product, StockMove, StockMoveLine, StockMoveType
+from app.schemas.cashflow import CashflowCategoryRow, CashflowResponse, ProductMarginRow
 
 _logger = logging.getLogger(__name__)
 
 _ZERO = Decimal("0")
 
 
-def get_cashflow(db: Session, business_id: int, year: int, month: int) -> CashflowResponse:
-    date_from = date(year, month, 1)
-    date_to = date(year, month, calendar.monthrange(year, month)[1])
+def get_cashflow(
+    db: Session, business_id: int, date_from: date, date_to: date
+) -> CashflowResponse:
 
     # ── Ingresos por ventas de productos (OUTGOING con unit_price) ──────────
     # Nota: se asume USD para ventas de productos (fase A — sin campo currency en StockMove)
@@ -125,8 +124,8 @@ def get_cashflow(db: Session, business_id: int, year: int, month: int) -> Cashfl
     net_cup = total_income_cup - total_expenses_cup
 
     return CashflowResponse(
-        year=year,
-        month=month,
+        date_from=date_from,
+        date_to=date_to,
         product_income_usd=product_income_usd,
         product_income_cup=product_income_cup,
         service_income_usd=service_income_usd,
@@ -141,3 +140,58 @@ def get_cashflow(db: Session, business_id: int, year: int, month: int) -> Cashfl
         net_usd=net_usd,
         net_cup=net_cup,
     )
+
+
+def get_product_margins(
+    db: Session, business_id: int, date_from: date, date_to: date
+) -> list[ProductMarginRow]:
+    rows = (
+        db.query(
+            StockMoveLine.product_id,
+            Product.name.label("product_name"),
+            Product.cost_price,
+            func.sum(func.abs(StockMoveLine.quantity)).label("units_sold"),
+            func.sum(
+                func.abs(StockMoveLine.quantity) * StockMoveLine.unit_price
+            ).label("revenue"),
+        )
+        .join(StockMove, StockMoveLine.move_id == StockMove.id)
+        .join(Product, StockMoveLine.product_id == Product.id)
+        .filter(
+            StockMove.business_id == business_id,
+            StockMove.move_type == StockMoveType.OUTGOING,
+            StockMoveLine.unit_price.isnot(None),
+            func.date(StockMove.created_at).between(date_from, date_to),
+        )
+        .group_by(StockMoveLine.product_id, Product.name, Product.cost_price)
+        .order_by(
+            func.sum(
+                func.abs(StockMoveLine.quantity) * StockMoveLine.unit_price
+            ).desc()
+        )
+        .all()
+    )
+
+    result = []
+    for product_id, product_name, cost_price, units_sold, revenue in rows:
+        revenue_d = Decimal(str(revenue)) if revenue else _ZERO
+        cost_price_d = Decimal(str(cost_price)) if cost_price else _ZERO
+        cogs = cost_price_d * int(units_sold)
+        gross_profit = revenue_d - cogs
+        margin_pct = (
+            (gross_profit / revenue_d * 100).quantize(Decimal("0.1"))
+            if revenue_d > _ZERO
+            else _ZERO
+        )
+        result.append(
+            ProductMarginRow(
+                product_id=product_id,
+                product_name=product_name,
+                units_sold=int(units_sold),
+                revenue=revenue_d,
+                cogs=cogs,
+                gross_profit=gross_profit,
+                margin_pct=margin_pct,
+            )
+        )
+    return result

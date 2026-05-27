@@ -15,10 +15,6 @@
 
 Cambios implementados localmente que aún no están en el servidor:
 
-- [0012] Catalog UX: FAB pulse animation + burbuja bienvenida + notificaciones post-booking (`catalog.js`, `catalog.html`, `styles.css`, `chat.js`)
-- [0013] SSE streaming feedback para pipeline conversacional (`webapp_chat.py`, `chat.js`)
-- Actualización de configuración de Nginx para SSE (`nginx.conf`)
-- Tener pendiente posible configuración en Cloudflare para permitir SSE (si es que no funciona con la configuración actual)
 
 ```bash
 # Desde el VPS

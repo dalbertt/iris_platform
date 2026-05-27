@@ -1,4 +1,6 @@
+from datetime import date
 from decimal import Decimal
+
 from pydantic import BaseModel
 
 
@@ -9,8 +11,8 @@ class CashflowCategoryRow(BaseModel):
 
 
 class CashflowResponse(BaseModel):
-    year: int
-    month: int
+    date_from: date
+    date_to: date
     # Ingresos
     product_income_usd: Decimal
     product_income_cup: Decimal
@@ -27,3 +29,13 @@ class CashflowResponse(BaseModel):
     # Resultado
     net_usd: Decimal
     net_cup: Decimal
+
+
+class ProductMarginRow(BaseModel):
+    product_id: int
+    product_name: str
+    units_sold: int
+    revenue: Decimal
+    cogs: Decimal
+    gross_profit: Decimal
+    margin_pct: Decimal
