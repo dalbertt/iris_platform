@@ -49,6 +49,7 @@ Title_With_Underscores.md
 | Documento | Fecha | Contenido |
 |-----------|-------|-----------|
 | [2026-05-06-inventario-contabilidad-pendientes.md](2026-05-06-inventario-contabilidad-pendientes.md) | 6 may 2026 | Estado real del módulo de inventario, brechas pendientes y alcance mínimo de contabilidad básica |
+| [2026-05-27-metodos-costeo-inventario.md](2026-05-27-metodos-costeo-inventario.md) | 27 may 2026 | Explicación ejecutiva de promedio móvil vs último costo para conversar con clientes sobre rentabilidad e inflación |
 
 ### Documentos de referencia
 
