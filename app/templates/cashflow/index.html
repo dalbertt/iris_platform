@@ -137,6 +137,8 @@
 .amount-value.zero { color: var(--color-gray-300); }
 .amount-value.usd  { color: var(--color-primary-dark); }
 .amount-value.cup  { color: #d97706; }
+.amount-value.investment { color: #dc2626; }
+.amount-value.profit { color: #16a34a; }
 
 .cashflow-row.subtotal .amount-value {
     font-size: var(--font-size-lg);
@@ -149,7 +151,6 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
     overflow: hidden;
-    margin-bottom: var(--space-lg);
     border-top: 4px solid var(--color-primary);
 }
 
@@ -365,6 +366,10 @@
     color: var(--color-gray-400);
     font-size: var(--font-size-sm);
 }
+
+.margins-summary {
+    margin-bottom: var(--space-md);
+}
 </style>
 {% endblock %}
 
@@ -418,6 +423,33 @@
                 </div>
 
                 <div id="margins-content" style="display:none;">
+                    <div id="margins-summary" class="cashflow-section margins-summary" style="display:none;">
+                        <div class="cashflow-section-header">
+                            <div class="section-icon result"><i data-lucide="wallet" style="width:16px;height:16px;"></i></div>
+                            <h3>Resumen de rentabilidad</h3>
+                        </div>
+
+                        <div class="cashflow-row">
+                            <span class="cashflow-row-label">Inversión total</span>
+                            <div class="cashflow-amounts">
+                                <div class="amount-cell">
+                                    <span class="amount-currency-label">USD</span>
+                                    <span class="amount-value investment" id="margins-total-investment">$0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="cashflow-row subtotal">
+                            <span class="cashflow-row-label">Ganancia bruta total</span>
+                            <div class="cashflow-amounts">
+                                <div class="amount-cell">
+                                    <span class="amount-currency-label">USD</span>
+                                    <span class="amount-value profit" id="margins-total-profit">$0.00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="margins-container"></div>
                     <div id="margins-empty" class="margins-empty" style="display:none;">
                         Sin ventas de productos registradas en este período.
@@ -682,13 +714,25 @@ async function loadMargins() {
 function renderMargins(products) {
     const container = document.getElementById('margins-container');
     const empty = document.getElementById('margins-empty');
+    const summary = document.getElementById('margins-summary');
 
     if (!products.length) {
         container.innerHTML = '';
+        summary.style.display = 'none';
         empty.style.display = '';
         return;
     }
     empty.style.display = 'none';
+
+    const totals = products.reduce((acc, product) => {
+        acc.cogs += parseFloat(product.cogs) || 0;
+        acc.profit += parseFloat(product.gross_profit) || 0;
+        return acc;
+    }, { cogs: 0, profit: 0 });
+
+    document.getElementById('margins-total-investment').textContent = `$${totals.cogs.toFixed(2)}`;
+    document.getElementById('margins-total-profit').textContent = `$${totals.profit.toFixed(2)}`;
+    summary.style.display = '';
 
     container.innerHTML = products.map(p => {
         const revenue  = parseFloat(p.revenue) || 0;
