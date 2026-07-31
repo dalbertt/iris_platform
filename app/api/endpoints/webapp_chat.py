@@ -179,6 +179,13 @@ async def _stream_event_generator(
     Generador SSE para /api/v1/chat/stream.
     Emite: status (intent, RAG, tools), message (burbujas del bot), done, error.
     """
+    # ── Manual mode check (human takeover) ───────────────────────────
+    if conversation_context_service.is_manual_mode(ctx["chat_id"]):
+        # Save user message to context without AI response
+        conversation_context_service.save_context(ctx["chat_id"], ctx["full_context"], max_messages=-1)
+        _logger.info(f"[WebChat/SSE] Modo manual activo para {ctx['chat_id']}, bot pausado")
+        yield f"event: done\ndata: {json.dumps({'manual_mode': True})}\n\n"
+        return
     # ── Intent analysis ──────────────────────────────────────────────
     yield f"event: status\ndata: {json.dumps({'text': 'Mmm...'})}\n\n"
 
@@ -677,3 +684,41 @@ async def get_chat_history(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error al obtener el historial de conversación"
         )
+
+
+@router.get("/api/v1/chat/poll")
+async def poll_new_messages(
+    session_id: str,
+    business_id: int,
+    since: int = 0,
+    db: Session = Depends(get_database)
+):
+    """
+    Polling ligero para el cliente cuando está en modo manual (human takeover).
+    Devuelve los mensajes del contexto desde el índice `since` y si el modo manual sigue activo.
+    Diseñado para ser consultado cada pocos segundos por chat.js.
+    """
+    business = db.query(Business).filter(Business.id == business_id).first()
+    if not business:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Negocio no encontrado")
+
+    chat_id = f"webapp_{session_id}_{business_id}"
+    manual_mode = conversation_context_service.is_manual_mode(chat_id)
+    full_context = conversation_context_service.get_context(chat_id, -1)
+
+    new_messages = []
+    for msg in full_context[since:]:
+        if msg.get("role") == "assistant":
+            msg_ts = msg.get("timestamp", time.time())
+            havana_time = datetime.fromtimestamp(msg_ts, tz=HAVANA_TZ)
+            new_messages.append({
+                "role": "assistant",
+                "content": msg.get("content", ""),
+                "timestamp": havana_time.isoformat(),
+            })
+
+    return {
+        "manual_mode": manual_mode,
+        "total": len(full_context),
+        "messages": new_messages,
+    }

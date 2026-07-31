@@ -233,6 +233,109 @@
             gap: 0.5rem;
         }
 
+        .chat-header .header-actions {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Manual mode toggle button */
+        .mode-toggle-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.3rem 0.65rem;
+            border-radius: 999px;
+            border: 1px solid var(--color-border);
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+            background: transparent;
+            color: var(--color-text-muted);
+        }
+
+        .mode-toggle-btn:hover {
+            background: var(--color-surface-hover);
+            color: var(--color-text);
+        }
+
+        .mode-toggle-btn.manual-active {
+            background: #7c3aed22;
+            border-color: #7c3aed;
+            color: #a78bfa;
+        }
+
+        .mode-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.62rem;
+            font-weight: 700;
+            padding: 0.1rem 0.4rem;
+            border-radius: 999px;
+            background: #7c3aed33;
+            color: #a78bfa;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Agent input area */
+        .agent-input-area {
+            display: none;
+            flex-shrink: 0;
+            padding: 0.65rem 1rem;
+            border-top: 1px solid var(--color-border);
+            background: var(--color-surface);
+            gap: 0.5rem;
+            align-items: flex-end;
+        }
+
+        .agent-input-area.visible {
+            display: flex;
+        }
+
+        .agent-textarea {
+            flex: 1;
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            color: var(--color-text);
+            font-family: var(--font);
+            font-size: 0.82rem;
+            padding: 0.5rem 0.75rem;
+            resize: none;
+            min-height: 2.4rem;
+            max-height: 7rem;
+            outline: none;
+            line-height: 1.4;
+        }
+
+        .agent-textarea:focus {
+            border-color: var(--color-primary);
+        }
+
+        .agent-send-btn {
+            background: #7c3aed;
+            border: none;
+            border-radius: var(--radius);
+            color: #fff;
+            cursor: pointer;
+            padding: 0.5rem 0.9rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            flex-shrink: 0;
+            transition: background 0.15s;
+            height: 2.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .agent-send-btn:hover:not(:disabled) { background: #6d28d9; }
+        .agent-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
         .chat-messages {
             flex: 1;
             overflow-y: auto;
@@ -278,6 +381,17 @@
             border: 1px solid var(--color-border);
             color: var(--color-text);
             border-bottom-left-radius: 0.1rem;
+        }
+
+        .message-row.assistant.agent-msg .message-bubble {
+            background: #1e1b4b;
+            border-color: #7c3aed;
+        }
+
+        .agent-label {
+            font-size: 0.62rem;
+            color: #a78bfa;
+            font-style: italic;
         }
 
         .message-role-label {
@@ -420,12 +534,32 @@
                 Chats
             </button>
             <span id="chatHeaderTitle">Chat</span>
+            <div class="header-actions">
+                <button class="mode-toggle-btn" id="modeToggleBtn" onclick="toggleManualMode()" style="display:none;">
+                    <i data-lucide="bot-off" style="width:12px;height:12px;" id="modeIcon"></i>
+                    <span id="modeToggleLabel">Tomar control</span>
+                </button>
+            </div>
         </div>
         <div class="chat-messages" id="chatMessages">
             <div class="empty-state">
                 <i data-lucide="message-circle" style="width:32px;height:32px;"></i>
                 Selecciona una conversación para verla
             </div>
+        </div>
+        <!-- Agent input area (visible only in manual mode) -->
+        <div class="agent-input-area" id="agentInputArea">
+            <textarea
+                id="agentTextarea"
+                class="agent-textarea"
+                placeholder="Escribe como agente..."
+                rows="1"
+                maxlength="2000"
+            ></textarea>
+            <button class="agent-send-btn" id="agentSendBtn" onclick="sendAgentMessage()" disabled>
+                <i data-lucide="send" style="width:14px;height:14px;"></i>
+                Enviar
+            </button>
         </div>
     </div>
 
@@ -437,6 +571,9 @@
 
     let activeBizId = null;
     let activeChatId = null;
+    let isManualMode = false;
+    let adminPollTimer = null;   // polling to refresh chat view for admin
+    let lastMessageCount = 0;
 
     // -----------------------------------------------------------------------
     // Business selection
@@ -445,18 +582,15 @@
         const bizId = el.dataset.bizId;
         const bizName = el.dataset.bizName;
 
-        // Update active state
         document.querySelectorAll('.business-item').forEach(e => e.classList.remove('active'));
         el.classList.add('active');
 
         activeBizId = bizId;
         document.getElementById('convColTitle').textContent = bizName;
 
-        // Mobile: navigate to conversations view
         document.getElementById('layout').classList.add('mobile-view-conversations');
         document.getElementById('layout').classList.remove('mobile-view-chat');
 
-        // Load conversations
         const listEl = document.getElementById('conversationsList');
         listEl.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
 
@@ -465,7 +599,6 @@
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const convs = await resp.json();
 
-            // Update badge
             const badge = document.getElementById(`badge-${bizId}`);
             if (badge) {
                 badge.textContent = convs.length;
@@ -500,25 +633,38 @@
     // Conversation selection
     // -----------------------------------------------------------------------
     async function selectConversation(chatId, label) {
-        // Update active state
+        stopAdminPoll();
+
         document.querySelectorAll('.conversation-item').forEach(el => el.classList.remove('active'));
         const convEl = document.querySelector(`.conversation-item[data-chat-id="${chatId}"]`);
         if (convEl) convEl.classList.add('active');
 
         activeChatId = chatId;
         document.getElementById('chatHeaderTitle').textContent = label;
-
-        // Mobile: navigate to chat view
         document.getElementById('layout').classList.add('mobile-view-chat');
 
         const messagesEl = document.getElementById('chatMessages');
         messagesEl.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
 
+        await loadConversation(chatId);
+        startAdminPoll();
+    }
+
+    // -----------------------------------------------------------------------
+    // Load / render conversation
+    // -----------------------------------------------------------------------
+    async function loadConversation(chatId) {
+        const messagesEl = document.getElementById('chatMessages');
         try {
             const resp = await fetch(`/api/v1/platform/conversations/${encodeURIComponent(chatId)}`);
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
             const messages = data.messages || [];
+            lastMessageCount = messages.length;
+
+            // Update manual mode state
+            isManualMode = !!data.manual_mode;
+            updateModeUI();
 
             if (messages.length === 0) {
                 messagesEl.innerHTML = '<div class="empty-state">Sin mensajes</div>';
@@ -528,22 +674,164 @@
             messagesEl.innerHTML = messages.map(m => {
                 const role = m.role || 'user';
                 const ts = m.timestamp || m.ts || null;
+                const isAgent = role === 'assistant' && m.source === 'agent';
+                const agentLabel = isAgent
+                    ? `<div class="agent-label">👤 ${escapeHtml(m.agent_name || 'Agente')}</div>`
+                    : '';
                 return `
-                    <div class="message-row ${role}">
-                        <div class="message-role-label">${role === 'user' ? '👤 Usuario' : '🤖 Asistente'}</div>
+                    <div class="message-row ${role}${isAgent ? ' agent-msg' : ''}">
+                        <div class="message-role-label">${role === 'user' ? '👤 Usuario' : (isAgent ? '' : '🤖 Asistente')}</div>
+                        ${agentLabel}
                         <div class="message-bubble">${escapeHtml(m.content || '')}</div>
                         ${ts ? `<div class="message-ts">${formatTs(ts)}</div>` : ''}
                     </div>
                 `;
             }).join('');
 
-            // Scroll to bottom
             messagesEl.scrollTop = messagesEl.scrollHeight;
         } catch (err) {
             messagesEl.innerHTML = '<div class="empty-state">Error cargando mensajes</div>';
             console.error(err);
         }
     }
+
+    // -----------------------------------------------------------------------
+    // Manual mode toggle
+    // -----------------------------------------------------------------------
+    async function toggleManualMode() {
+        if (!activeChatId) return;
+        const btn = document.getElementById('modeToggleBtn');
+        btn.disabled = true;
+
+        try {
+            const resp = await fetch(`/api/v1/platform/conversations/${encodeURIComponent(activeChatId)}/mode`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ manual: !isManualMode }),
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            isManualMode = data.manual_mode;
+            updateModeUI();
+        } catch (err) {
+            console.error('Error toggling manual mode:', err);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function updateModeUI() {
+        const btn = document.getElementById('modeToggleBtn');
+        const label = document.getElementById('modeToggleLabel');
+        const icon = document.getElementById('modeIcon');
+        const agentArea = document.getElementById('agentInputArea');
+
+        if (!btn) return;
+        btn.style.display = 'flex';
+
+        if (isManualMode) {
+            btn.classList.add('manual-active');
+            label.textContent = 'Devolver al bot';
+            icon.setAttribute('data-lucide', 'bot');
+            agentArea.classList.add('visible');
+        } else {
+            btn.classList.remove('manual-active');
+            label.textContent = 'Tomar control';
+            icon.setAttribute('data-lucide', 'bot-off');
+            agentArea.classList.remove('visible');
+        }
+        lucide.createIcons();
+    }
+
+    // -----------------------------------------------------------------------
+    // Send agent message
+    // -----------------------------------------------------------------------
+    async function sendAgentMessage() {
+        const textarea = document.getElementById('agentTextarea');
+        const sendBtn = document.getElementById('agentSendBtn');
+        const content = textarea.value.trim();
+        if (!content || !activeChatId) return;
+
+        sendBtn.disabled = true;
+        try {
+            const resp = await fetch(`/api/v1/platform/conversations/${encodeURIComponent(activeChatId)}/send`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content }),
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            textarea.value = '';
+            autoResizeAgentTextarea();
+            updateAgentSendBtn();
+            // Reload messages to show sent message
+            await loadConversation(activeChatId);
+        } catch (err) {
+            console.error('Error sending agent message:', err);
+            alert('Error al enviar el mensaje. Intenta de nuevo.');
+        } finally {
+            sendBtn.disabled = false;
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Admin polling (refresh chat view every 4s while a conversation is open)
+    // -----------------------------------------------------------------------
+    function startAdminPoll() {
+        stopAdminPoll();
+        adminPollTimer = setInterval(async () => {
+            if (!activeChatId) return;
+            try {
+                const resp = await fetch(`/api/v1/platform/conversations/${encodeURIComponent(activeChatId)}`);
+                if (!resp.ok) return;
+                const data = await resp.json();
+                const newCount = (data.messages || []).length;
+                const newManual = !!data.manual_mode;
+
+                if (newCount !== lastMessageCount || newManual !== isManualMode) {
+                    isManualMode = newManual;
+                    lastMessageCount = newCount;
+                    await loadConversation(activeChatId);
+                }
+            } catch (_) {}
+        }, 4000);
+    }
+
+    function stopAdminPoll() {
+        if (adminPollTimer) {
+            clearInterval(adminPollTimer);
+            adminPollTimer = null;
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Agent textarea helpers
+    // -----------------------------------------------------------------------
+    function autoResizeAgentTextarea() {
+        const el = document.getElementById('agentTextarea');
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+    }
+
+    function updateAgentSendBtn() {
+        const el = document.getElementById('agentTextarea');
+        const btn = document.getElementById('agentSendBtn');
+        if (!el || !btn) return;
+        btn.disabled = el.value.trim().length === 0;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const ta = document.getElementById('agentTextarea');
+        if (ta) {
+            ta.addEventListener('input', () => { autoResizeAgentTextarea(); updateAgentSendBtn(); });
+            ta.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!document.getElementById('agentSendBtn').disabled) sendAgentMessage();
+                }
+            });
+        }
+    });
 
     // -----------------------------------------------------------------------
     // Mobile back navigation
@@ -578,7 +866,6 @@
         if (!isoStr) return '';
         try {
             const num = Number(isoStr);
-            // Unix timestamps in seconds are > 1e9; JS Date expects milliseconds
             const date = (!isNaN(num) && num > 1e9) ? new Date(num * 1000) : new Date(isoStr);
             return date.toLocaleString('es-CU', {
                 timeZone: 'America/Havana',
