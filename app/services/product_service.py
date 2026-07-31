@@ -105,7 +105,6 @@ def adjust_stock(
     qty_before = product.stock_quantity
 
     _logger.info(f"Solicitando ajuste de stock de tipo: {adjustment.move_type}, tipo value: {adjustment.move_type.value} para producto {product_id} (antes {qty_before}, ajuste {adjustment.quantity})")
-    _logger.info(f"Valores de StockMoveType Enum: {StockMoveType.CORRECTION}, value: {StockMoveType.CORRECTION.value} ")
 
     if adjustment.move_type.value == StockMoveType.CORRECTION.value:
         # La cantidad representa el conteo físico real; el sistema calcula la diferencia

@@ -133,6 +133,7 @@ REGLAS CRÍTICAS:
    - available=false en el último check
 
 3. Si falta información (nombre/teléfono), PREGUNTA antes de ejecutar.
+4. NO uses esta herramienta si el cliente solo dio el nombre pero no su número.
 
 Esta herramienta crea el registro en la base de datos y es IRREVERSIBLE.
 IMPORTANTE: La cita queda PENDIENTE. NO le digas al cliente que está "confirmada" — dile que está "agendada" y que el negocio la confirmará.""",
@@ -157,14 +158,14 @@ IMPORTANTE: La cita queda PENDIENTE. NO le digas al cliente que está "confirmad
                     },
                     "client_phone": {
                         "type": "string",
-                        "description": "Número de teléfono del cliente (opcional)"
+                        "description": "Número de teléfono del cliente (obligatorio)"
                     },
                     "employee_name": {
                         "type": "string",
                         "description": "Profesional solicitado (opcional, se asignará automáticamente si no se especifica)"
                     }
                 },
-                "required": ["service_name", "date", "time", "client_name"]
+                "required": ["service_name", "date", "time", "client_name", "client_phone"]
             }
         }
     }
@@ -725,6 +726,16 @@ class OpenAIToolsService:
             }
         """
         try:
+            client_name = client_name.strip()
+            client_phone = client_phone.strip() if client_phone else ""
+
+            if not client_phone:
+                return {
+                    "success": False,
+                    "error": "missing_client_phone",
+                    "message": "No puedo agendar la cita todavía porque falta el número de teléfono del cliente. Pídelo antes de ejecutar create_appointment."
+                }
+
             # 1. Parsear fecha y hora
             target_date = datetime.strptime(date, "%Y-%m-%d").date()
             target_time = datetime.strptime(time, "%H:%M").time()
@@ -782,7 +793,7 @@ class OpenAIToolsService:
                 duration_minutes=service.duration_minutes,
                 notes="",
                 client_name=client_name,
-                client_phone=client_phone or "",
+                client_phone=client_phone,
                 client_email=""
             )
             
