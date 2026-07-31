@@ -7,6 +7,7 @@ Provides cross-business visibility for Platform Admins:
 """
 import json
 import logging
+import time
 from typing import List, Optional
 from datetime import datetime, timezone, timedelta
 
@@ -198,4 +199,92 @@ async def get_conversation(
     _require_platform_admin(current_user, request)
 
     messages = _context_service.get_context(chat_id, -1)
-    return {"chat_id": chat_id, "messages": messages, "count": len(messages)}
+    manual_mode = _context_service.is_manual_mode(chat_id)
+    return {"chat_id": chat_id, "messages": messages, "count": len(messages), "manual_mode": manual_mode}
+
+
+# ---------------------------------------------------------------------------
+# API: set/unset manual mode for a conversation
+# ---------------------------------------------------------------------------
+
+@router.post("/api/v1/platform/conversations/{chat_id:path}/mode")
+async def set_conversation_mode(
+    chat_id: str,
+    request: Request,
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
+):
+    """
+    Activate or deactivate manual mode (human takeover) for a conversation.
+    Body: { "manual": true | false }
+    """
+    _require_platform_admin(current_user, request)
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    manual = body.get("manual")
+    if not isinstance(manual, bool):
+        raise HTTPException(status_code=400, detail="Field 'manual' must be a boolean")
+
+    ok = _context_service.set_manual_mode(chat_id, manual)
+    if not ok:
+        raise HTTPException(status_code=503, detail="Redis not available")
+
+    _logger.info(
+        f"[Platform] Modo manual {'ACTIVADO' if manual else 'DESACTIVADO'} "
+        f"para {chat_id} por {current_user.email}"
+    )
+    return {"chat_id": chat_id, "manual_mode": manual}
+
+
+# ---------------------------------------------------------------------------
+# API: send agent message to customer
+# ---------------------------------------------------------------------------
+
+@router.post("/api/v1/platform/conversations/{chat_id:path}/send")
+async def send_agent_message(
+    chat_id: str,
+    request: Request,
+    current_user: Optional[BusinessUser] = Depends(get_current_user_webapp),
+):
+    """
+    Append a human agent message to the conversation context in Redis.
+    Body: { "content": "..." }
+    The message is stored as role=assistant with a source=agent marker so the
+    customer's polling endpoint can deliver it.
+    """
+    _require_platform_admin(current_user, request)
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    content = (body.get("content") or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Field 'content' must not be empty")
+
+    if not _context_service.is_manual_mode(chat_id):
+        raise HTTPException(
+            status_code=409,
+            detail="This conversation is not in manual mode. Activate it first."
+        )
+
+    full_context = _context_service.get_context(chat_id, -1)
+    full_context.append({
+        "role": "assistant",
+        "content": content,
+        "source": "agent",
+        "agent_name": current_user.name,
+        "timestamp": time.time(),
+    })
+    ok = _context_service.save_context(chat_id, full_context, max_messages=-1)
+    if not ok:
+        raise HTTPException(status_code=503, detail="Redis not available")
+
+    _logger.info(
+        f"[Platform] Agente {current_user.email} envió mensaje a {chat_id}: {content[:60]}..."
+    )
+    return {"ok": True, "total": len(full_context)}

@@ -244,6 +244,42 @@ class ConversationContextService:
             # DEPRECATED: order_mode y pending_orders removidos (sistema pivotado a servicios)
         }
 
+    # ==================== MODO MANUAL (HUMAN TAKEOVER) ====================
+
+    def is_manual_mode(self, chat_id: str) -> bool:
+        """
+        Verifica si una conversación está en modo manual (bot pausado).
+        Returns True si el agente humano tiene el control.
+        """
+        if not self.redis_client:
+            return False
+        try:
+            return self.redis_client.exists(f"chat_manual:{chat_id}") == 1
+        except Exception as e:
+            _logger.error(f"Error verificando modo manual para {chat_id}: {e}")
+            return False
+
+    def set_manual_mode(self, chat_id: str, manual: bool) -> bool:
+        """
+        Activa o desactiva el modo manual para una conversación.
+        Usa el mismo TTL que el contexto de conversación.
+        """
+        if not self.redis_client:
+            _logger.warning("Redis no disponible, no se pudo cambiar modo manual")
+            return False
+        try:
+            key = f"chat_manual:{chat_id}"
+            if manual:
+                self.redis_client.set(key, "1", ex=timedelta(hours=self.CONTEXT_TTL_HOURS))
+                _logger.info(f"Modo manual ACTIVADO para {chat_id}")
+            else:
+                self.redis_client.delete(key)
+                _logger.info(f"Modo manual DESACTIVADO para {chat_id}")
+            return True
+        except Exception as e:
+            _logger.error(f"Error cambiando modo manual para {chat_id}: {e}")
+            return False
+
 
 # Instancia global del servicio
 conversation_context_service = ConversationContextService()

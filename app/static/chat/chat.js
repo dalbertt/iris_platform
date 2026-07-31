@@ -40,6 +40,10 @@
         messageHistory: [],
         retryCount: 0,
         suppressSound: false,
+        manualMode: false,
+        lastMessageIndex: 0,  // tracks total messages seen for polling
+        manualPollTimer: null,
+        manualPollTimeout: null,  // stop polling after 5 min of inactivity
     };
 
     // ==================== SOUND MANAGER ====================
@@ -423,6 +427,95 @@
         elements.sendBtn.disabled = !hasText || state.isLoading;
     }
 
+    // ==================== MANUAL MODE (HUMAN TAKEOVER) ====================
+
+    /**
+     * Shows/hides the "connected with agent" indicator in the chat header.
+     */
+    function setManualModeUI(active) {
+        state.manualMode = active;
+        const header = document.querySelector('.chat-header');
+        if (!header) return;
+
+        let indicator = document.getElementById('agentModeIndicator');
+        if (active) {
+            if (!indicator) {
+                indicator = document.createElement('div');
+                indicator.id = 'agentModeIndicator';
+                indicator.style.cssText = [
+                    'display:inline-flex', 'align-items:center', 'gap:0.3rem',
+                    'font-size:0.72rem', 'color:#a78bfa', 'font-weight:600',
+                    'padding:0.15rem 0.5rem', 'border-radius:999px',
+                    'background:#7c3aed22', 'border:1px solid #7c3aed',
+                    'margin-left:0.5rem',
+                ].join(';');
+                indicator.innerHTML = '&#9679; Agente en línea';
+                header.appendChild(indicator);
+            }
+        } else {
+            if (indicator) indicator.remove();
+        }
+    }
+
+    /**
+     * Polls /api/v1/chat/poll for new agent messages while in manual mode.
+     * Stops after POLL_TIMEOUT_MS of no new messages (or when mode reverts).
+     */
+    const POLL_INTERVAL_MS = 4000;
+    const POLL_TIMEOUT_MS  = 5 * 60 * 1000; // 5 minutes
+
+    function startManualModePoll(totalAtStart) {
+        stopManualModePoll();
+        state.lastMessageIndex = totalAtStart;
+
+        // Safety timeout: stop polling after 5 minutes of inactivity
+        state.manualPollTimeout = setTimeout(stopManualModePoll, POLL_TIMEOUT_MS);
+
+        state.manualPollTimer = setInterval(async () => {
+            try {
+                const url = `${config.apiBaseUrl}/poll?session_id=${encodeURIComponent(state.sessionId)}&business_id=${config.businessId}&since=${state.lastMessageIndex}`;
+                const resp = await fetch(url);
+                if (!resp.ok) return;
+                const data = await resp.json();
+
+                // If mode was deactivated by admin, stop polling
+                if (!data.manual_mode) {
+                    stopManualModePoll();
+                    setManualModeUI(false);
+                    return;
+                }
+
+                // Render any new assistant messages
+                if (data.messages && data.messages.length > 0) {
+                    data.messages.forEach(msg => {
+                        addMessageToUI(msg.content, true, new Date(msg.timestamp));
+                    });
+                    // Reset inactivity timeout on new messages
+                    clearTimeout(state.manualPollTimeout);
+                    state.manualPollTimeout = setTimeout(stopManualModePoll, POLL_TIMEOUT_MS);
+                }
+
+                state.lastMessageIndex = data.total;
+            } catch (err) {
+                console.warn('[Chat] Error en polling modo manual:', err.message);
+            }
+        }, POLL_INTERVAL_MS);
+
+        console.log('[Chat] Polling modo manual iniciado (índice:', totalAtStart, ')');
+    }
+
+    function stopManualModePoll() {
+        if (state.manualPollTimer) {
+            clearInterval(state.manualPollTimer);
+            state.manualPollTimer = null;
+        }
+        if (state.manualPollTimeout) {
+            clearTimeout(state.manualPollTimeout);
+            state.manualPollTimeout = null;
+        }
+        console.log('[Chat] Polling modo manual detenido');
+    }
+
     // ==================== API CALLS ====================
     
     /**
@@ -547,6 +640,12 @@
                 } else if (eventType === 'done') {
                     if (!firstMessageReceived) hideTypingIndicator();
                     updateTypingStatus('Escribiendo...');
+                    // Manual mode: bot was paused, start polling for agent replies
+                    if (payload.manual_mode) {
+                        setManualModeUI(true);
+                        const totalNow = state.messageHistory.length;
+                        startManualModePoll(totalNow);
+                    }
                 } else if (eventType === 'error') {
                     hideTypingIndicator();
                     throw new Error(payload.detail || 'Error al procesar tu mensaje.');
@@ -748,6 +847,22 @@
         } catch (error) {
             console.log('[Chat] No se pudo cargar historial previo:', error.message);
             // No mostrar error al usuario, continuar normalmente
+        }
+
+        // Check if this chat is currently in manual mode and start polling if so
+        try {
+            const pollResp = await fetch(
+                `${config.apiBaseUrl}/poll?session_id=${encodeURIComponent(state.sessionId)}&business_id=${config.businessId}&since=0`
+            );
+            if (pollResp.ok) {
+                const pollData = await pollResp.json();
+                if (pollData.manual_mode) {
+                    setManualModeUI(true);
+                    startManualModePoll(pollData.total);
+                }
+            }
+        } catch (_) {
+            // Silent — polling is best-effort
         }
     }
 
