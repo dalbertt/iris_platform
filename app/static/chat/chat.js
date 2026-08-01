@@ -41,9 +41,8 @@
         retryCount: 0,
         suppressSound: false,
         manualMode: false,
-        lastMessageIndex: 0,  // tracks total messages seen for polling
+        lastMessageIndex: 0,
         manualPollTimer: null,
-        manualPollTimeout: null,  // stop polling after 5 min of inactivity
     };
 
     // ==================== SOUND MANAGER ====================
@@ -462,14 +461,10 @@
      * Stops after POLL_TIMEOUT_MS of no new messages (or when mode reverts).
      */
     const POLL_INTERVAL_MS = 4000;
-    const POLL_TIMEOUT_MS  = 5 * 60 * 1000; // 5 minutes
 
     function startManualModePoll(totalAtStart) {
         stopManualModePoll();
         state.lastMessageIndex = totalAtStart;
-
-        // Safety timeout: stop polling after 5 minutes of inactivity
-        state.manualPollTimeout = setTimeout(stopManualModePoll, POLL_TIMEOUT_MS);
 
         state.manualPollTimer = setInterval(async () => {
             try {
@@ -478,21 +473,16 @@
                 if (!resp.ok) return;
                 const data = await resp.json();
 
-                // If mode was deactivated by admin, stop polling
                 if (!data.manual_mode) {
                     stopManualModePoll();
                     setManualModeUI(false);
                     return;
                 }
 
-                // Render any new assistant messages
                 if (data.messages && data.messages.length > 0) {
                     data.messages.forEach(msg => {
                         addMessageToUI(msg.content, true, new Date(msg.timestamp));
                     });
-                    // Reset inactivity timeout on new messages
-                    clearTimeout(state.manualPollTimeout);
-                    state.manualPollTimeout = setTimeout(stopManualModePoll, POLL_TIMEOUT_MS);
                 }
 
                 state.lastMessageIndex = data.total;
@@ -508,10 +498,6 @@
         if (state.manualPollTimer) {
             clearInterval(state.manualPollTimer);
             state.manualPollTimer = null;
-        }
-        if (state.manualPollTimeout) {
-            clearTimeout(state.manualPollTimeout);
-            state.manualPollTimeout = null;
         }
         console.log('[Chat] Polling modo manual detenido');
     }
