@@ -1,330 +1,225 @@
-# Telegram SaaS Platform
+# Iris Platform
 
-Plataforma SaaS avanzada para crear chatbots inteligentes multi-canal con IA que automatiza ventas, gestión de productos y servicios, **sistema completo de citas y reservas**, y atención al cliente para múltiples negocios.
+Plataforma SaaS multi-tenant de **asistentes de IA conversacionales para negocios del sector belleza** (salones, lashistas, cejas, tratamientos faciales, barberías, etc.).
 
-## 🚀 ¿Qué hace?
-
-- **Chatbots inteligentes multi-canal**: Telegram y chat web con IA conversacional
-- **Sistema completo de citas y reservas** 📅: Agendamiento automático vía Telegram con análisis empático de clientes
-- **WebApp administrativa para citas**: Dashboard con calendario interactivo, estadísticas en tiempo real y gestión de horarios
-- **Sistema RAG híbrido**: Respuestas basadas en productos + servicios + documentos de conocimiento + **disponibilidad de citas**
-- **Procesamiento de audio**: Transcripción de mensajes de voz con Whisper de OpenAI
-- **Análisis avanzado de clientes**: Detección automática de intención de citas, sentimiento, etapa del embudo de ventas y recomendaciones empáticas
-- **Gestión integral**: Productos, servicios, **citas**, horarios de atención, documentos de conocimiento y pedidos desde API o Telegram
-- **Multi-negocio**: Plataforma escalable con datos aislados por empresa
-
-## 🛠️ Tecnologías
-
-- **Backend**: FastAPI 0.115.0 + Python 3.11 + PostgreSQL 15 + Redis 7
-- **IA**: OpenAI (GPT-4o-mini, Whisper) + LangChain 0.3.26 + ChromaDB 0.5.23
-- **Multi-canal**: python-telegram-bot 21.9 + Chat web
-- **Vector DB**: ChromaDB con embeddings per-business (text-embedding-3-small)
-- **Deploy**: Docker Compose con health checks
-- **ORM**: SQLAlchemy 2.0.36 + Alembic 1.14.0 para migraciones
-- **Validación**: Pydantic 2.10.0 + validaciones avanzadas de modelos
-
-## ⚡ Instalación Rápida
-
-1. **Clonar y configurar**:
-   ```bash
-   git clone <repo>
-   cp .env.example .env
-   # Editar .env con tus API keys
-   ```
-
-2. **Levantar servicios**:
-   ```bash
-   docker-compose up --build
-   ```
-
-3. **Acceder**:
-   - API: http://localhost:8000
-   - Documentación: http://localhost:8000/docs
-
-## 🔧 Variables de Entorno Requeridas
-
-```bash
-# OpenAI (para IA conversacional y transcripción de audio)
-OPENAI_API_KEY=sk-...
-OPENAI_WHISPER_MODEL=whisper-1
-
-# Base de datos
-DATABASE_URL=postgresql://usuario:password@localhost:5432/telegram_saas
-POSTGRES_DB=telegram_saas
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=tu_password
-
-# Redis (para contexto conversacional)
-REDIS_HOST=redis
-REDIS_PORT=6379
-REDIS_DB=0
-
-# Webhook (recomendado para producción)
-USE_WEBHOOKS=false
-WEBHOOK_BASE_URL=https://tu-dominio.com
-WEBHOOK_SECRET_TOKEN=tu_token_secreto
-
-# Procesamiento de audio
-MAX_AUDIO_DURATION_SECONDS=120
-MAX_AUDIO_FILE_SIZE_MB=25
-TEMP_AUDIO_DIR=./temp_audio
-AUDIO_CLEANUP_INTERVAL_HOURS=24
-
-# Optimización
-CHROMA_TELEMETRY=false
-```
-
-## 💬 Cómo usar el Bot
-
-### Para clientes:
-- `/start` - Comenzar conversación con el bot
-- **Mensajes de texto**: *"¿Tienen camisetas rojas?"* o *"Horarios de atención"*
-- **Reservar citas** 📅: *"Quiero agendar una cita"*, *"Necesito un turno para mañana"*, *"¿Cuándo tienen disponibilidad?"*
-- **Mensajes de voz**: El bot transcribe automáticamente usando Whisper
-- **Hacer pedidos**: *"Quiero 2 camisetas talla M"* (detección automática)
-
-### Flujo de reserva de citas:
-1. **Detección inteligente**: El bot detecta automáticamente intenciones de agendamiento
-2. **Selección de servicio**: Muestra servicios disponibles con precios y duración
-3. **Calendario dinámico**: Próximos 7 días con horarios reales de negocio
-4. **Verificación de disponibilidad**: Slots disponibles en tiempo real
-5. **Confirmación empática**: Mensaje personalizado con detalles completos y recomendaciones
-6. **Notificación automática**: Administrador recibe alerta de nueva cita
-
-### Para administradores:
-- `/producto_agregar` - Agregar nuevo producto al catálogo
-- `/producto_listar` - Ver catálogo completo con paginación
-- `/productos_web` - Abrir interfaz web para gestión masiva
-- `/help_admin` - Ver todos los comandos disponibles
-
-### Ejemplo: Agregar producto
-```
-Administrador: /producto_agregar
-Bot: Envía los datos del producto en este formato:
-
-Administrador:
-Nombre: Camiseta Premium
-Precio: 35.99
-Descripción: Camiseta de algodón 100% orgánico con diseño exclusivo
-Tags: ropa,premium,algodón
-```
-
-## 📁 Estructura del Proyecto
-
-```
-app/
-├── models/              # Modelos SQLAlchemy
-│   ├── business.py                      # Negocios y configuraciones
-│   ├── product.py                       # Productos con variantes
-│   ├── service.py                       # Servicios profesionales
-│   ├── appointment.py                   # ✨ Citas y reservas
-│   ├── business_schedule.py             # ✨ Horarios de negocio
-│   ├── order.py                         # Pedidos de productos
-│   ├── user.py                          # Usuarios y permisos
-│   └── knowledge.py                     # Documentos de conocimiento
-├── services/            # Lógica de negocio
-│   ├── rag_service.py                    # Sistema RAG + ChromaDB (productos, servicios, conocimiento)
-│   ├── telegram_service.py              # Gestión de bots de Telegram
-│   ├── appointment_service.py            # ✨ Gestión completa de citas y disponibilidad
-│   ├── appointment_interaction_handler.py # ✨ Flujo de reservas vía Telegram
-│   ├── audio_service.py                 # Transcripción de audio con Whisper
-│   ├── knowledge_service.py             # Gestión de documentos de conocimiento
-│   ├── customer_analysis_service.py     # Análisis de intención, sentimiento y etapa del embudo
-│   ├── order_service.py                 # Detección y procesamiento de pedidos
-│   ├── business_service.py              # Gestión de negocios y configuraciones
-│   ├── conversation_context_service.py  # Manejo de contexto conversacional
-│   └── user_service.py                  # Gestión de usuarios y permisos
-├── api/endpoints/       # Endpoints REST
-│   ├── telegram_webhook.py              # Webhooks de Telegram
-│   ├── product_management.py            # CRUD de productos
-│   ├── service_management.py            # CRUD de servicios
-│   ├── appointments.py                  # ✨ API completa de citas (CRUD, disponibilidad, estadísticas)
-│   ├── webapp_appointments.py           # ✨ WebApp administrativa para citas
-│   ├── knowledge_documents.py           # CRUD de documentos
-│   ├── business.py                      # Gestión de negocios
-│   ├── orders.py                        # Gestión de pedidos
-│   └── webapp.py                        # Interfaces web (productos, servicios)
-├── schemas/             # Validación Pydantic
-│   ├── product.py                       # Esquemas de productos
-│   ├── service.py                       # Esquemas de servicios
-│   ├── appointment.py                   # ✨ Esquemas de citas (crear, actualizar, disponibilidad, estadísticas)
-│   ├── service_bulk.py                  # Operaciones masivas de servicios
-│   ├── knowledge_document.py            # Esquemas de documentos
-│   └── business.py                      # Esquemas de negocios
-├── static/              # Telegram Web Apps (HTML/CSS/JS)
-└── templates/           # Plantillas Jinja2
-    ├── products/                        # Gestión de productos
-    ├── services/                        # Gestión de servicios
-    ├── appointments/                    # ✨ WebApp de citas (dashboard, calendario, configuración)
-    └── webapp/                          # Web Apps de Telegram
-alembic/                 # Migraciones de base de datos
-chroma_db/              # Vector stores por negocio (business_1/, business_2/, etc.)
-docs/                   # Documentación técnica
-```
-
-## 🚀 Despliegue en Producción
-
-1. **Configurar variables de entorno** (ver sección de variables requeridas)
-2. **Crear bot en @BotFather** de Telegram y obtener token
-3. **Configurar webhook** (recomendado): `USE_WEBHOOKS=true`
-4. **Ejecutar**: `docker-compose up -d --build`
-6. **Configurar webhooks** vía API: `POST /api/v1/telegram/setup-webhooks`
-
-### Endpoints de gestión:
-- **Health check**: `GET /health` (estado general)
-- **API docs**: `GET /docs` (Swagger UI)
-- **Productos**: `POST /api/v1/products/` (crear producto)
-- **Servicios**: `POST /api/v1/services/` (crear servicio)
-- **Citas** 📅: `POST /api/v1/appointments/` (crear cita), `GET /api/v1/appointments/stats/{business_id}` (estadísticas)
-- **Disponibilidad**: `POST /api/v1/appointments/availability` (verificar slots disponibles)
-- **Conocimiento**: `POST /api/v1/knowledge/` (agregar documentos FAQ/políticas)
-- **Telegram webhook**: `POST /telegram/webhook/{business_id}`
-- **Web Apps**: `GET /webapp/services` (interfaz de gestión de servicios)
-- **Dashboard de citas** 📊: `GET /webapp/appointments/dashboard/{business_id}` (panel administrativo)
-- **Calendario de citas** 🗓️: `GET /webapp/appointments/calendar/{business_id}` (vista de calendario)
-
-## 📋 Funcionalidades Principales
-
-### 📅 Sistema Completo de Citas y Reservas (¡NUEVO!)
-- ✅ **Agendamiento vía Telegram**: Detección automática de intenciones de citas con IA
-- ✅ **WebApp administrativa**: Dashboard con calendario interactivo y estadísticas en tiempo real
-- ✅ **Gestión de disponibilidad**: Verificación automática de slots libres con horarios de negocio
-- ✅ **Análisis empático**: Mensajes personalizados según etapa del cliente (conciencia, evaluación, acción)
-- ✅ **Flujo completo**: Selección de servicio → fecha → hora → confirmación automática
-- ✅ **Estadísticas avanzadas**: Total de citas, pendientes, confirmadas, semanales y mensuales
-- ✅ **Validación de conflictos**: Prevención de citas superpuestas y validación de horarios
-- ✅ **Notificaciones**: Alertas automáticas al administrador por nuevas citas
-
-### 🤖 Inteligencia Artificial
-- ✅ **Sistema RAG híbrido**: Productos + servicios + documentos de conocimiento + **disponibilidad de citas**
-- ✅ **Análisis avanzado de clientes**: Detección de intención de citas, sentimiento, etapa del embudo y recomendaciones empáticas
-- ✅ **Transcripción de audio**: Procesamiento de mensajes de voz con Whisper
-- ✅ **Respuestas contextuales**: Memoria conversacional con Redis (24h TTL)
-- ✅ **Optimización inteligente**: Filtrado automático para evitar búsquedas vectoriales innecesarias
-
-### 📱 Multi-canal
-- ✅ **Telegram**: Bot nativo con webhooks o polling
-- ✅ **Chat Web**: Integración del Chat Web propio
-- ✅ **API REST**: Gestión programática completa
-
-### 🛒 Gestión de Negocios
-- ✅ **Catálogo de productos**: CRUD completo con sincronización automática a ChromaDB
-- ✅ **Gestión de servicios**: Sistema completo para negocios de servicios (belleza, consultoría, salud, etc.)
-- ✅ **Horarios de atención**: Configuración de horarios por día de la semana con breaks
-- ✅ **Documentos de conocimiento**: FAQ, políticas, servicios categorizados
-- ✅ **Detección de pedidos**: Análisis automático de intención de compra
-- ✅ **Notificaciones de ventas**: Alertas a administradores por Telegram
-- ✅ **Operaciones masivas**: Gestión bulk de servicios y productos
-
-### 🏢 Multi-tenancy
-- ✅ **Aislamiento por negocio**: Bases de datos vectoriales independientes
-- ✅ **Configuración personalizada**: Tokens, mensajes de bienvenida, notificaciones
-- ✅ **Escalabilidad**: Arquitectura preparada para miles de negocios
-
-### 🔧 Características Técnicas
-- ✅ **Arquitectura async**: FastAPI con alto rendimiento
-- ✅ **Migraciones automáticas**: Alembic para evolución de esquema
-- ✅ **Health checks**: Monitoreo de servicios integrado
-- ✅ **Docker**: Despliegue containerizado con volúmenes persistentes
-- ✅ **Validaciones avanzadas**: Sistema robusto de validación de datos de negocio
-- ✅ **Gestión de contexto**: Servicio dedicado para contexto conversacional
-- ✅ **Aislamiento de datos**: Vector stores y contextos completamente separados por negocio
-
-## 🎯 Casos de Uso
-
-### Para Restaurantes
-- Menú digitalizado con búsquedas inteligentes
-- Procesamiento de pedidos por Telegram/Instagram
-- Información de horarios, ubicación y políticas
-- Notificaciones automáticas de nuevos pedidos
-
-### Para E-commerce
-- Catálogo de productos con variantes y stock
-- Atención al cliente 24/7 con IA
-- Respuesta a consultas de envíos, devoluciones
-- Cross-selling basado en intención del cliente
-
-### Para Servicios Profesionales
-- **Belleza y Estética**: Agenda de servicios (lashista, cejas, masajes) con reservas automáticas vía Telegram
-- **Consultoría**: Gestión de sesiones con calendario inteligente y documentos especializados
-- **Salud**: Citas médicas, terapias con validación de disponibilidad en tiempo real
-- **Educación**: Cursos, horarios con sistema de reservas y material de estudio
-- **Tecnología**: Soporte técnico con agendamiento y documentación de servicios
-
-### Para Servicios de Mantenimiento
-- Agenda de servicios técnicos con confirmación automática
-- Documentos de procedimientos y garantías
-- Reservas inteligentes con análisis de disponibilidad
-- Análisis de sentimiento para escalamiento prioritario
-
-### Casos de Uso Específicos para Citas 📅
-
-#### **Salón de Belleza**
-- Cliente escribe: *"Necesito cita para extensiones de pestañas"*
-- Bot detecta intención → Muestra servicios disponibles → Calendario de próximos 7 días → Confirmación con detalles
-- Dashboard administrativo muestra todas las citas del día/semana
-
-#### **Consultorio Médico**
-- Paciente: *"¿Cuándo pueden atenderme?"*
-- Sistema verifica horarios de atención → Muestra slots disponibles → Reserva con datos del paciente
-- Notificación automática al doctor con nueva cita
-
-#### **Asesoría Legal**
-- Cliente: *"Quiero agendar una consulta"*
-- Análisis empático detecta etapa → Mensaje personalizado → Selección de tipo de consulta → Confirmación
-- Estadísticas de citas por tipo de servicio
+Cada negocio obtiene un asistente virtual que conversa con sus clientes por **chat web** y **ejecuta acciones reales**, no solo responde preguntas: agenda citas verificando la disponibilidad real del equipo, responde sobre servicios/precios/profesionales usando la información del negocio, y notifica al equipo al instante.
 
 ---
 
-**🎉 ¡SISTEMA DE CITAS COMPLETAMENTE OPERATIVO!** 
-El sistema de agendamiento y reservas ha sido **validado al 100%** y está listo para uso en producción. Incluye detección inteligente de intenciones, flujo completo de reservas, WebApp administrativa y análisis empático de clientes.
+## 💇 ¿Qué ofrece a los negocios?
 
-**¿Problemas o dudas?** Revisa la documentación técnica en [`docs/`](docs/) o consulta los health checks en `/health`.
+### Para los clientes del negocio
 
-## 📋 Novedades y Mejoras Recientes
+- **Chat web 24/7** en `/chat/{slug}` — sin instalar nada, desde cualquier dispositivo.
+- **Agendamiento de citas conversacional**: el cliente escribe en lenguaje natural (*"quiero un turno mañana por la tarde"*) y el asistente:
+  1. Detecta la intención de agendamiento.
+  2. Verifica disponibilidad real (empleados, horarios, slots ocupados).
+  3. Ofrece horarios libres y confirma la reserva, que queda registrada en el sistema.
+- **Respuestas informadas** sobre servicios, precios, duración, profesionales, políticas, cuidados post-servicio y horarios (búsqueda semántica sobre la base de conocimiento del negocio).
+- **Catálogo público** en `/{slug}` con los servicios del negocio y su identidad visual, con acceso integrado al chat.
 
-### 🆕 **SISTEMA COMPLETO DE CITAS Y RESERVAS** (¡NUEVA FUNCIONALIDAD PRINCIPAL!)
-- **🎯 Detección inteligente de citas**: IA detecta automáticamente intenciones como *"quiero agendar una cita"*, *"necesito un turno"*
-- **📊 WebApp administrativa**: Dashboard completo con calendario interactivo, estadísticas en tiempo real y gestión visual
-- **🤖 Flujo conversacional completo**: Selección de servicio → calendario dinámico → verificación de disponibilidad → confirmación empática
-- **💡 Análisis empático**: Mensajes personalizados según etapa del cliente (conciencia, evaluación, negociación, acción)
-- **⚡ Validación en tiempo real**: Prevención de conflictos, verificación de horarios de negocio y slots disponibles
-- **📈 Estadísticas avanzadas**: Métricas de citas pendientes, confirmadas, completadas con filtros temporales
-- **🔄 Integración total**: Sistema completamente integrado con RAG, customer analysis y notificaciones
+### Para el equipo del negocio (panel de administración)
 
-### 🆕 Nuevas Funcionalidades Complementarias
-- **Gestión completa de servicios**: Sistema para negocios de servicios con categorías (belleza, salud, consultoría, etc.)
-- **Horarios de atención**: Configuración de horarios por día con breaks y notas especiales
-- **Análisis avanzado de clientes**: Detección de etapa del embudo, personalidad y recomendaciones de respuesta
-- **Validaciones de negocio**: Sistema robusto de validación para productos y servicios
-- **Operaciones masivas**: Gestión bulk de servicios con cambios de estado
-- **Interfaces web mejoradas**: Web Apps para gestión de servicios desde Telegram
+| Módulo | Qué permite |
+|---|---|
+| **Citas** | Confirmar, reprogramar, cancelar; estados: pendiente / confirmada / completada / cancelada / no-show |
+| **Servicios** | Precios, duración, categorías; sincronización automática al buscador del asistente |
+| **Empleados** | Profesionales, servicios que presta cada uno, slots de disponibilidad |
+| **Horarios** | Horario de atención por día de la semana, con breaks |
+| **Base de conocimiento** | Documentos que el asistente usa para responder (FAQs, políticas, recomendaciones) |
+| **Productos e inventario** | Catálogo de productos con variantes y control de stock |
+| **Finanzas** | Registro de gastos por categoría y reportes de flujo de caja |
+| **Branding** | Logo, colores, banner y favicon propios del negocio |
+| **Usuarios** | Acceso con Google; invitaciones con roles (propietario, administrador, empleado) |
+| **Notificaciones** | Push (PWA) al equipo cuando llega una cita nueva |
 
-### 🔧 Mejoras Técnicas
-- **Arquitectura de servicios refactorizada**: Separación clara de responsabilidades
-- **Sistema de contexto conversacional**: Servicio dedicado para manejo de contexto
-- **Validaciones avanzadas**: Utilidades de validación para integridad de datos
-- **Esquemas Pydantic actualizados**: Validación robusta con versiones más recientes
-- **Gestión de usuarios mejorada**: Sistema de permisos y promoción de usuarios
+Extras transversales: **moneda dual CUP/USD**, zonas de entrega para productos, y diseño **mobile-first** en todas las interfaces.
 
-### 📊 Modelos de Datos Expandidos
-- **Citas (Appointments)**: Modelo completo con cliente, servicio, fecha/hora, duración, estado, notas
-- **Horarios de negocio (BusinessSchedule)**: Configuración flexible por día con breaks y horarios especiales
-- **Servicios**: Modelo completo con duración, categorías, tipos y disponibilidad
-- **Documentos de conocimiento**: Sistema mejorado con categorización y prioridades
-- **Análisis de clientes**: Estructuras de datos para análisis de embudo de ventas
+---
 
-### 🎯 **Métricas de Validación del Sistema de Citas**
-- **✅ Tasa de detección de intención**: 100% (4/4 mensajes detectados correctamente)
-- **✅ Flujo de callbacks**: 100% (4/4 callbacks manejados sin errores)
-- **✅ Integración con customer analysis**: Funcional con mensajes empáticos personalizados
-- **✅ Validación de disponibilidad**: Sistema robusto con manejo de conflictos
-- **✅ WebApp administrativo**: Dashboard funcional con calendario interactivo
-- **✅ API completa**: Endpoints CRUD, estadísticas y disponibilidad operativos
-- **✅ Validación final**: Sistema completamente funcional y listo para producción
+## 🤖 Cómo funciona el asistente
 
-### 🚀 Optimizaciones de Rendimiento
-- **ChromaDB actualizado**: Versión 0.5.23 con mejor compatibilidad
-- **LangChain 0.3.26**: Versión más reciente con mejoras de rendimiento
-- **NumPy 2.0**: Soporte para la última versión con optimizaciones
-- **Async optimizations**: Mejor manejo de operaciones asíncronas
+Pipeline conversacional del chat web:
+
+```mermaid
+flowchart LR
+    A[Mensaje del cliente] --> B[IntentAnalyzer<br/>GPT-4o-mini]
+    B --> C[RetrievalStrategy<br/>qué buscar y cuánto]
+    C --> D[(ChromaDB<br/>datos del negocio)]
+    D --> E[GPT-4o-mini<br/>+ OpenAI Tools]
+    E --> F{¿Acción real?}
+    F -->|Sí| G[check_availability<br/>get_available_slots<br/>create_appointment]
+    F -->|No| H[Respuesta]
+    G --> H
+    H --> I[Respuesta en streaming<br/>SSE al cliente]
+```
+
+1. **IntentAnalyzer** ([app/services/intent_analyzer.py](app/services/intent_analyzer.py)): detecta intención y entidades (servicio, empleado, fecha/hora) en ~200 ms.
+2. **RetrievalStrategy** ([app/services/retrieval_strategy.py](app/services/retrieval_strategy.py)): decide qué tipos de documentos recuperar y cuántos, según la intención.
+3. **RAGService** ([app/services/rag_service.py](app/services/rag_service.py)): búsqueda vectorial en ChromaDB sobre servicios, empleados, conocimiento y productos del negocio.
+4. **UnifiedConversationWithTools** ([app/services/unified_conversation_with_tools.py](app/services/unified_conversation_with_tools.py)): orquesta GPT-4o-mini con las herramientas disponibles según el tipo de negocio.
+5. **OpenAI Tools** ([app/services/openai_tools_service.py](app/services/openai_tools_service.py)): el LLM ejecuta acciones deterministas sobre la base de datos:
+   - `check_availability` — verifica un horario específico.
+   - `get_available_slots` — lista horarios libres en un rango de fechas.
+   - `create_appointment` — registra la cita y dispara la notificación al equipo.
+
+El contexto de conversación se mantiene en **Redis** (ver `conversation_context_service.py`), y todo CRUD de servicios/productos/conocimiento se sincroniza automáticamente a ChromaDB para que el asistente siempre responda con datos actualizados.
+
+### Multi-tenancy
+
+Cada negocio tiene datos completamente aislados:
+
+- Colecciones ChromaDB propias: `chroma_db/business_{id}/` (`services_{id}`, `products_{id}`, `employees_{id}`, `knowledge_{id}`).
+- Su propio equipo, agenda, catálogo, branding y contexto de conversaciones.
+- Tipos de negocio soportados: **servicios** (citas), **productos** (órdenes), **mixto**.
+
+---
+
+## 🛠️ Stack técnico
+
+| Capa | Tecnología |
+|---|---|
+| Backend | FastAPI 0.115 (async) · Python 3.11 · Uvicorn |
+| Base de datos | PostgreSQL 15 · SQLAlchemy 2.0 · Alembic 1.14 |
+| Caché / contexto | Redis 7 |
+| Vector DB | ChromaDB 0.5 (colecciones aisladas por negocio) |
+| IA | OpenAI GPT-4o-mini (chat) · Whisper (audio) · text-embedding-3-small · LangChain 0.3 |
+| Frontend | Jinja2 + vanilla JS (sin frameworks) · CSS mobile-first · PWA con Web Push |
+| Validación | Pydantic 2.10 |
+| Auth | Google OAuth + JWT + invitaciones por rol |
+| Deploy | Docker Compose (app + postgres + redis) tras Nginx |
+
+---
+
+## ⚡ Instalación rápida
+
+```bash
+git clone <repo>
+cp .env.example .env   # completar las variables (ver abajo)
+docker compose up --build
+```
+
+- API: http://localhost:8000
+- Documentación interactiva (Swagger): http://localhost:8000/docs
+- Health check: http://localhost:8000/health
+
+### Variables de entorno principales
+
+```bash
+# OpenAI (requerido)
+OPENAI_API_KEY=sk-...
+
+# Base de datos y caché
+DATABASE_URL=postgresql://postgres:password@db:5432/telegram_saas
+REDIS_HOST=redis
+REDIS_PORT=6379
+# REDIS_PASSWORD=            # opcional
+
+# Autenticación (requerido)
+JWT_SECRET_KEY=...           # generar: openssl rand -hex 32
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+GOOGLE_REDIRECT_URI=http://localhost:8000/api/v1/auth/callback/google
+
+# Notificaciones push PWA (requerido para notificaciones)
+VAPID_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"  # \n literales
+VAPID_PUBLIC_KEY=...
+VAPID_CLAIMS_EMAIL=info@lab406.com
+
+# Bootstrap del primer admin de plataforma (activar solo en el setup inicial)
+ALLOW_BOOTSTRAP=false
+BOOTSTRAP_SECRET_KEY=...
+
+# Audio (Whisper)
+MAX_AUDIO_DURATION_SECONDS=120
+MAX_AUDIO_FILE_SIZE_MB=25
+```
+
+> Las variables `USE_WEBHOOKS`, `WEBHOOK_BASE_URL` y `WEBHOOK_SECRET_TOKEN` pertenecen al canal deprecado de Telegram y no son necesarias.
+
+---
+
+## 🚀 Despliegue
+
+`docker-compose.yml` define tres servicios: **app** (FastAPI, expuesta solo en `127.0.0.1:8000` detrás de Nginx), **db** (PostgreSQL 15) y **redis** (Redis 7). Volúmenes persistentes: `postgres_data`, `redis_data`, `./chroma_db` y `./uploads`.
+
+Comandos del [Makefile](Makefile):
+
+```bash
+make deploy     # git pull + build + migraciones + logs
+make rebuild    # rebuild completo
+make restart    # aplicar cambios de .env
+make migrate    # alembic upgrade head
+make logs       # logs de la app en vivo
+make shell      # shell dentro del contenedor
+```
+
+Las migraciones de base de datos viven en `alembic/versions/` y se ejecutan con `alembic upgrade head` durante el deploy. Configuración de Nginx de referencia en `nginx/`.
+
+---
+
+## 📊 Estado del proyecto
+
+### ✅ Funcional (en producción)
+
+- Agendamiento de citas end-to-end vía chat (intención → disponibilidad real → reserva en BD → notificación).
+- Chat web en `/chat/{slug}` con respuestas en streaming.
+- Panel de administración completo: citas, servicios, empleados, horarios, conocimiento, productos, inventario, gastos, cashflow, branding, usuarios.
+- RAG multi-tenant con ChromaDB y sincronización automática del catálogo.
+- Autenticación con Google + invitaciones con roles.
+- Notificaciones Web Push (PWA) al equipo.
+- Catálogo público `/{slug}` con identidad visual del negocio.
+- Moneda dual CUP/USD.
+
+### 🟡 Parcial (infraestructura lista, falta afinar)
+
+- **Pedidos de productos por chat**: las tools `search_products` y `create_order` existen, pero falta el descuento automático de stock y la notificación al negocio al crear el pedido.
+- **Intents de productos** en el analizador de intención.
+- **Prompts por tipo de negocio**: hoy el prompt del asistente está orientado a belleza/servicios.
+
+### ❌ No implementado
+
+- Mensajes de voz en el chat web (la transcripción con Whisper existe, pero solo integrada en el flujo legacy).
+- SEO / Open Graph del catálogo público.
+
+### ⚠️ Deprecado
+
+- **Bot de Telegram**: el código permanece en el repositorio (`app/services/telegram_*`, endpoints `telegram_*`) pero **no recibe mantenimiento**; solo se conserva el fallback de notificaciones a managers. Las nuevas funcionalidades se implementan exclusivamente sobre el chat web.
+
+---
+
+## 📁 Estructura del proyecto
+
+```
+app/
+├── api/
+│   ├── endpoints/        # Controladores REST + rutas del webapp (thin controllers)
+│   └── dependencies/     # Autenticación e inyección de dependencias
+├── core/                 # OAuth (Google)
+├── models/               # Modelos SQLAlchemy (Business, Appointment, Employee, Product, ...)
+├── schemas/              # Validación Pydantic
+├── services/             # TODA la lógica de negocio
+├── static/               # CSS/JS (mobile-first)
+├── templates/            # Jinja2: panel admin, chat web, catálogo público
+├── config.py             # Configuración por variables de entorno
+├── database.py           # Sesión SQLAlchemy (get_database)
+└── main.py               # App FastAPI y registro de routers
+alembic/versions/         # Migraciones de base de datos
+chroma_db/business_<id>/  # Colecciones vectoriales aisladas por negocio
+uploads/                  # Logos, avatares y assets subidos
+docs/                     # Documentación técnica y ejecutiva
+nginx/                    # Configuración de reverse proxy
+scripts/                  # Utilidades operativas y de seguridad
+test/                     # Tests y pruebas de concepto
+```
+
+Convenciones clave: los endpoints son controladores delgados (toda la lógica vive en `app/services/`), todas las rutas API van bajo `/api/v1`, y cualquier cambio en servicios/productos/conocimiento debe sincronizarse a ChromaDB a través de la capa de servicios.
+
+---
+
+## 📚 Documentación
+
+- [docs/](docs/README.md) — índice completo: arquitectura, despliegue, guías, migraciones y seguridad.
+- [docs/executive/](docs/executive/README.md) — visión de producto, estrategia y estado del proyecto (documentos datados).
+- [docs/architecture/](docs/architecture/) — decisiones técnicas y sistema RAG.
+- [docs/deployment/](docs/deployment/) — operación y despliegue.
