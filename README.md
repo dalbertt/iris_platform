@@ -1,11 +1,11 @@
-# Telegram SaaS Platform
+# Iris Platform
 
-Plataforma SaaS avanzada para crear chatbots inteligentes multi-canal con IA que automatiza ventas, gestión de productos y servicios, **sistema completo de citas y reservas**, y atención al cliente para múltiples negocios.
+Plataforma para crear chatbots inteligentes multi-canal con IA que automatiza ventas, gestión de productos y servicios, **sistema completo de citas y reservas**, y atención al cliente para múltiples negocios.
 
 ## 🚀 ¿Qué hace?
 
 - **Chatbots inteligentes multi-canal**: Telegram y chat web con IA conversacional
-- **Sistema completo de citas y reservas** 📅: Agendamiento automático vía Telegram con análisis empático de clientes
+- **Sistema completo de citas y reservas** 📅: Agendamiento automático vía Telegram y chat web con análisis empático de clientes
 - **WebApp administrativa para citas**: Dashboard con calendario interactivo, estadísticas en tiempo real y gestión de horarios
 - **Sistema RAG híbrido**: Respuestas basadas en productos + servicios + documentos de conocimiento + **disponibilidad de citas**
 - **Procesamiento de audio**: Transcripción de mensajes de voz con Whisper de OpenAI
@@ -77,7 +77,6 @@ CHROMA_TELEMETRY=false
 ## 💬 Cómo usar el Bot
 
 ### Para clientes:
-- `/start` - Comenzar conversación con el bot
 - **Mensajes de texto**: *"¿Tienen camisetas rojas?"* o *"Horarios de atención"*
 - **Reservar citas** 📅: *"Quiero agendar una cita"*, *"Necesito un turno para mañana"*, *"¿Cuándo tienen disponibilidad?"*
 - **Mensajes de voz**: El bot transcribe automáticamente usando Whisper
@@ -91,23 +90,11 @@ CHROMA_TELEMETRY=false
 5. **Confirmación empática**: Mensaje personalizado con detalles completos y recomendaciones
 6. **Notificación automática**: Administrador recibe alerta de nueva cita
 
-### Para administradores:
+### Para administradores [DEPRECADO - Gestión en WebApp (ver abajo)]:
 - `/producto_agregar` - Agregar nuevo producto al catálogo
 - `/producto_listar` - Ver catálogo completo con paginación
 - `/productos_web` - Abrir interfaz web para gestión masiva
 - `/help_admin` - Ver todos los comandos disponibles
-
-### Ejemplo: Agregar producto
-```
-Administrador: /producto_agregar
-Bot: Envía los datos del producto en este formato:
-
-Administrador:
-Nombre: Camiseta Premium
-Precio: 35.99
-Descripción: Camiseta de algodón 100% orgánico con diseño exclusivo
-Tags: ropa,premium,algodón
-```
 
 ## 📁 Estructura del Proyecto
 
