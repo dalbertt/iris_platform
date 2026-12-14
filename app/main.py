@@ -22,7 +22,7 @@ from app.api.endpoints import (
     knowledge_documents, appointments, webapp_appointments, webapp_employees, webapp_knowledge, auth, admin,
     employees, employee_services, employee_slots, metadata, webapp_chat, platform_service_categories,
     delivery_zones, catalog, notifications, customer_notifications, platform_admin, inventory, expenses,
-    cashflow
+    cashflow, whatsapp_webhook
 )
 from app.services.telegram_bot_manager import TelegramBotManager
 from app.services.telegram_service import start_all_bots
@@ -75,6 +75,7 @@ app.include_router(rag_testing.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
 app.include_router(telegram_bot.router, prefix="/api/v1")
 app.include_router(telegram_webhook.router, prefix="/api/v1")
+app.include_router(whatsapp_webhook.router, prefix="/api/v1", tags=["whatsapp"])
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(webapp.router, tags=["webapp"])
 app.include_router(webapp_chat.router, tags=["webapp_chat"])  # 🆕 Chat WebApp
