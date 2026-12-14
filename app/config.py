@@ -26,6 +26,13 @@ class Settings:
     ALLOW_BOOTSTRAP: bool = os.getenv("ALLOW_BOOTSTRAP", "false").lower() == "true"
     BOOTSTRAP_SECRET_KEY: str = os.getenv("BOOTSTRAP_SECRET_KEY", "")
 
+    # WhatsApp Cloud API (Meta)
+    WHATSAPP_VERIFY_TOKEN: str = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
+    WHATSAPP_ACCESS_TOKEN: str = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
+    WHATSAPP_PHONE_NUMBER_ID: str = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
+    WHATSAPP_APP_SECRET: str = os.getenv("WHATSAPP_APP_SECRET", "")
+    WHATSAPP_API_VERSION: str = os.getenv("WHATSAPP_API_VERSION", "v21.0")
+
     # VAPID Keys for Web Push (PWA notifications)
     # Store in .env with \n literals (not real newlines). This class converts them automatically.
     VAPID_PRIVATE_KEY: str = os.getenv("VAPID_PRIVATE_KEY", "").replace('\\n', '\n')
