@@ -8,8 +8,11 @@ RUN apt-get update && apt-get install -y \
     postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
-# Instalar Poetry
-RUN pip install poetry
+# Instalar Poetry en un venv aislado con version fija, para que sus dependencias
+# no choquen con las de la aplicacion (poetry.lock) al instalar en el Python del sistema
+RUN python -m venv /opt/poetry-venv \
+    && /opt/poetry-venv/bin/pip install poetry==2.5.3 \
+    && ln -s /opt/poetry-venv/bin/poetry /usr/local/bin/poetry
 
 # Configurar Poetry para no crear entorno virtual (ya estamos en Docker)
 RUN poetry config virtualenvs.create false
