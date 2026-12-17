@@ -247,8 +247,8 @@ chroma_db/business_<id>/  # Colecciones vectoriales aisladas por negocio
 uploads/                  # Logos, avatares y assets subidos
 docs/                     # Documentación técnica, specs y despliegue
 nginx/                    # Configuración de reverse proxy
-scripts/                  # Seed de demo y utilidades operativas
-test/                     # Tests y pruebas de concepto
+scripts/                  # Seed de demo, utilidades operativas y chequeos manuales
+test/                     # Tests pytest: unitarios y de reglas de reserva contra PostgreSQL
 ```
 
 Convenciones clave: los endpoints son controladores delgados (toda la lógica vive en `app/services/`), todas las rutas API van bajo `/api/v1`, y cualquier cambio en servicios/productos/conocimiento debe sincronizarse a ChromaDB a través de la capa de servicios.
