@@ -5,7 +5,7 @@
 1. **No code changes without approval**: Before implementing any code change, present the plan (what files change, what the changes are, why). Wait for explicit confirmation before modifying the codebase.
 2. **Pattern-first development**: Before implementing anything new, search and analyze existing implementations of technically similar features in the codebase. Follow the same structure, naming conventions, and patterns. Do not invent new patterns when one already exists.
 3. **English codebase**: Variable names, function names, comments, and user-facing strings are in English. Follow this convention.
-4. **Documentation convention**: Before creating any new document inside `docs/`, read the README of the corresponding subdirectory (e.g. `docs/specs/README.md`, `docs/executive/README.md`) to follow naming conventions, format, and update the index.
+4. **Documentation convention**: Before creating any new document inside `docs/`, read the README of the corresponding subdirectory (e.g. `docs/specs/README.md`) to follow naming conventions, format, and update the index.
 
 ## Project Overview
 
@@ -104,6 +104,6 @@ Conversation context stored with 24h TTL. Key pattern: `conversation_context:{ch
 
 ## Strategic Context
 
-See `docs/executive/Plan_Estrategico_2026.md` for product vision, user flows, and development roadmap. Key point: the target market is now Uruguay (previously Cuba, where businesses were blocked from WhatsApp Business API), so WhatsApp Cloud API is a viable channel. WhatsApp support is in development (webhook at `/api/v1/whatsapp/webhook`, service in `app/services/whatsapp_service.py`); phase 1 is an echo bot. The assistant's value is executing real actions (booking, ordering), not just answering questions.
+Product vision, roadmap, pricing and customer material live in a private repository, not in this one. Key point: the target market is Uruguay. The platform started in Cuba, where businesses were blocked from the WhatsApp Business API, which is why the web chat was built as the primary channel; in Uruguay the WhatsApp Cloud API is a viable channel. WhatsApp support is in development (webhook at `/api/v1/whatsapp/webhook`, service in `app/services/whatsapp_service.py`); phase 1 is an echo bot. The assistant's value is executing real actions (booking, ordering), not just answering questions.
 
-For current project status and business decisions, refer to the latest date-stamped document in `docs/executive/` (see `docs/executive/README.md`).
+Never commit customer data, real business names, pricing or proposals to this public repository.
