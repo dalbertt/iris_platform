@@ -61,6 +61,16 @@ black = "^24.10.0"                             # Actualizado de 23.11.0
 isort = "^5.13.2"                             # Actualizado de 5.12.0
 flake8 = "^7.1.1"                             # Actualizado de 6.1.0
 
+[tool.pytest.ini_options]
+testpaths = ["test"]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"
+markers = [
+    "db: needs a PostgreSQL database with migrations applied (DATABASE_URL)",
+    "integration: calls OpenAI or other external services; excluded in CI",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
