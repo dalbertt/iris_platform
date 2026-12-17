@@ -155,8 +155,6 @@ services:
 - ❌ Menos "batteries included" que Django
 - ❌ Requiere configuración manual de ORM/migraciones
 
-**Referencia:** Ver `docs/architecture/ANALISIS_PLATAFORMAS_IA.md`
-
 ---
 
 ### 2. ¿Por qué ChromaDB?
@@ -1774,8 +1772,6 @@ def get_appointment_stats(db: Session, business_id: int) -> dict:
         "avg_per_day": round(this_month / 30, 1)
     }
 ```
-
-**Referencia:** Ver `docs/development/CONTEXTO_DESARROLLO.md` y `docs/development/phase5_progress.md` para detalles de implementación Fase 5.
 
 ---
 

@@ -219,7 +219,6 @@ Convenciones clave: los endpoints son controladores delgados (toda la lógica vi
 
 ## 📚 Documentación
 
-- [docs/](docs/README.md) — índice completo: arquitectura, despliegue, guías, migraciones y seguridad.
-- [docs/executive/](docs/executive/README.md) — visión de producto, estrategia y estado del proyecto (documentos datados).
+- [docs/](docs/README.md) — índice completo: arquitectura, specs, decisiones de desarrollo, despliegue y guías.
 - [docs/architecture/](docs/architecture/) — decisiones técnicas y sistema RAG.
 - [docs/deployment/](docs/deployment/) — operación y despliegue.
