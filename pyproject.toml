@@ -3,6 +3,7 @@ name = "telegram-saas-platform"
 version = "0.1.0"
 description = "Plataforma SaaS para Telegram con RAG"
 authors = ["Daniel Tamayo <danielalbertotamayo@gmail.com>"]
+license = "Proprietary"
 
 [tool.poetry.dependencies]
 python = "^3.11"
