@@ -10,7 +10,7 @@
     4. Opcionalmente sincronizar ChromaDB y archivos uploads
     
 .PARAMETER VpsHost
-    Dirección IP o dominio del VPS (default: <VPS_IP>)
+    Dirección IP o dominio del VPS. Si se omite, se usa la variable de entorno IRIS_VPS_HOST
     
 .PARAMETER VpsUser
     Usuario SSH del VPS (default: root)
@@ -25,7 +25,7 @@
     Si se debe mantener el archivo dump localmente después de restaurar (default: $false)
     
 .EXAMPLE
-    .\sync_production_db.ps1
+    .\sync_production_db.ps1 -VpsHost mi-vps.example.com
     Sincroniza solo la base de datos PostgreSQL
     
 .EXAMPLE
@@ -38,7 +38,7 @@
 #>
 
 param(
-    [string]$VpsHost = "<VPS_IP>",
+    [string]$VpsHost = $env:IRIS_VPS_HOST,
     [string]$VpsUser = "root",
     [switch]$IncludeChromaDB = $false,
     [switch]$IncludeUploads = $false,
@@ -47,6 +47,11 @@ param(
 
 # Configuración
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($VpsHost)) {
+    Write-Error "Falta el host del VPS: usa -VpsHost <ip-o-dominio> o define IRIS_VPS_HOST"
+    exit 1
+}
 $DumpFileName = "production_dump.sql.gz"
 $VpsContainerName = "telegram_saas_platform-db-1"
 $LocalContainerName = "telegram_saas_platform-db-1"
