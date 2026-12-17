@@ -125,6 +125,19 @@ async def require_webapp_auth(
     return await get_current_user(request, db, require_auth=True)
 
 
+async def require_platform_admin(
+    current_user: BusinessUser = Depends(require_webapp_auth)
+) -> BusinessUser:
+    """Dependency for platform-level API endpoints: 401 if not authenticated, 403 if not a platform admin"""
+    if not current_user.is_platform_admin():
+        _logger.warning(f"Platform admin endpoint denied to user {current_user.id}")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform admin only"
+        )
+    return current_user
+
+
 
 class BusinessAccessDep:
     """
