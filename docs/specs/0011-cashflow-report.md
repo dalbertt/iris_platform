@@ -10,7 +10,7 @@ El reporte es de **solo lectura**. No hay asientos, no hay doble entrada.
 
 Los ingresos de productos **no** se toman de la tabla `Order`. Razones:
 
-1. **Cliente piloto (caso real actual)** registra ventas como movimientos OUTGOING manuales — no usa el asistente para crear órdenes. Su tabla `orders` estará vacía.
+1. **El negocio piloto (caso real actual)** registra ventas como movimientos OUTGOING manuales — no usa el asistente para crear órdenes. Su tabla `orders` estará vacía.
 2. **Coherencia futura**: cuando el asistente cree órdenes, ese flujo también deberá crear un movimiento OUTGOING en inventario. Si se tomara el ingreso de `orders`, habría que excluirlo cuando hay movimiento asociado — complejidad innecesaria.
 3. **Simetría del modelo**: `StockMoveLine` ya tiene `unit_cost` (para INCOMING — costo de compra). Se añade `unit_price` (para OUTGOING — precio de venta). El modelo queda simétrico y autosuficiente.
 

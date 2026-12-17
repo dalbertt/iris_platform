@@ -10,11 +10,11 @@ Para tener un reporte básico de flujo de caja se necesitan dos piezas de infrae
 
 2. **Modelo `Expense`**: hoy no existe ninguna forma de registrar gastos operativos (renta, electricidad, sueldos, insumos). Sin esta pieza el reporte de flujo de caja solo muestra ingresos.
 
-**Decisión de diseño — categorías dinámicas**: Las categorías de gastos son etiquetas libres creadas por cada negocio (`ExpenseCategory` como tabla, no Enum). Esto permite que Cliente piloto use "Materia prima", "Publicidad IG", "Renta local" sin que el sistema les diga cómo nombrar sus categorías. El impacto en el esquema es mínimo: una tabla de lookup con dos columnas.
+**Decisión de diseño — categorías dinámicas**: Las categorías de gastos son etiquetas libres creadas por cada negocio (`ExpenseCategory` como tabla, no Enum). Esto permite que el negocio piloto use "Materia prima", "Publicidad IG", "Renta local" sin que el sistema les diga cómo nombrar sus categorías. El impacto en el esquema es mínimo: una tabla de lookup con dos columnas.
 
-**Fase A (descuento automático de stock en `create_order`) queda fuera de este spec** — no hay clientes activos vendiendo productos vía asistente y Cliente piloto comenzará por el módulo de gestión manual.
+**Fase A (descuento automático de stock en `create_order`) queda fuera de este spec** — no hay clientes activos vendiendo productos vía asistente y el negocio piloto comenzará por el módulo de gestión manual.
 
-**Referencia**: [Inventario y Contabilidad — Estado y pendientes](../executive/2026-05-06-inventario-contabilidad-pendientes.md) — Fase B.
+**Referencia**: Fase B del análisis interno de inventario y contabilidad.
 
 ---
 
