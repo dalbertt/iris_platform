@@ -260,3 +260,9 @@ Convenciones clave: los endpoints son controladores delgados (toda la lógica vi
 - [docs/](docs/README.md) — índice completo: arquitectura, specs, decisiones de desarrollo, despliegue y guías.
 - [docs/architecture/](docs/architecture/) — decisiones técnicas y sistema RAG.
 - [docs/deployment/](docs/deployment/) — operación y despliegue.
+
+---
+
+## ⚖️ Licencia
+
+Código publicado para lectura y evaluación; todos los derechos reservados. No se concede permiso para usarlo, copiarlo, modificarlo ni desplegarlo sin autorización escrita. Ver [LICENSE](LICENSE).
