@@ -1,5 +1,23 @@
 # Iris Platform
 
+[English](README.en.md) · **Español**
+
+[![CI](https://github.com/dalbertt/iris_platform/actions/workflows/ci.yml/badge.svg)](https://github.com/dalbertt/iris_platform/actions/workflows/ci.yml)
+
+> **EN:** A multi-tenant SaaS that gives each service business an AI assistant that takes real actions: it checks live availability, books the appointment and notifies the team, instead of only answering questions.
+>
+> **ES:** Plataforma SaaS multi-tenant que da a cada negocio de servicios un asistente de IA que ejecuta acciones reales: verifica disponibilidad, agenda la cita y notifica al equipo, en lugar de solo responder preguntas.
+
+**Stack:** FastAPI · PostgreSQL · Redis · ChromaDB · OpenAI GPT-4o-mini con tool calling · SSE · Docker Compose
+
+**Demo:** [iris.lab406.com/demo](https://iris.lab406.com/demo) (negocio ficticio, con el chat en [/chat/demo](https://iris.lab406.com/chat/demo)) · [Probar en local en 5 minutos](#-probar-en-5-minutos)
+
+<!-- Capturas: descomentar cuando existan los archivos en docs/img/ (ver docs/img/README.md)
+| Chat agendando una cita | Catálogo público | Panel de administración |
+|---|---|---|
+| ![Chat agendando una cita](docs/img/chat-booking.gif) | ![Catálogo público](docs/img/catalog.png) | ![Panel de administración](docs/img/admin-dashboard.png) |
+-->
+
 Plataforma SaaS multi-tenant de **asistentes de IA conversacionales para negocios del sector belleza** (salones, lashistas, cejas, tratamientos faciales, barberías, etc.).
 
 Cada negocio obtiene un asistente virtual que conversa con sus clientes por **chat web** y **ejecuta acciones reales**, no solo responde preguntas: agenda citas verificando la disponibilidad real del equipo, responde sobre servicios/precios/profesionales usando la información del negocio, y notifica al equipo al instante.
@@ -33,7 +51,7 @@ Cada negocio obtiene un asistente virtual que conversa con sus clientes por **ch
 | **Usuarios** | Acceso con Google; invitaciones con roles (propietario, administrador, empleado) |
 | **Notificaciones** | Push (PWA) al equipo cuando llega una cita nueva |
 
-Extras transversales: **moneda dual CUP/USD**, zonas de entrega para productos, y diseño **mobile-first** en todas las interfaces.
+Extras transversales: **precios en moneda dual** (p. ej. CUP/USD), zonas de entrega para productos, y diseño **mobile-first** en todas las interfaces.
 
 ---
 
@@ -43,15 +61,13 @@ Pipeline conversacional del chat web:
 
 ```mermaid
 flowchart LR
-    A[Mensaje del cliente] --> B[IntentAnalyzer<br/>GPT-4o-mini]
-    B --> C[RetrievalStrategy<br/>qué buscar y cuánto]
-    C --> D[(ChromaDB<br/>datos del negocio)]
-    D --> E[GPT-4o-mini<br/>+ OpenAI Tools]
-    E --> F{¿Acción real?}
-    F -->|Sí| G[check_availability<br/>get_available_slots<br/>create_appointment]
-    F -->|No| H[Respuesta]
-    G --> H
-    H --> I[Respuesta en streaming<br/>SSE al cliente]
+    U([Cliente en el chat web]) -->|mensaje| IA[IntentAnalyzer<br/>GPT-4o-mini]
+    IA --> RS[RetrievalStrategy<br/>tipos de documento y k]
+    RS --> V[(ChromaDB<br/>colecciones del negocio)]
+    V --> LLM[GPT-4o-mini<br/>con tool calling]
+    LLM <-->|check_availability<br/>get_available_slots<br/>create_appointment| DB[(PostgreSQL)]
+    LLM -->|respuesta y progreso por SSE| U
+    R[(Redis<br/>contexto 24 h)] <-.-> LLM
 ```
 
 1. **IntentAnalyzer** ([app/services/intent_analyzer.py](app/services/intent_analyzer.py)): detecta intención y entidades (servicio, empleado, fecha/hora) en ~200 ms.
@@ -75,6 +91,19 @@ Cada negocio tiene datos completamente aislados:
 
 ---
 
+## ⚖️ Decisiones y compromisos
+
+- **Colecciones vectoriales aisladas por negocio** (`chroma_db/business_{id}/`) en lugar de un índice compartido con filtro por tenant: un error de filtrado no puede mezclar datos de dos negocios, y borrar o reindexar un negocio no toca a los demás. El coste es más directorios y más carga al arrancar con muchos negocios.
+- **Análisis de intención antes de recuperar contexto**: una llamada corta a GPT-4o-mini decide qué tipos de documento buscar y cuántos. Se envía menos contexto al modelo y las instrucciones son específicas de cada intención; con un prompt genérico, el modelo tendía a responder con texto en vez de usar una herramienta ([spec 0014](docs/specs/0014-intent-driven-prompt-routing.md)).
+- **Las acciones van por herramientas deterministas, no por texto libre**: el LLM decide *cuándo* reservar, pero la disponibilidad y la cita las valida y escribe el código contra PostgreSQL. Una alucinación no puede crear una cita en un horario ocupado.
+- **Streaming por SSE**: con varias llamadas a herramientas, una respuesta puede tardar de 5 a 15 s. El chat muestra el progreso ("consultando disponibilidad…") en lugar de un indicador estático ([spec 0013](docs/specs/0013-sse-streaming-chat.md)). Se eligió SSE sobre WebSockets porque el flujo es unidireccional y funciona con un `POST` normal detrás de nginx.
+- **Chat web propio en lugar de WhatsApp**: el proyecto empezó en Cuba, donde los negocios no podían usar la API de WhatsApp Business. Con el mercado ahora en Uruguay, la integración con WhatsApp Cloud API está en desarrollo, reutilizando el mismo pipeline.
+- **Telegram, deprecado**: fue el primer canal, pero los clientes finales no lo adoptaron. El código sigue en el repo sin mantenimiento; todo lo nuevo va al chat web.
+- **Jinja2 y JavaScript sin frameworks**: un solo desarrollador, páginas renderizadas en el servidor y PWAs livianas, sin paso de build. El coste es más trabajo manual en la UI.
+- **Pendiente, por prioridad de negocio**: el descuento automático de stock en pedidos por chat, los prompts por tipo de negocio (hoy orientados a belleza) y la voz en el chat web. Los clientes actuales reservan citas, así que se priorizó esa ruta.
+
+---
+
 ## 🛠️ Stack técnico
 
 | Capa | Tecnología |
@@ -91,17 +120,26 @@ Cada negocio tiene datos completamente aislados:
 
 ---
 
-## ⚡ Instalación rápida
+## ⚡ Probar en 5 minutos
+
+Solo necesitas Docker y una clave de OpenAI.
 
 ```bash
-git clone <repo>
-cp .env.example .env   # completar las variables (ver abajo)
-docker compose up --build
+git clone https://github.com/dalbertt/iris_platform.git
+cd iris_platform
+cp .env.example .env            # completar OPENAI_API_KEY; el resto ya funciona en local
+docker compose up -d --build
+docker compose exec app alembic upgrade head
+docker compose exec app python scripts/seed_demo_business.py
 ```
 
-- API: http://localhost:8000
-- Documentación interactiva (Swagger): http://localhost:8000/docs
-- Health check: http://localhost:8000/health
+El último comando crea **Estudio Aurora (demo)**, un negocio ficticio con 4 servicios, 2 profesionales, horarios y documentos de conocimiento, y genera sus colecciones en ChromaDB.
+
+- Chat: http://localhost:8000/chat/demo. Prueba con *"¿Qué servicios tienen?"* y luego *"Quiero extensión de pestañas el martes, ¿qué horarios hay?"*. Si das un nombre y un teléfono, la cita queda registrada.
+- Catálogo público: http://localhost:8000/demo
+- API interactiva (Swagger): http://localhost:8000/docs
+
+El panel de administración usa login con Google: configura `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` y crea el primer admin con la [guía de bootstrap](docs/guides/BOOTSTRAP_PLATFORM_ADMIN_GUIDE.md).
 
 ### Variables de entorno principales
 
@@ -110,7 +148,7 @@ docker compose up --build
 OPENAI_API_KEY=sk-...
 
 # Base de datos y caché
-DATABASE_URL=postgresql://postgres:password@db:5432/telegram_saas
+DATABASE_URL=postgresql://postgres:postgres@db:5432/iris
 REDIS_HOST=redis
 REDIS_PORT=6379
 # REDIS_PASSWORD=            # opcional
@@ -169,7 +207,7 @@ Las migraciones de base de datos viven en `alembic/versions/` y se ejecutan con 
 - Autenticación con Google + invitaciones con roles.
 - Notificaciones Web Push (PWA) al equipo.
 - Catálogo público `/{slug}` con identidad visual del negocio.
-- Moneda dual CUP/USD.
+- Precios en moneda dual (p. ej. CUP/USD).
 
 ### 🟡 Parcial (infraestructura lista, falta afinar)
 
@@ -207,9 +245,9 @@ app/
 alembic/versions/         # Migraciones de base de datos
 chroma_db/business_<id>/  # Colecciones vectoriales aisladas por negocio
 uploads/                  # Logos, avatares y assets subidos
-docs/                     # Documentación técnica y ejecutiva
+docs/                     # Documentación técnica, specs y despliegue
 nginx/                    # Configuración de reverse proxy
-scripts/                  # Utilidades operativas y de seguridad
+scripts/                  # Seed de demo y utilidades operativas
 test/                     # Tests y pruebas de concepto
 ```
 

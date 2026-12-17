@@ -36,6 +36,9 @@ COPY alembic/ ./alembic/
 # Crear directorio alembic si no existe
 RUN mkdir -p alembic/versions
 
+# Copiar scripts operativos (seed de demo, resync de ChromaDB)
+COPY scripts/ ./scripts/
+
 # Exponer puerto
 EXPOSE 8000
 

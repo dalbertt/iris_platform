@@ -1,5 +1,7 @@
 # 0014 — Prompt Routing por Intención
 
+**Estado:** Completado — 17 de mayo de 2026
+
 ## Contexto
 
 El pipeline de conversación (`unified_conversation_with_tools.py`) construye el system prompt en bloques fijos por `BusinessType` (`SERVICE`, `PRODUCTS`, `MIXED`). El resultado es que el LLM siempre recibe:
