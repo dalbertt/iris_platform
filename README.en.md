@@ -88,3 +88,7 @@ The admin panel signs in with Google: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_
 
 - [Spanish README](README.md): full feature list, stack details, environment variables and deployment.
 - [Documentation index](docs/README.md): architecture, numbered feature specs, design notes and the [production deployment guide](docs/deployment/PRODUCTION_DEPLOYMENT.md).
+
+## License
+
+The source is published for reading and evaluation only; all rights reserved. No permission is granted to use, copy, modify or deploy it without written consent. See [LICENSE](LICENSE).
