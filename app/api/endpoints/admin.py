@@ -11,7 +11,7 @@ from app.services.business_user_service import BusinessUserService
 from app.services.invitation_service import InvitationService
 from app.models.business_user import BusinessRole, BusinessUser
 from app.models.business import Business
-from app.api.dependencies.auth import get_current_user
+from app.api.dependencies.auth import require_platform_admin
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -60,13 +60,12 @@ async def assign_user_as_owner(
     request: Request,
     assign_request: AssignOwnerRequest,
     db: Session = Depends(get_database),
-    current_user: BusinessUser = Depends(get_current_user)
+    current_user: BusinessUser = Depends(require_platform_admin)
 ):
     """
     ENDPOINT ADMINISTRATIVO: Asigna un usuario como OWNER de un negocio
     
-    Este endpoint es para uso administrativo rápido durante las primeras semanas/meses.
-    Permite asignar cualquier usuario autenticado como OWNER de cualquier negocio.
+    Solo platform admins. Permite asignar un usuario registrado como OWNER de cualquier negocio.
     
     Body:
         - user_email: Email del usuario a asignar (debe estar registrado con OAuth)
@@ -132,10 +131,11 @@ async def assign_user_as_owner(
 @router.post("/create-invite", response_model=CreateInviteResponse)
 async def create_invitation_link(
     invite_request: CreateInviteRequest,
-    db: Session = Depends(get_database)
+    db: Session = Depends(get_database),
+    current_user: BusinessUser = Depends(require_platform_admin)
 ):
     """
-    ENDPOINT ADMINISTRATIVO: Crear enlace de invitación SIN autenticación
+    ENDPOINT ADMINISTRATIVO: Crear enlace de invitación (solo platform admins)
     
     Este endpoint crea un enlace de invitación único para un negocio.
     El enlace puede ser usado una sola vez y tiene fecha de expiración.
@@ -185,7 +185,7 @@ async def create_invitation_link(
         # Generar enlace completo
         invitation_link = InvitationService.generate_invitation_link(invitation)
         
-        _logger.info(f"ADMIN: Invitación creada para negocio {business.name} como {role_enum.value}")
+        _logger.info(f"ADMIN: Invitación creada para negocio {business.name} como {role_enum.value} por usuario {current_user.id}")
         
         return CreateInviteResponse(
             success=True,
