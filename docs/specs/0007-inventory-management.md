@@ -4,13 +4,13 @@
 
 ## Contexto
 
-Cliente piloto (cliente existente) necesita un sistema simple de gestión de inventario para su marca de productos de belleza. La plataforma ya tiene los campos `stock_quantity` y `track_inventory` en el modelo `Product`, pero están deshabilitados en los schemas de la API y no hay UI ni lógica de negocio para gestionarlos.
+Un negocio piloto con una marca de productos de belleza necesita un sistema simple de gestión de inventario. La plataforma ya tiene los campos `stock_quantity` y `track_inventory` en el modelo `Product`, pero están deshabilitados en los schemas de la API y no hay UI ni lógica de negocio para gestionarlos.
 
 **Objetivo de esta fase**: Habilitar gestión de inventario con stock tracking, historial de movimientos, ajuste manual de cantidades, precios de costo y venta, y una vista dedicada en el admin panel.
 
 El descuento automático de stock desde el pipeline conversacional se implementa en [0008 — Gestión de inventario: pipeline conversacional](0008-inventory-conversational.md).
 
-**Referencia**: [Propuesta Cliente piloto](../executive/2026-04-19-propuesta-Cliente piloto.md) — Fase 1.
+**Referencia**: Fase 1 de la propuesta al negocio piloto (documento interno).
 
 ## Cambios requeridos
 
