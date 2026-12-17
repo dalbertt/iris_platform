@@ -1,5 +1,7 @@
 # 0011 — Reporte de Flujo de Caja
 
+**Estado:** Completado — 09 de mayo de 2026
+
 ## Contexto
 
 Con la base contable del spec 0010 completada (gastos con categorías dinámicas, `price_snapshot` en `Appointment`), el siguiente paso es la vista de flujo de caja por período: cuánto entró, cuánto salió, qué queda.

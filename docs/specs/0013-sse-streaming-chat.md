@@ -1,5 +1,7 @@
 # 0013 — SSE Streaming Feedback para Pipeline Conversacional
 
+**Estado:** Completado — 16 de mayo de 2026
+
 ## Contexto
 
 El endpoint `POST /api/v1/chat/send` bloquea hasta que todo el pipeline termina:
